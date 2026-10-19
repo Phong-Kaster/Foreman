@@ -756,6 +756,8 @@ Describe "run.ps1 pins the top-level Iteration's Model Tier" {
     It "leaves the operator's own settings out, and takes each tier's effort from models.json" {
         $repo = New-TestRepo
         try {
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **Stage:** executing`n- **DONE-candidate:** no"
             Set-Content -Path (Join-Path $repo ".harness/loop/models.json") -Value '{ "fast": { "model": "tier-fast", "effort": "high" }, "capable": { "model": "tier-capable", "effort": "xhigh" } }'
             $argLog = Join-Path $repo "args.txt"
             $env:FAKE_CLAUDE_ARGLOG = $argLog
@@ -786,10 +788,31 @@ Describe "run.ps1 pins the top-level Iteration's Model Tier" {
         }
     }
 
-    It "dispatches an ordinary iteration at the Fast tier from models.json" {
+    It "dispatches Bootstrap / initial planning at the Capable tier from models.json" {
         $repo = New-TestRepo
         try {
             Set-TestModels -TestRepo $repo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+
+            $recorded = Get-Content $argLog -Raw
+            $recorded | Should Match "--model"
+            $recorded | Should Match "tier-capable"
+            $recorded | Should Not Match "tier-fast"
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "dispatches an ordinary iteration at the Fast tier from models.json when Stage is executing" {
+        $repo = New-TestRepo
+        try {
+            Set-TestModels -TestRepo $repo
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **Stage:** executing`n- **DONE-candidate:** no"
             $argLog = Join-Path $repo "args.txt"
             $env:FAKE_CLAUDE_ARGLOG = $argLog
             Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")

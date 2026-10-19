@@ -41,17 +41,22 @@
 
 Two tiers exist: **Fast** and **Capable**, mapped to concrete model identifiers in `.harness/loop/models.json` — the only place a vendor model name appears. `ENGINE.md` and this file never name one directly.
 
-**Always Capable, no exception:** the Reviewer, the Verifier, and every bootstrap fan-out analysis role (ADR-009). These are the roles that decide whether work is *correct*, and none of them may run below Capable.
+**Always Capable (Opus), no exception:**
+- Initial planning (bootstrap fan-out analysis, PRD decomposition, risk assessment, verification planning)
+- Replanning (when execution reveals unexpected behavior, broken contracts, or architecture issues)
+- Difficult diagnosis and ambiguous failure troubleshooting
+- The Reviewer and the Verifier (independent verification; §11)
+- Any Worker task requiring architecture decisions, shared contracts, or broad refactoring
 
-**The Orchestrator runs at Fast in its ordinary capacity, and at Capable whenever it is the Verifier (§11).** The Runtime chooses this before the invocation starts and passes `--model` itself, because one model is fixed for a whole invocation and the Iteration cannot switch its own mid-session. `STATE.md`'s DONE-candidate is the signal, the same one §6.3 branches on.
+**The Orchestrator runs at Fast (Sonnet) in its ordinary execution capacity, and at Capable (Opus) during Bootstrap / Initial Planning, Replanning, or when acting as the Verifier (§11).** The Runtime chooses this before the invocation starts and passes `--model` itself.
 
-This line was earned, not reasoned: the Calendar-Note alarms run passed `--model` **never**, so the top-level session inherited the CLI default for the entire run. 979 of 1,215 Orchestrator messages ran below Capable, and the Verifier — this table's one "no exception" — re-proved all 36 DoD criteria on the cheaper model. Meanwhile the Workers, the only role tiering was supposed to touch, ran at Capable throughout. The tier system was not merely unenforced, it was inverted.
-
-**A Worker's task may be classified Fast only if all of the following hold**, assessed by the arm's-length planning roles at bootstrap or Phase re-grouping — never by the Worker itself, and never by the role that proposed the task:
+**A Worker's task may be classified Fast (Sonnet) only if all of the following hold**, assessed by the arm's-length planning roles at bootstrap or Phase re-grouping — never by the Worker itself, and never by the role that proposed the task:
 
 - its Declared File Scope is bounded and contains no shared/integration file (those already belong to no Worker, per ADR-008);
-- its acceptance criteria are exactly checkable — a literal output string, an exit code, an existing pattern to extend — not an open-ended judgment call ("well-structured", "handles edge cases" without enumerating them);
-- it embeds no architecture decision, no new external dependency, no new cross-module contract.
+- its acceptance criteria are checkable — a literal output string, an exit code, or a passing unit test;
+- it follows an approved plan and embeds no architecture decision, no new external dependency, no new cross-module contract.
+
+If a Worker encounters an invalid plan, a broken contract, or an unresolvable failure, it must report `NEEDS_REPLAN` or `BLOCKED` to escalate to the Capable tier for replanning.
 
 Everything else defaults to **Capable**. When genuinely uncertain, classify Capable — the cost of a wrong Fast classification is a wasted attempt at the wrong tier; the cost of a wrong Capable classification is a few cents.
 

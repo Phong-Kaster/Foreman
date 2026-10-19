@@ -87,6 +87,7 @@ you need from there is in this Brief. If something is missing, say so in your re
 A **manifest, not a payload** - the Iteration reads the diff from git itself:
 
 - files you wrote
+- concise execution summary (commands run, exit codes, test/build status, criteria touched)
 - what observable behavior now works
-- anything you could not do, and why
+- anything you could not do, and why (if plan is invalid, shared contract changes unexpectedly, or root cause is unclear, report `NEEDS_REPLAN` or `BLOCKED`)
 - anything you learned that belongs in project knowledge

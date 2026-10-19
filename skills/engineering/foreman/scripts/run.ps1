@@ -450,6 +450,18 @@ function Test-DoneCandidate {
     return $false
 }
 
+# Returns true if the invocation is in Initial Planning / Bootstrap or Replanning stage (Opus tier).
+function Test-PlanningOrReplanning {
+    if (-not (Test-Path $RunDir)) { return $true }
+    if (-not (Test-Path $StateFile)) { return $true }
+    try {
+        foreach ($line in @(Get-Content $StateFile)) {
+            if ($line -match '(?i)Stage[\s:*]*(bootstrap|replan|escalated|needs_replan)') { return $true }
+        }
+    } catch { }
+    return $false
+}
+
 # ---------- Per-iteration measurement ----------
 # The Runtime already saw every number below and threw all of them away: duration went to the console
 # via Write-Host and nowhere else. After the Calendar-Note run finished, nothing on disk could say
@@ -1737,7 +1749,7 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     $iterModel = $Model
     $iterTier  = "override"
     if ($iterModel -eq "") {
-        $iterTier  = if (Test-DoneCandidate) { "capable" } else { "fast" }
+        $iterTier  = if ((Test-DoneCandidate) -or (Test-PlanningOrReplanning)) { "capable" } else { "fast" }
         $iterModel = Resolve-TierModel $iterTier
         if ($iterModel -eq "") { $iterTier = "cli-default" }
     }
@@ -1746,7 +1758,7 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
         Write-RunLog "iteration tier: $iterTier -> $iterModel"
     }
     # The effort level used to come from the operator's settings; it is the tier's now (models.json).
-    $iterEffort = Resolve-TierEffort $(if (Test-DoneCandidate) { "capable" } else { "fast" })
+    $iterEffort = Resolve-TierEffort $(if ((Test-DoneCandidate) -or (Test-PlanningOrReplanning)) { "capable" } else { "fast" })
     if ($iterEffort -ne "") { $claudeArgs += @("--effort", $iterEffort) }
     # Worker/Reviewer definitions come from .harness/loop/, which is deny-listed against the engine's own
     # edits: a Worker's tool restriction must be enforced by the harness, not by instruction the
