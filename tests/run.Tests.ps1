@@ -756,6 +756,8 @@ Describe "run.ps1 pins the top-level Iteration's Model Tier" {
     It "leaves the operator's own settings out, and takes each tier's effort from models.json" {
         $repo = New-TestRepo
         try {
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **Stage:** executing"
             Set-Content -Path (Join-Path $repo ".harness/loop/models.json") -Value '{ "fast": { "model": "tier-fast", "effort": "high" }, "capable": { "model": "tier-capable", "effort": "xhigh" } }'
             $argLog = Join-Path $repo "args.txt"
             $env:FAKE_CLAUDE_ARGLOG = $argLog
@@ -786,10 +788,55 @@ Describe "run.ps1 pins the top-level Iteration's Model Tier" {
         }
     }
 
+    # Decided by the human, 2026-10-20: the plan is written at the Capable tier. Before, bootstrap
+    # analysts ran Capable but the Iteration that authors DoD.md and PLAN.md from their proposals ran
+    # Fast - on the Kanso A/B run the Capable bootstrap wrote 22 criteria against the Fast one's 17.
+    It "dispatches the bootstrap Iteration, the one with no .harness/run/ yet, at the Capable tier" {
+        $repo = New-TestRepo
+        try {
+            Set-TestModels -TestRepo $repo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            $recorded = Get-Content $argLog -Raw
+            $recorded | Should Match "tier-capable"
+            $recorded | Should Not Match "tier-fast"
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    # Kanso A/B, routing arm, 2026-10-20: a Stage-based rule kept the first execution Iteration at the
+    # Capable tier because STATE.md still read as below after the DoD was approved. The line is verbatim.
+    It "returns to the Fast tier once bootstrap has created .harness/run/, whatever Stage still says" {
+        $repo = New-TestRepo
+        try {
+            Set-TestModels -TestRepo $repo
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value @(
+                "- **Stage:** bootstrap (DoD approval pending, D-001)",
+                "- **DONE-candidate:** no")
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            $recorded = Get-Content $argLog -Raw
+            $recorded | Should Match "tier-fast"
+            $recorded | Should Not Match "tier-capable"
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
     It "dispatches an ordinary iteration at the Fast tier from models.json" {
         $repo = New-TestRepo
         try {
             Set-TestModels -TestRepo $repo
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **Stage:** executing"
             $argLog = Join-Path $repo "args.txt"
             $env:FAKE_CLAUDE_ARGLOG = $argLog
             Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
@@ -822,6 +869,51 @@ Describe "run.ps1 pins the top-level Iteration's Model Tier" {
             $recorded = Get-Content $argLog -Raw
             $recorded | Should Match "tier-capable"
             $recorded | Should Not Match "tier-fast"
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    # Kanso A/B, arm main, 2026-10-20: the engine wrote the PARTIAL-candidate inside the DONE-candidate
+    # line, with its reasons and no "yes". The Verifier iteration ran at the Fast tier (TELEMETRY.tsv:
+    # 5, DONE_PARTIAL, fast, sonnet, $0.14). The line below is copied from that STATE.md.
+    It "raises the Verifier iteration to Capable for a PARTIAL-candidate written inside the DONE-candidate line" {
+        $repo = New-TestRepo
+        try {
+            Set-TestModels -TestRepo $repo
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value @(
+                "- **Stage:** executing",
+                "- **DONE-candidate:** no (PARTIAL-candidate: criterion 14 red until Baselines are listed by path; criterion 11 unsigned)")
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            $recorded = Get-Content $argLog -Raw
+            $recorded | Should Match "tier-capable"
+            $recorded | Should Not Match "tier-fast"
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "keeps the Fast tier when STATE.md records no PARTIAL-candidate" {
+        $repo = New-TestRepo
+        try {
+            Set-TestModels -TestRepo $repo
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value @(
+                "- **DONE-candidate:** no",
+                "- **PARTIAL-candidate:** no")
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            $recorded = Get-Content $argLog -Raw
+            $recorded | Should Match "tier-fast"
+            $recorded | Should Not Match "tier-capable"
         } finally {
             Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
             Remove-TestRepo -TestRepo $repo
@@ -2716,5 +2808,210 @@ Describe "A subagent reads only the part of .harness/ its role was given (ADR-04
                 ($settings.permissions.deny -contains "Read(.harness/archive/**)") | Should Be $true
             } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
         }
+    }
+}
+
+Describe "Every subagent runs in the foreground, so the Iteration never polls for a Worker" {
+
+    # Kanso Run 9: every Worker came back "Async agent launched" and the Iteration polled - 275 wait
+    # calls at 140K context, 59% of a fix phase's context. A foreground Agent call returns the Worker's
+    # manifest as its result; the hook makes that the only kind of call the engine can make.
+
+    $hook = Join-Path $RepoRootDir ".harness/loop/bin/foreman-foreground-agents.ps1"
+
+    function Invoke-Hook([string]$json) {
+        return ($json | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $hook)
+    }
+
+    It "turns a background or unspecified Agent call into a foreground one, and keeps the rest of its input" {
+        foreach ($call in @(
+                '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","subagent_type":"loop-worker","model":"sonnet"}}',
+                '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","run_in_background":true}}',
+                '{"tool_name":"Task","tool_input":{"description":"d","prompt":"p"}}')) {
+            $out = (Invoke-Hook $call) | ConvertFrom-Json
+            $out.hookSpecificOutput.hookEventName | Should Be "PreToolUse"
+            $out.hookSpecificOutput.updatedInput.run_in_background | Should Be $false
+            $out.hookSpecificOutput.updatedInput.prompt | Should Be "p"
+            # No permission decision: every permission rule still applies to the call.
+            $out.hookSpecificOutput.permissionDecision | Should BeNullOrEmpty
+        }
+    }
+
+    It "leaves a foreground Agent call and every other tool alone" {
+        Invoke-Hook '{"tool_name":"Agent","tool_input":{"prompt":"p","run_in_background":false}}' | Should BeNullOrEmpty
+        Invoke-Hook '{"tool_name":"Read","tool_input":{"file_path":"a.kt"}}' | Should BeNullOrEmpty
+        Invoke-Hook '{"tool_name":"Bash","tool_input":{"command":"sleep 1","run_in_background":true}}' | Should BeNullOrEmpty
+    }
+
+    It "is wired into the engine's settings in both Run Modes, with forward slashes" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+                $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                $entry = @($settings.hooks.PreToolUse | Where-Object { $_.matcher -eq "Agent|Task" })
+                $entry.Count | Should Be 1
+                $command = @($entry[0].hooks)[0].command
+                $command | Should Match 'bin/foreman-foreground-agents\.ps1'
+                $command.Contains('\') | Should Be $false
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+}
+
+Describe "The engine is given only the tools it works with" {
+
+    # Kanso A/B, 2026-10-20: the first call of an Iteration carried 38,383 tokens before reading
+    # anything, every built-in tool's schema among them. Seven saved runs used twelve tools; Monitor,
+    # ToolSearch and ScheduleWakeup only ever waited.
+
+    It "passes an explicit tool list that keeps the working tools and drops the waiting ones" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $recorded = Get-Content $argLog -Raw
+                $recorded | Should Match "--tools Bash,Read,Edit,Write,Glob,Grep,Agent,TaskStop,Skill( |$)"
+                foreach ($dropped in @("Monitor", "ToolSearch", "ScheduleWakeup", "WebSearch", "Workflow")) {
+                    $recorded | Should Not Match "--tools [^ ]*$dropped"
+                }
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+}
+
+Describe "A long text file is read in parts, by the engine and by every subagent" {
+    # Seven saved Kanso runs, measured 2026-10-20: 125 whole-file reads of text over 20,000 characters,
+    # 4.1 million characters in all. Workers read ToolScreen.kt (63 KB) whole at least seven times and
+    # the Iteration read ISSUES.md (63 KB) whole; a file read whole is re-sent on every later call.
+    $Guard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-read-guard.ps1"
+
+    function Invoke-SizeGuard([string]$root, [string]$agent, [hashtable]$toolInput) {
+        $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Read"; tool_input = $toolInput; cwd = $root }
+        if ($agent) { $hook.agent_type = $agent }
+        $errFile = [System.IO.Path]::GetTempFileName()
+        try {
+            $out = ($hook | ConvertTo-Json -Depth 5 -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File $Guard 2> $errFile
+            return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = ($out -join "`n"); Err = (Get-Content $errFile -Raw) }
+        } finally { Remove-Item $errFile -Force -ErrorAction SilentlyContinue }
+    }
+
+    $root = Join-Path ([System.IO.Path]::GetTempPath()) ("size-guard-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Path (Join-Path $root "app") -Force | Out-Null
+    $long = Join-Path $root "app/ToolScreen.kt"
+    Set-Content -Path $long -Value (@(1..1200 | ForEach-Object { "    val line$_ = remember { mutableStateOf($_) } // padding" }))
+    Set-Content -Path (Join-Path $root "app/Small.kt") -Value "class Small"
+    [System.IO.File]::WriteAllBytes((Join-Path $root "app/shot.png"), (New-Object byte[] 90000))
+
+    It "refuses a whole read of a long text file, from a Worker and from the engine itself, and says how to read it" {
+        foreach ($agent in @("loop-worker", "")) {
+            $r = Invoke-SizeGuard $root $agent @{ file_path = $long }
+            $r.Exit | Should Be 2
+            $r.Err | Should Match "offset"
+            $r.Err | Should Match "limit"
+            $r.Err | Should Match "1200 lines"
+        }
+    }
+
+    It "lets the same file through when the read names a limit, and lets short files and images through whole" {
+        (Invoke-SizeGuard $root "loop-worker" @{ file_path = $long; offset = 400; limit = 300 }).Exit | Should Be 0
+        (Invoke-SizeGuard $root "loop-worker" @{ file_path = (Join-Path $root "app/Small.kt") }).Exit | Should Be 0
+        (Invoke-SizeGuard $root "loop-worker" @{ file_path = (Join-Path $root "app/shot.png") }).Exit | Should Be 0
+        (Invoke-SizeGuard $root "loop-worker" @{ file_path = (Join-Path $root "app/Missing.kt") }).Exit | Should Be 0
+    }
+
+    It "resolves a path relative to the repository" {
+        (Invoke-SizeGuard $root "loop-reviewer" @{ file_path = "app/ToolScreen.kt" }).Exit | Should Be 2
+    }
+
+    Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Describe "A Phase's file scopes are checked by a script, not by eye (ENGINE.md 6.6)" {
+    # The three checks of 6.6 - scopes disjoint, every change inside its task's scope, the union equal to
+    # git status - were the Iteration's own reading of manifests against git. One command now answers
+    # all three, from the task files' Declared File Scope lines and the working tree.
+    $Script = Join-Path $RepoRootDir ".harness/loop/bin/foreman-check-scope.ps1"
+
+    function New-ScopeRepo {
+        $r = Join-Path ([System.IO.Path]::GetTempPath()) ("scope-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path (Join-Path $r ".harness/run/TASKS") -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $r "app/src") -Force | Out-Null
+        Push-Location $r
+        try {
+            $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+            & git init -q 2>$null; & git config user.email t@t; & git config user.name t
+            Set-Content "app/src/A.kt" "a"; Set-Content "app/src/B.kt" "b"; Set-Content "app/src/Nav.kt" "n"
+            # The shape Kanso's task files use, verbatim apart from the paths.
+            Set-Content ".harness/run/TASKS/T-001.md" "- **Declared File Scope:** ``app/src/A.kt``, ``app/src/ATest.kt`` (tests only in the second)"
+            Set-Content ".harness/run/TASKS/T-002.md" "- **Declared File Scope:** ``app/src/B.kt``"
+            & git add -A 2>$null; & git commit -q -m base 2>$null
+            $ErrorActionPreference = $old
+        } finally { Pop-Location }
+        return $r
+    }
+    function Invoke-Scope([string]$repo, [string[]]$a) {
+        Push-Location $repo
+        try { $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Script @a 2>&1; return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = ($out -join "`n") } }
+        finally { Pop-Location }
+    }
+
+    It "passes when every change sits inside the scope of exactly one task of the Phase" {
+        $r = New-ScopeRepo
+        try {
+            Set-Content (Join-Path $r "app/src/A.kt") "a2"; Set-Content (Join-Path $r "app/src/ATest.kt") "t"; Set-Content (Join-Path $r "app/src/B.kt") "b2"
+            $res = Invoke-Scope $r @("-Tasks", "T-001,T-002")
+            $res.Exit | Should Be 0
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "fails, naming the file, when a change is in no task's scope" {
+        $r = New-ScopeRepo
+        try {
+            Set-Content (Join-Path $r "app/src/A.kt") "a2"; Set-Content (Join-Path $r "app/src/Nav.kt") "n2"
+            $res = Invoke-Scope $r @("-Tasks", "T-001,T-002")
+            $res.Exit | Should Be 3
+            $res.Out | Should Match "app/src/Nav.kt"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "fails when two tasks of the Phase declare the same file" {
+        $r = New-ScopeRepo
+        try {
+            Set-Content (Join-Path $r ".harness/run/TASKS/T-002.md") "- **Declared File Scope:** ``app/src/B.kt``, ``app/src/A.kt``"
+            $res = Invoke-Scope $r @("-Tasks", "T-001,T-002")
+            $res.Exit | Should Be 3
+            $res.Out | Should Match "app/src/A.kt"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "accepts the Wiring Worker's shared files, and ignores .harness/" {
+        $r = New-ScopeRepo
+        try {
+            Set-Content (Join-Path $r "app/src/Nav.kt") "n2"; Set-Content (Join-Path $r ".harness/run/STATE.md") "s"
+            $res = Invoke-Scope $r @("-Tasks", "T-001", "-Wiring", "app/src/Nav.kt")
+            $res.Exit | Should Be 0
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "fails on a task file with no Declared File Scope it can read, rather than passing it" {
+        $r = New-ScopeRepo
+        try {
+            Set-Content (Join-Path $r ".harness/run/TASKS/T-002.md") "- **Declared File Scope:** the screen files"
+            $res = Invoke-Scope $r @("-Tasks", "T-002")
+            $res.Exit | Should Be 3
+            $res.Out | Should Match "T-002"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }

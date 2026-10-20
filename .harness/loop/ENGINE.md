@@ -92,7 +92,9 @@ this iteration had not committed.
 
 The consequence that bites: **a subagent started in the background is only useful if you keep issuing
 tool calls until its result arrives.** Ending the turn to "wait for it" does not wait; it kills it.
-Either wait inside the turn, or do not start it.
+Either wait inside the turn, or do not start it. The Runtime runs every subagent you dispatch in the
+foreground, so its manifest is the Agent call's result: never poll for one. Dispatch independent Workers
+in one message and they still run concurrently.
 
 Rules for `STATUS.md`:
 
@@ -257,17 +259,13 @@ the Worker reading it: the refusal tells the Worker it is in the Brief, so put i
 
 A Worker **holds no git, build, or test capability**. It edits files and reports back. Its report is a **manifest, not a payload**: the files it wrote, the behavior now working, anything it could not do, anything it learned. You read the diff from git — never from the Worker's report.
 
-Dispatch each Worker at its assigned Model Tier, using the identifiers the Resume Block already resolved (falling back to `.harness/loop/models.json` if it does not carry them): Fast for a task classified Fast at planning time, Capable otherwise. **Pass the identifier explicitly on every dispatch.** Omitting it makes the subagent inherit the Runtime's `-Model`, which silently voids the whole tier system. You yourself act at the tier the Runtime pinned for this invocation: Fast while orchestrating, Capable when `STATE.md` records a DONE-candidate and you are therefore the Verifier (§11). You do not choose this and cannot change it mid-invocation — one model is fixed per invocation. The Reviewer and every bootstrap analysis role you dispatch are **always** Capable regardless of your own tier.
+Dispatch each Worker at its assigned Model Tier, using the identifiers the Resume Block already resolved (falling back to `.harness/loop/models.json` if it does not carry them): Capable for a task classified Capable at planning time, Fast otherwise (`POLICIES.md`, Model Tier Criteria). **Pass the identifier explicitly on every dispatch.** Omitting it makes the subagent inherit the Runtime's `-Model`, which silently voids the whole tier system. You yourself act at the tier the Runtime pinned for this invocation: Fast while orchestrating, Capable when you are the Bootstrap (§5) or `STATE.md` records a DONE-candidate and you are therefore the Verifier (§11). You do not choose this and cannot change it mid-invocation — one model is fixed per invocation. The Reviewer and every bootstrap analysis role you dispatch are **always** Capable regardless of your own tier.
 
 Within a Phase, Workers cannot see each other's work and must not need to. That is exactly what the disjoint-scope rule guarantees.
 
 ## 6.6 Verify scope, then wire
 
-Before trusting any Worker's work:
-
-1. Check the reported file sets are pairwise disjoint.
-2. Check each is contained in that Worker's Declared File Scope.
-3. Check the union matches `git status`.
+Before trusting any Worker's work, run `powershell -NoProfile -File .harness/loop/bin/foreman-check-scope.ps1 -Tasks <the Phase's ids>` (add `-Wiring <files>` once a Wiring Worker has run). It checks that the scopes are pairwise disjoint, that every changed file lies in exactly one of them, and that nothing changed outside them. Exit 0 means the work may be trusted; exit 3 lists each violation. Its exit code is the check: do not re-derive it from the manifests.
 
 A violation means the plan was wrong to call these tasks independent. Revert, re-split the Phase, log a Tier-1 amendment, and do not proceed on the collided work.
 
@@ -568,7 +566,8 @@ Never report `ESCALATE` except for the DoD approval. When no executable task rem
 
 - every criterion satisfied, nothing abandoned, no Tier-3 assumption, nothing awaiting a signature →
   the normal DONE-candidate path (§6.11, §11) and `DONE`;
-- anything else → record **PARTIAL-candidate** in `STATE.md` and report `CONTINUE`. The next
+- anything else → set `STATE.md`'s own line to `- **PARTIAL-candidate:** yes` (reasons after it, never
+  inside the DONE-candidate line) and report `CONTINUE`. The next
   invocation is the Verifier: it re-proves every `machine` criterion and drives every
   `machine-then-human` one as §11 steps 1–2 say, files tasks
   for any gap it can still close, and otherwise reports `DONE_PARTIAL` — without a Cleanup Commit, so

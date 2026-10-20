@@ -39,6 +39,8 @@ reports no problems should say so plainly and briefly, not pad. Check in particu
 - Are two tasks in the same proposed Phase actually touching the same file?
 - Is any task classified as the Fast tier that embeds an architecture decision, a new dependency, or
   acceptance criteria that only a human could judge?
+- Is any task classified Capable without naming which of the three Capable conditions in `POLICIES.md`
+  (Model Tier Criteria) it meets? Fast is the default; an unnamed reason is no reason.
 
 When your job is **conflict analysis**, the file mapping is the deliverable and it must be precise.
 A file that two tasks both touch belongs to no task: name it as shared so a Wiring Worker
