@@ -462,7 +462,9 @@ Describe "run.ps1 agent definitions" {
         } finally { Remove-TestRepo -TestRepo $repo }
     }
 
-    It "gives the Worker no Bash tool, so 'no git, no build, no test' is harness-enforced" {
+    # ADR-044, 2026-10-20: the Worker has Bash for the compile check alone; foreman-subagent-shell.ps1
+    # refuses it every other command, so "no git, no test" stays harness-enforced.
+    It "publishes the Worker with Bash, and every command but the compile check is refused by the shell guard" {
         $repo = New-TestRepo
         try {
             New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/agents") -Force | Out-Null
@@ -472,8 +474,14 @@ Describe "run.ps1 agent definitions" {
 
             $worker = Get-Content (Join-Path $repo ".claude\agents\loop-worker.md") -Raw
             $toolLine = ($worker -split "`n" | Where-Object { $_ -match "^tools:" })
-            $toolLine | Should Not Match "Bash"
+            $toolLine | Should Match "Bash"
             $toolLine | Should Match "Read"
+            $guard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-subagent-shell.ps1"
+            foreach ($c in @("git status", "./gradlew :app:testDebugUnitTest")) {
+                $hook = @{ tool_name = "Bash"; agent_type = "loop-worker"; tool_input = @{ command = $c } } | ConvertTo-Json -Compress
+                $null = $hook | & powershell -NoProfile -ExecutionPolicy Bypass -File $guard 2>$null
+                $LASTEXITCODE | Should Be 2
+            }
         } finally { Remove-TestRepo -TestRepo $repo }
     }
 
@@ -1723,8 +1731,11 @@ Describe "The library-docs pack (ADR-032)" {
 
     It "reaches a Worker only through the Brief, since Workers have no network" {
         $Brief | Should Match '## Library documentation'
-        $worker = Get-Content (Join-Path $RepoRootDir ".harness/loop/agents/loop-worker.md") -Raw
-        $worker | Should Not Match '(?m)^tools:.*Bash'
+        # A Worker's Bash runs the compile check alone (ADR-044): the ctx7 lookup is refused it.
+        $guard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-subagent-shell.ps1"
+        $hook = @{ tool_name = "Bash"; agent_type = "loop-worker"; tool_input = @{ command = 'CTX7_TELEMETRY_DISABLED=1 npx -y ctx7 library "compose" "semantics" --json' } } | ConvertTo-Json -Compress
+        $null = $hook | & powershell -NoProfile -ExecutionPolicy Bypass -File $guard 2>$null
+        $LASTEXITCODE | Should Be 2
     }
 }
 
@@ -3005,6 +3016,42 @@ Describe "A Phase's file scopes are checked by a script, not by eye (ENGINE.md 6
         } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    # Kanso A/B, arm C, 2026-10-20: bootstrap wrote every scope as a list, one path per line, and the
+    # Iteration had to rewrite them onto one line before the script could read them. The shape is verbatim.
+    It "reads a Declared File Scope written as a list, one path per line" {
+        $r = New-ScopeRepo
+        try {
+            Set-Content (Join-Path $r ".harness/run/TASKS/T-001.md") @(
+                "- **Declared File Scope:**",
+                "  - ``app/src/A.kt``",
+                "  - ``app/src/ATest.kt`` (new)",
+                "- **Model Tier:** Fast")
+            Set-Content (Join-Path $r "app/src/A.kt") "a2"; Set-Content (Join-Path $r "app/src/ATest.kt") "t"
+            $res = Invoke-Scope $r @("-Tasks", "T-001")
+            $res.Exit | Should Be 0
+            Set-Content (Join-Path $r "app/src/B.kt") "b2"
+            (Invoke-Scope $r @("-Tasks", "T-001")).Exit | Should Be 3
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # Same run: the Runtime republishes .harness/loop/agents/ into .claude/agents/ before every Iteration,
+    # so a consumer whose committed copy is older shows that file changed. It is the Runtime's, not a
+    # Worker's; the Iteration had to overrule the script to see that.
+    It "ignores the agent definitions the Runtime publishes, and nothing else under .claude/" {
+        $r = New-ScopeRepo
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $r ".harness/loop/agents") -Force | Out-Null
+            New-Item -ItemType Directory -Path (Join-Path $r ".claude/agents") -Force | Out-Null
+            Set-Content (Join-Path $r ".harness/loop/agents/loop-analyst.md") "new"
+            Set-Content (Join-Path $r ".claude/agents/loop-analyst.md") "new"
+            (Invoke-Scope $r @("-Tasks", "T-001")).Exit | Should Be 0
+            Set-Content (Join-Path $r ".claude/agents/my-own-agent.md") "x"
+            $res = Invoke-Scope $r @("-Tasks", "T-001")
+            $res.Exit | Should Be 3
+            $res.Out | Should Match "my-own-agent"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     It "fails on a task file with no Declared File Scope it can read, rather than passing it" {
         $r = New-ScopeRepo
         try {
@@ -3012,6 +3059,122 @@ Describe "A Phase's file scopes are checked by a script, not by eye (ENGINE.md 6
             $res = Invoke-Scope $r @("-Tasks", "T-002")
             $res.Exit | Should Be 3
             $res.Out | Should Match "T-002"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe "A Worker can compile its own work, and run nothing else (ADR-044)" {
+    # Kanso A/B, arm C, 2026-10-20: both Fast Workers that failed Phase 2 wrote code they could not
+    # compile - a missing import, and a test that compared px with dp. Each failure cost a revert and a
+    # Capable retry. Decided by the human the same day: a Worker gets one compile check, nothing more.
+    $Compile = Join-Path $RepoRootDir ".harness/loop/bin/foreman-compile.ps1"
+    $Shell   = Join-Path $RepoRootDir ".harness/loop/bin/foreman-subagent-shell.ps1"
+
+    function Invoke-ShellGuard([string]$agent, [string]$command) {
+        $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Bash"; tool_input = @{ command = $command }; cwd = "D:/consumer" }
+        if ($agent) { $hook.agent_type = $agent }
+        $errFile = [System.IO.Path]::GetTempFileName()
+        try {
+            $null = ($hook | ConvertTo-Json -Depth 5 -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File $Shell 2> $errFile
+            return [pscustomobject]@{ Exit = $LASTEXITCODE; Err = (Get-Content $errFile -Raw) }
+        } finally { Remove-Item $errFile -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "lets a Worker run the compile check, in the exact form the Brief gives" {
+        foreach ($c in @(
+                "powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1",
+                "powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module app",
+                "powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-compile.ps1 -Module core:imagecrop -Variant Debug")) {
+            (Invoke-ShellGuard "loop-worker" $c).Exit | Should Be 0
+        }
+    }
+
+    It "refuses a Worker, or any subagent, every other command - tests, git, and the compile check chained to anything" {
+        foreach ($agent in @("loop-worker", "general-purpose")) {
+            foreach ($c in @(
+                    "./gradlew :app:testDebugUnitTest",
+                    "git status",
+                    "powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module app; git push",
+                    "powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module app && ./gradlew test",
+                    "powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module 'app;rm'")) {
+                $r = Invoke-ShellGuard $agent $c
+                $r.Exit | Should Be 2
+                $r.Err | Should Match "foreman-compile"
+            }
+        }
+    }
+
+    It "leaves the engine's own shell alone" {
+        (Invoke-ShellGuard "" "./gradlew :app:testDebugUnitTest").Exit | Should Be 0
+    }
+
+    It "gives the Worker definition the shell, and wires the guard in both Run Modes" {
+        (Get-Content (Join-Path $RepoRootDir ".harness/loop/agents/loop-worker.md") -TotalCount 5) -join "`n" | Should Match "tools: Read, Write, Edit, Glob, Grep, Bash"
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+                $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                $entry = @($settings.hooks.PreToolUse | Where-Object { $_.matcher -eq "Bash" })
+                $entry.Count | Should Be 1
+                @($entry[0].hooks)[0].command | Should Match 'bin/foreman-subagent-shell\.ps1'
+                if ($mode -eq "Collaborative") {
+                    ($settings.permissions.allow -contains "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1*)") | Should Be $true
+                }
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    function New-CompileRepo([int]$exitCode, [string[]]$lines) {
+        $r = Join-Path ([System.IO.Path]::GetTempPath()) ("compile-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path $r -Force | Out-Null
+        $body = @("@echo off", "echo ARGS %*") + @($lines | ForEach-Object { "echo $_" }) + @("exit /b $exitCode")
+        Set-Content -Path (Join-Path $r "gradlew.bat") -Value $body -Encoding ascii
+        return $r
+    }
+    function Invoke-Compile([string]$repo, [string[]]$a) {
+        Push-Location $repo
+        try { $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Compile @a 2>&1; return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = ($out -join "`n") } }
+        finally { Pop-Location }
+    }
+
+    It "compiles the module's code and its unit tests, and runs no test" {
+        $r = New-CompileRepo 0 @("BUILD SUCCESSFUL in 9s")
+        try {
+            $res = Invoke-Compile $r @("-Module", "app")
+            $res.Exit | Should Be 0
+            $res.Out | Should Match ":app:compileDebugUnitTestKotlin"
+            $res.Out | Should Not Match "testDebugUnitTest "
+            $res.Out | Should Match "compile check passed"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "reports the compiler's errors and its exit code when the code does not compile" {
+        $r = New-CompileRepo 1 @("e: file:///D:/r/app/src/test/AdjustSheetTest.kt:108:30 Unresolved reference 'getOrNull'.", "w: some warning", "BUILD FAILED in 12s")
+        try {
+            $res = Invoke-Compile $r @("-Module", "app")
+            $res.Exit | Should Be 1
+            $res.Out | Should Match "AdjustSheetTest.kt:108:30 Unresolved reference 'getOrNull'"
+            $res.Out | Should Not Match "some warning"
+            $res.Out | Should Match "compile check FAILED"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses a module or variant name that is not a plain name, and a repository it cannot compile" {
+        $r = New-CompileRepo 0 @()
+        try {
+            (Invoke-Compile $r @("-Module", "app;del")).Exit | Should Be 2
+            (Invoke-Compile $r @("-Module", "app", "-Variant", "Debug x")).Exit | Should Be 2
+            Remove-Item (Join-Path $r "gradlew.bat")
+            $res = Invoke-Compile $r @("-Module", "app")
+            $res.Exit | Should Be 4
+            $res.Out | Should Match "no compile check"
         } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }

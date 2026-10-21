@@ -83,6 +83,16 @@
         "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-check-scope.ps1*)",
         "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-check-scope.ps1*)"
       ]
+    },
+    {
+      "intent": "Let a Worker compile its module's code and unit tests, so it fixes its own compile errors before the Iteration builds (ADR-044). Compiles only: no test, no app, no git. bin/foreman-subagent-shell.ps1 refuses a subagent every other command.",
+      "command": "powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 [-Module <module>] [-Variant <variant>]",
+      "scope": "gradlew :<module>:compile<Variant>UnitTestKotlin in the repository; reads and writes only Gradle's own build outputs",
+      "lifetime": "permanent",
+      "allow": [
+        "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1*)",
+        "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-compile.ps1*)"
+      ]
     }
   ],
   "autonomous": {

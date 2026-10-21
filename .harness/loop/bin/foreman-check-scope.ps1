@@ -7,7 +7,8 @@
 #   1. no two tasks of the Phase declare the same file;
 #   2. every changed file lies in exactly one task's scope, or in the Wiring Worker's shared files;
 #   3. so the union of the scopes covers git status - nothing changed outside them.
-# .harness/ is the Iteration's own and is never a Worker's change.
+# .harness/ is the Iteration's own and is never a Worker's change; nor are the agent definitions the
+# Runtime publishes into .claude/agents/.
 #
 # Exit 0: the Phase's work may be trusted. Exit 3: a violation, each one printed; ENGINE.md 6.6 says
 # what to do. A task whose scope line names no path in backticks is a violation too: a scope that
@@ -34,9 +35,16 @@ $scopes = [ordered]@{}
 foreach ($id in @($Tasks -split '[,\s]+' | Where-Object { $_ })) {
     $taskFile = Join-Path ".harness/run/TASKS" "$id.md"
     if (-not (Test-Path $taskFile)) { $problems.Add("$id has no task file at $taskFile"); continue }
-    $line = @(Get-Content $taskFile | Where-Object { $_ -match 'Declared File Scope' }) | Select-Object -First 1
+    # The field is one line, or that line followed by indented lines - bootstrap writes a list, one path
+    # per line (Kanso A/B, arm C, 2026-10-20). It ends at the next unindented line.
+    $field = New-Object System.Collections.Generic.List[string]
+    $inField = $false
+    foreach ($l in @(Get-Content $taskFile)) {
+        if (-not $inField) { if ($l -match 'Declared File Scope') { $inField = $true; $field.Add($l) }; continue }
+        if ($l -match '^\s+\S') { $field.Add($l) } else { break }
+    }
     $paths = @()
-    if ($line) { $paths = @([regex]::Matches($line, '`([^`]+)`') | ForEach-Object { ($_.Groups[1].Value.Trim() -replace '\\', '/') -replace '^\./', '' } | Where-Object { $_ -match '[/.*]' }) }
+    if ($field.Count) { $paths = @([regex]::Matches(($field -join "`n"), '`([^`]+)`') | ForEach-Object { ($_.Groups[1].Value.Trim() -replace '\\', '/') -replace '^\./', '' } | Where-Object { $_ -match '[/.*]' }) }
     if ($paths.Count -eq 0) { $problems.Add("$id`: its Declared File Scope names no path in backticks, so it cannot be checked"); continue }
     $scopes[$id] = $paths
 }
@@ -52,6 +60,13 @@ for ($i = 0; $i -lt $ids.Count; $i++) {
     }
 }
 
+# The Runtime republishes .harness/loop/agents/ into .claude/agents/ before every Iteration, so those
+# files can show as changed in a consumer whose committed copy is older. They are its, not a Worker's.
+$runtimeWritten = @()
+if (Test-Path ".harness/loop/agents") {
+    $runtimeWritten = @(Get-ChildItem ".harness/loop/agents" -Filter "*.md" -File | ForEach-Object { (".claude/agents/" + $_.Name).ToLowerInvariant() })
+}
+
 # 2 and 3. Every change since the checkpoint, tracked or new, against the scopes.
 $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
 try { $status = & git -c core.quotepath=off status --porcelain=v1 -uall 2>$null } catch { $status = $null }
@@ -64,6 +79,7 @@ foreach ($entry in @($status)) {
     if ($file.Contains(' -> ')) { $file = $file.Split(@(' -> '), [StringSplitOptions]::None)[1] }
     $file = $file.Trim('"') -replace '\\', '/'
     if ($file.StartsWith('.harness/')) { continue }
+    if ($runtimeWritten -contains $file.ToLowerInvariant()) { continue }
     $owners = @($ids | Where-Object { Test-InScope $file $scopes[$_] })
     if (Test-InScope $file $shared) { $owners += "wiring" }
     if ($owners.Count -eq 0) { $problems.Add("$file changed, but is in no task's Declared File Scope and is not a Wiring file") }

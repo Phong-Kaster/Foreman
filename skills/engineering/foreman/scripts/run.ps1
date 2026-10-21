@@ -365,6 +365,9 @@ function Compile-PermissionSettings {
     # instead of an "Async agent launched" the Iteration then polls for (Kanso Run 9; Kanso A/B,
     # 2026-10-20: 32 of 127 Iteration calls were waits).
     $foreground = (Join-Path $LoopDir "bin\foreman-foreground-agents.ps1") -replace '\\', '/'
+    # A subagent's Bash may run the compile check and nothing else (ADR-044): the Worker has the Bash
+    # tool for that one command, and its permission rules alone would let it run more.
+    $subagentShell = (Join-Path $LoopDir "bin\foreman-subagent-shell.ps1") -replace '\\', '/'
     $settings = @{
         permissions = @{
             allow = $allowRules
@@ -379,6 +382,10 @@ function Compile-PermissionSettings {
                 @{
                     matcher = "Agent|Task"
                     hooks   = @(@{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$foreground`"" })
+                },
+                @{
+                    matcher = "Bash"
+                    hooks   = @(@{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$subagentShell`"" })
                 }
             )
         }
