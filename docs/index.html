@@ -138,6 +138,7 @@
   h2{font-size:clamp(1.55rem,3vw,2.05rem);margin:0 0 8px}
   h2 + .sec-sub{color:var(--text-2);font-size:1.02rem;max-width:66ch;margin:0 0 30px}
   h3{font-size:1.24rem;margin:40px 0 12px;scroll-margin-top:80px}
+  .subsec{scroll-margin-top:80px}
   h3:first-of-type{margin-top:0}
   h4{font-size:1.02rem;margin:22px 0 8px}
 
@@ -275,7 +276,7 @@
         <p class="navgroup-title" data-lang="en">3. Loop Engineering</p>
         <ul>
           <li><a href="#forgetful-builder" data-lang="vi">Người thợ hay quên</a><a href="#forgetful-builder" data-lang="en">The forgetful builder</a></li>
-          <li><a href="#four-words" data-lang="vi">Chiếc đồng hồ biết 4 từ</a><a href="#four-words" data-lang="en">A timer that knows four words</a></li>
+          <li><a href="#five-words" data-lang="vi">Chiếc đồng hồ biết 5 từ</a><a href="#five-words" data-lang="en">A timer that knows five words</a></li>
           <li><a href="#the-exam" data-lang="vi">Bài thi bạn tự viết</a><a href="#the-exam" data-lang="en">The exam you write</a></li>
           <li><a href="#three-minds" data-lang="vi">Ba bộ óc khác nhau</a><a href="#three-minds" data-lang="en">Three different minds</a></li>
           <li><a href="#keyring" data-lang="vi">Chùm chìa khoá có ghi chú</a><a href="#keyring" data-lang="en">A keyring with notes</a></li>
@@ -284,12 +285,34 @@
         </ul>
       </div>
       <div class="navgroup">
+        <p class="navgroup-title" data-lang="vi">4. Cách Foreman hoạt động</p>
+        <p class="navgroup-title" data-lang="en">4. How Foreman works</p>
+        <ul>
+          <li><a href="#how-processes" data-lang="vi">Hai tiến trình</a><a href="#how-processes" data-lang="en">Two processes</a></li>
+          <li><a href="#how-lifecycle" data-lang="vi">Vòng đời một lần chạy</a><a href="#how-lifecycle" data-lang="en">The life of a run</a></li>
+          <li><a href="#how-iteration" data-lang="vi">Một Iteration, từng bước</a><a href="#how-iteration" data-lang="en">One Iteration, step by step</a></li>
+          <li><a href="#how-roles" data-lang="vi">Các vai</a><a href="#how-roles" data-lang="en">The roles</a></li>
+          <li><a href="#how-models" data-lang="vi">Model nào, khi nào, vì sao</a><a href="#how-models" data-lang="en">Which model, when, why</a></li>
+          <li><a href="#how-enforced" data-lang="vi">Ép bằng code</a><a href="#how-enforced" data-lang="en">Enforced by code</a></li>
+          <li><a href="#how-tokens" data-lang="vi">Token đi đâu</a><a href="#how-tokens" data-lang="en">Where the tokens go</a></li>
+          <li><a href="#how-files" data-lang="vi">Các file một lần chạy ghi</a><a href="#how-files" data-lang="en">The files a run writes</a></li>
+        </ul>
+      </div>
+      <div class="navgroup">
         <p class="navgroup-title" data-lang="vi">Nội dung repo</p>
         <p class="navgroup-title" data-lang="en">What's in this repo</p>
         <ul>
           <li><a href="#repo-structure" data-lang="vi">Cấu trúc repo Foreman</a><a href="#repo-structure" data-lang="en">Foreman's own structure</a></li>
           <li><a href="#your-repo" data-lang="vi">Trong repo của bạn</a><a href="#your-repo" data-lang="en">In your repo</a></li>
-          <li><a href="#dependencies" data-lang="vi">Foreman dùng những gì</a><a href="#dependencies" data-lang="en">What Foreman depends on</a></li>
+        </ul>
+      </div>
+      <div class="navgroup">
+        <p class="navgroup-title" data-lang="vi">Foreman dùng những gì</p>
+        <p class="navgroup-title" data-lang="en">What Foreman depends on</p>
+        <ul>
+          <li><a href="#dependencies" data-lang="vi">Hai danh sách</a><a href="#dependencies" data-lang="en">Two lists</a></li>
+          <li><a href="#deps-tools" data-lang="vi">Công cụ của Foreman</a><a href="#deps-tools" data-lang="en">Foreman's own tools</a></li>
+          <li><a href="#deps-libraries" data-lang="vi">Thư viện thêm vào repo</a><a href="#deps-libraries" data-lang="en">Libraries for your repo</a></li>
         </ul>
       </div>
       <div class="navgroup">
@@ -309,6 +332,8 @@
         <h1 class="hero-title reveal">Foreman</h1>
         <p class="hero-lede reveal" data-lang="vi"><strong>Bạn nói điều bạn muốn.</strong> Một con robot xây nó trong khi bạn đi làm việc khác. Bạn kiểm tra kết quả ở cuối.</p>
         <p class="hero-lede reveal" data-lang="en"><strong>You say what you want.</strong> A robot builds it while you go do something else. You check the result at the end.</p>
+        <p class="reveal" data-lang="vi">Đó là toàn bộ ý tưởng. Phần còn lại của trang này giải thích nó thật chậm — từ ngữ đơn giản trước, từ ngữ chính xác sau.</p>
+        <p class="reveal" data-lang="en">That is the whole idea. The rest of this page explains it slowly — small words first, precise words second.</p>
 
         <div class="quoteblock reveal">
           <p data-lang="vi">Con người sở hữu ý định. Vòng lặp sở hữu việc thực thi.</p>
@@ -423,8 +448,8 @@
       <p class="reveal" data-lang="en">Day to day you only touch the skill. It exists precisely so you never have to open <code>.harness/loop/</code> yourself.</p>
 
       <div class="callout reveal">
-        <p data-lang="vi"><strong>Bạn nhận được gì cuối cùng:</strong> một nhánh git local (<code>loop/&lt;feature-của-bạn&gt;</code>) chứa code, test, và một commit cuối liệt kê từng mục checklist kèm bằng chứng chứng minh nó. Không có gì được push. Không có gì được merge. Bước cuối luôn là của bạn.</p>
-        <p data-lang="en"><strong>What you get at the end:</strong> one local git branch (<code>loop/&lt;your-feature&gt;</code>) holding the code, the tests, and a final commit message listing every checklist item with the evidence that proves it. Nothing pushed. Nothing merged. That last step is always yours.</p>
+        <p data-lang="vi"><strong>Bạn nhận được gì cuối cùng:</strong> một nhánh git local (<code>loop/&lt;feature-của-bạn&gt;</code>) chứa code, test, và một commit cuối liệt kê từng mục checklist kèm bằng chứng chứng minh nó. Không có gì được merge, và không có gì được push trừ khi bạn đã cho phép push với repo này — mà khi đó cũng chỉ push nhánh <code>loop/</code> của chính nó. Merge luôn là việc của bạn.</p>
+        <p data-lang="en"><strong>What you get at the end:</strong> one local git branch (<code>loop/&lt;your-feature&gt;</code>) holding the code, the tests, and a final commit message listing every checklist item with the evidence that proves it. Nothing merged, and nothing pushed unless you granted push for this repository — and then only its own <code>loop/</code> branch. Merging is always yours.</p>
       </div>
     </section>
 
@@ -441,9 +466,9 @@
         <table>
           <thead><tr data-lang="vi"><th>Bạn cần</th><th>Vì sao</th></tr><tr data-lang="en"><th>You need</th><th>Why</th></tr></thead>
           <tbody>
-            <tr><td data-lang="vi"><strong>Một git repository</strong></td><td data-lang="en"><strong>A git repository</strong></td>
-              <td data-lang="vi">Mỗi điểm lưu là một commit. Bắt đầu từ working tree sạch — engine coi các thay đổi chưa commit còn sót lại là mảnh vỡ từ một lần crash.</td>
-              <td data-lang="en">Every save point is a commit. Start from a clean working tree — the engine treats leftover uncommitted changes as debris from a crash.</td></tr>
+            <tr><td data-lang="vi"><strong>Một git repository có ít nhất một commit</strong></td><td data-lang="en"><strong>A git repository with at least one commit</strong></td>
+              <td data-lang="vi">Mỗi điểm lưu là một commit, và lần chạy rẽ nhánh từ commit hiện tại của bạn — repo chưa có commit nào thì nó từ chối khởi động. Bắt đầu từ working tree sạch — engine coi các thay đổi chưa commit còn sót lại là mảnh vỡ từ một lần crash.</td>
+              <td data-lang="en">Every save point is a commit, and the run branches from your current commit — a repository with none refuses to start. Start from a clean working tree — the engine treats leftover uncommitted changes as debris from a crash.</td></tr>
             <tr><td data-lang="vi"><strong>Claude Code CLI, đã đăng nhập</strong></td><td data-lang="en"><strong>Claude Code CLI, logged in</strong></td>
               <td data-lang="vi">Loop gọi <code>claude</code> một lần mỗi chu kỳ. Nếu <code>claude</code> không nằm trong <code>PATH</code>, sẽ không có gì xảy ra.</td>
               <td data-lang="en">The loop calls <code>claude</code> once per cycle. If <code>claude</code> isn't on your <code>PATH</code>, nothing happens.</td></tr>
@@ -451,8 +476,8 @@
               <td data-lang="vi">V1 chỉ ship <code>run.ps1</code>. Một <code>run.sh</code> đang chờ người dùng non-Windows đầu tiên.</td>
               <td data-lang="en">V1 ships <code>run.ps1</code> only. A <code>run.sh</code> waits for the first non-Windows user.</td></tr>
             <tr><td data-lang="vi"><strong>Node.js</strong></td><td data-lang="en"><strong>Node.js</strong></td>
-              <td data-lang="vi">Chỉ dùng cho installer (<code>npx</code>). Bản thân loop không cần nó — trừ khi <em>dự án của bạn</em> cần.</td>
-              <td data-lang="en">Only for the installer (<code>npx</code>). The loop itself doesn't need it — unless <em>your</em> project does.</td></tr>
+              <td data-lang="vi">Bắt buộc. <code>npx</code> chạy installer, bước tự cập nhật trước mỗi lần khởi chạy, và việc engine tra tài liệu thư viện (Context7).</td>
+              <td data-lang="en">Required. <code>npx</code> runs the installer, the self-update before every launch, and the engine's library-documentation lookups (Context7).</td></tr>
           </tbody>
         </table>
       </div>
@@ -469,8 +494,8 @@
 
       <div data-lang="vi"><p class="reveal">Lệnh đó thả skill <code>foreman</code> vào <code>.claude/skills/foreman/</code> (và <code>.agents/skills/foreman/</code>) và ghi lại trong <code>skills-lock.json</code> — giống hệt cách bạn cài bất kỳ skill Claude Code chia sẻ nào. Không cần copy gì thêm bằng tay.</p></div>
       <div data-lang="en"><p class="reveal">That drops the <code>foreman</code> skill into <code>.claude/skills/foreman/</code> (and <code>.agents/skills/foreman/</code>) and records it in <code>skills-lock.json</code> — the same way you'd install any shared Claude Code skill. Nothing else to copy by hand.</p></div>
-      <div data-lang="vi"><p class="reveal"><strong>Nó tự cập nhật.</strong> Mỗi lần bạn bắt đầu một lần chạy bằng <code>/foreman</code>, nó kiểm tra trước xem Foreman đã có bản mới chưa; nếu có, nó cập nhật các skill của chính nó (chỉ của Foreman, không bao giờ đụng skill khác của bạn) và commit bản cập nhật đó, trước khi lần chạy bắt đầu. Không có mạng, hoặc kiểm tra thất bại? Nó tiếp tục với bản bạn đang có và báo cho bạn.</p></div>
-      <div data-lang="en"><p class="reveal"><strong>It keeps itself up to date.</strong> Every time you start a run with <code>/foreman</code>, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you.</p></div>
+      <div data-lang="vi"><p class="reveal"><strong>Nó tự cập nhật.</strong> Mỗi lần bạn bắt đầu một lần chạy bằng <code>/foreman</code>, nó kiểm tra trước xem Foreman đã có bản mới chưa; nếu có, nó cập nhật các skill của chính nó (chỉ của Foreman, không bao giờ đụng skill khác của bạn) và commit bản cập nhật đó, trước khi lần chạy bắt đầu. Không có mạng, hoặc kiểm tra thất bại? Nó tiếp tục với bản bạn đang có và báo cho bạn. Nếu bạn đã sửa skill đã cài, nó bỏ qua bước cập nhật; còn với một lần chạy đang dở, commit cập nhật nằm trên nhánh của lần chạy đó và tốn một vòng của nó.</p></div>
+      <div data-lang="en"><p class="reveal"><strong>It keeps itself up to date.</strong> Every time you start a run with <code>/foreman</code>, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you. If you have edited the installed skill it skips the update, and on a run already in progress the update commit lands on the run's branch and uses one of its cycles.</p></div>
 
       <div class="callout reveal">
         <p data-lang="vi"><strong>Không muốn dùng installer?</strong> <code>.harness/loop/</code> là một thư mục độc lập. Copy nó vào root của bất kỳ repo nào và chạy <code>powershell .harness/loop/run.ps1</code> từ terminal. Hướng dẫn đầy đủ: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">docs/consumer-guide.md</a>.</p>
@@ -512,14 +537,14 @@
       <div data-lang="vi">
         <p class="reveal">Mỗi lần chạy ở một trong hai chế độ (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>):</p>
         <ul>
-          <li class="reveal"><strong>Hợp tác</strong> (mặc định) — các quyết định quan trọng dừng lại chờ bạn. Bạn chốt, nó đi tiếp.</li>
+          <li class="reveal"><strong>Hợp tác</strong> (mặc định) — các quyết định quan trọng chờ bạn. Nó xếp chúng vào hàng đợi và tiếp tục làm mọi việc không bị chúng chặn; khi không còn gì làm tiếp được, nó dừng lại và hỏi tất cả trong một lượt.</li>
           <li class="reveal"><strong>Tự động</strong> — chỉ hỏi lúc bắt đầu (duyệt checklist), mọi quyết định khác nó tự làm, và cuối lần chạy đưa bạn một báo cáo HTML đầy đủ về mọi thứ nó đã quyết và đã làm.</li>
         </ul>
       </div>
       <div data-lang="en">
         <p class="reveal">A run is in one of two modes (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>):</p>
         <ul>
-          <li class="reveal"><strong>Collaborative</strong> (the default) — important decisions stop and wait for you. You decide, it carries on.</li>
+          <li class="reveal"><strong>Collaborative</strong> (the default) — important decisions wait for you. It queues them and keeps working on everything they don't block; when nothing else can proceed, it stops and asks them as one batch.</li>
           <li class="reveal"><strong>Autonomous</strong> — it asks only at the start (approving the checklist), makes every other decision itself, and at the end gives you one HTML report of everything it decided and did.</li>
         </ul>
       </div>
@@ -574,7 +599,7 @@
           <li class="reveal"><strong><code>mode auto</code> cần có lần chạy đang diễn ra.</strong> Không có gì để chuyển thì nó từ chối và bảo bạn bắt đầu bằng <code>--auto</code>.</li>
           <li class="reveal"><strong>Bạn cũng có thể chuyển ngay lúc nó dừng lại hỏi.</strong> Khi lần chạy Hợp tác dừng với các câu hỏi, một trong các lựa chọn là "chuyển sang Tự động, để engine tự quyết phần còn lại". Việc duyệt checklist không bao giờ nằm trong lựa chọn đó — ở cả hai chế độ, bạn luôn tự duyệt "xong" nghĩa là gì.</li>
           <li class="reveal"><strong>Cuối lần chạy Tự động bạn nhận được gì:</strong> tab <strong>Lần chạy</strong> của <code>FOREMAN.html</code> ở gốc repo, và skill tóm tắt nó ngay trong chat. Nó liệt kê mọi quyết định engine tự đưa ra (mỗi cái kèm lệnh <code>git revert</code> để hoàn tác), mọi hành động phá huỷ nó đã làm (mỗi cái kèm lệnh khôi phục), những gì chưa xong, và các bước chỉ người mới kiểm tra được. File được tạo ở mọi kiểu kết thúc, kể cả khi hết ngân sách, và git không bao giờ thấy nó.</li>
-          <li class="reveal"><strong>Hành động phá huỷ thì khôi phục được, không bị cấm.</strong> Ở chế độ Tự động, xoá thứ gì ngoài repo, ghi đè file database cục bộ, hay push nhánh Loop (chỉ khi bạn đã cho phép push) đều đi qua một wrapper chép thứ bị mất vào <code>.harness/trash/</code> trước. Publish, deploy, merge và gửi tin nhắn vẫn bị cấm, vì không gì hoàn tác được chúng.</li>
+          <li class="reveal"><strong>Hành động phá huỷ thì khôi phục được, không bị cấm.</strong> Ở chế độ Tự động, xoá thứ gì ngoài repo, ghi đè file database cục bộ, hay push nhánh Loop (chỉ khi bạn đã cho phép push) đều đi qua một wrapper lưu lại thứ sẽ bị mất — một bản sao trong <code>.harness/trash/</code>, hoặc với push thì là vị trí trước đó của nhánh — và ghi lệnh khôi phục vào <code>RECOVERY.md</code>. Publish, deploy, merge và gửi tin nhắn vẫn bị cấm, vì không gì hoàn tác được chúng.</li>
           <li class="reveal"><strong>Trên điện thoại hay emulator, Foreman chỉ chạm vào app nó đang xây, ở cả hai chế độ.</strong> Khi một bước kiểm tra cần app đang chạy, nó điều khiển thiết bị qua một wrapper duy nhất, chỉ tác động lên bản debug của repo bạn: được cài, xoá dữ liệu, cấp hoặc thu hồi quyền, đọc và chạm vào màn hình của app đó. App khác, cài đặt của máy, đồng hồ và khay thông báo đều nằm ngoài giới hạn, và bản thân lệnh <code>adb</code> bị chặn (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-033-a-device-is-driven-only-on-the-debug-build-foreman-is-writing.md">ADR-033</a>).</li>
           <li class="reveal"><strong>Engine không tự đổi chế độ của mình được.</strong> Chế độ nằm ở <code>.git/foreman-mode</code>, ngoài working tree, và engine bị chặn quyền ghi vào đó. Chỉ bạn, qua <code>/foreman</code>, mới chuyển được.</li>
         </ul>
@@ -586,15 +611,15 @@
           <li class="reveal"><strong><code>mode auto</code> needs a run in progress.</strong> With nothing to switch, it refuses and tells you to start with <code>--auto</code> instead.</li>
           <li class="reveal"><strong>You can also switch when it stops to ask.</strong> When a Collaborative run stops with questions, one of your choices is "switch to Autonomous and let the engine decide the rest". Approving the checklist is never covered by that choice. You always approve what "done" means yourself, in both modes.</li>
           <li class="reveal"><strong>What you get at the end of an Autonomous run:</strong> the <strong>This run</strong> tab of <code>FOREMAN.html</code> at the repository root, which the skill also summarizes in chat. It lists every decision the engine made alone (each with the <code>git revert</code> that undoes it), every destructive action it took (each with a restore command), what's unfinished, and the checks only a person can do. It's written on every ending, including when a budget runs out, and git never sees it.</li>
-          <li class="reveal"><strong>Destructive actions are recoverable, not forbidden.</strong> In Autonomous mode, deleting outside the repo, overwriting a local database file or pushing the Loop Branch (only if you granted push) goes through a wrapper that copies what's lost into <code>.harness/trash/</code> first. Publishing, deploying, merging and sending messages stay forbidden, because nothing can undo them.</li>
+          <li class="reveal"><strong>Destructive actions are recoverable, not forbidden.</strong> In Autonomous mode, deleting outside the repo, overwriting a local database file or pushing the Loop Branch (only if you granted push) goes through a wrapper that saves what would be lost — a copy in <code>.harness/trash/</code>, or for a push the branch's previous position — and records the restore command in <code>RECOVERY.md</code>. Publishing, deploying, merging and sending messages stay forbidden, because nothing can undo them.</li>
           <li class="reveal"><strong>On a phone or emulator, Foreman touches only the app it is building, in both modes.</strong> When a check needs the app running, it drives the device through one wrapper that acts on nothing but the debug build of your repository: it may install it, clear its data, grant or revoke its permissions, and read and tap its screen. Other apps, the device's settings, its clock and the notification shade are off limits, and <code>adb</code> itself is denied (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-033-a-device-is-driven-only-on-the-debug-build-foreman-is-writing.md">ADR-033</a>).</li>
           <li class="reveal"><strong>The engine can't change its own mode.</strong> The mode lives in <code>.git/foreman-mode</code>, outside your working tree, and the engine is denied write access to it. Only you, through <code>/foreman</code>, can switch it.</li>
         </ul>
       </div>
 
       <div class="callout reveal">
-        <p data-lang="vi"><strong>Nhìn chế độ Tự động cho tỉnh táo.</strong> Nó chạy với mọi công cụ được phép, trừ một danh sách cấm, và danh sách đó chỉ so khớp tiền tố của lệnh: nó chặn được engine lỡ tay, không chặn được engine cố tình lách. Nó cũng còn mới. Phần runtime đã có test, nhưng chưa có lần chạy dài thật nào đi qua nó. Với thứ gì bạn không chịu được việc bị đụng vào, hãy chạy trong VM hoặc container. Chi tiết: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">consumer guide</a> và <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>.</p>
-        <p data-lang="en"><strong>Be clear-eyed about Autonomous mode.</strong> It runs with every tool allowed except a deny list, and that list matches command prefixes: it stops an engine that slips, not one that works around it. It's also new. The runtime side is tested, but no real long run has been through it yet. For anything you can't afford to have touched, run it inside a VM or container. Details: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">consumer guide</a> and <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>.</p>
+        <p data-lang="vi"><strong>Nhìn chế độ Tự động cho tỉnh táo.</strong> Nó chạy với mọi công cụ Foreman bật đều được phép, trừ những gì một danh sách cấm chặn, và không có MCP server nào. Danh sách đó chỉ so khớp tiền tố của lệnh: nó chặn được engine lỡ tay, không chặn được engine cố tình lách. Đến nay nó mới qua vài lần chạy dài thật, trên Kanso từ 2026-10-05 (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-037-the-engine-inherits-nothing-touches-nothing-shared-and-cannot-make-a-check-disappear.md" target="_blank" rel="noopener">ADR-037</a>). Với thứ gì bạn không chịu được việc bị đụng vào, hãy chạy trong VM hoặc container. Chi tiết: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">consumer guide</a> và <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>.</p>
+        <p data-lang="en"><strong>Be clear-eyed about Autonomous mode.</strong> It runs with every tool Foreman enables allowed, except what a deny list blocks, and with no MCP servers. That list matches command prefixes: it stops an engine that slips, not one that works around it. It has had only a few real long runs so far, on Kanso from 2026-10-05 (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-037-the-engine-inherits-nothing-touches-nothing-shared-and-cannot-make-a-check-disappear.md" target="_blank" rel="noopener">ADR-037</a>). For anything you can't afford to have touched, run it inside a VM or container. Details: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">consumer guide</a> and <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>.</p>
       </div>
     </section>
 
@@ -604,19 +629,19 @@
 
       <div data-lang="vi">
         <div class="stepline reveal"><span class="num">1</span><div class="body"><p><strong>Nó nhìn xung quanh.</strong> Đọc yêu cầu của bạn, khảo sát repo (ngôn ngữ, build tool, quy ước), tạo nhánh, và ghi lại những gì nó tìm ra.</p></div></div>
-        <div class="stepline reveal"><span class="num">2</span><div class="body"><p><strong>Nó hỏi bạn câu hỏi quan trọng duy nhất.</strong> <em>"Đây là checklist của tôi về 'xong' nghĩa là gì — phê duyệt chứ? Và tôi có thể xin quyền chạy lệnh build/test của bạn không?"</em> Checklist cũng liệt kê những gì nó định <strong>xoá</strong>: màn hình, quyền và thư viện mà yêu cầu của bạn làm cho thừa, ví dụ các màn demo của một khung app mẫu (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md" target="_blank" rel="noopener">ADR-028</a>). Đây là điểm dừng <strong>duy nhất</strong> luôn xảy ra. Hãy đọc checklist cho kỹ. Năm phút ở đây là năm phút giá trị nhất của cả lần chạy — nó là thứ ngăn con robot tự tin xây sai thứ suốt ba tiếng đồng hồ. Mọi thứ nó hỏi bạn nằm trên một trang duy nhất, <code>FOREMAN.html</code>, tự mở trong trình duyệt: tab <strong>Cần bạn</strong> chứa câu hỏi, tab <strong>Định nghĩa "xong"</strong> chứa checklist — mỗi tiêu chí là một câu dễ hiểu mà không cần biết code, còn cách engine kiểm tra nó được gập lại bên dưới (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md" target="_blank" rel="noopener">ADR-035</a>), được đánh số và chia theo hạng mục (hành vi, quyền app xin, chạy nền và thông báo, giao diện, dữ liệu, build), checklist của các lần chạy trước nằm bên dưới, mới nhất trước — và hai tab còn lại là báo cáo lần chạy và gợi ý của engine (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md" target="_blank" rel="noopener">ADR-034</a>). Muốn sửa tiêu chí thì sửa chính <code>.harness/run/DoD.md</code>; trang được dựng lại từ đó sau mỗi vòng. Mở lại bất cứ lúc nào bằng <code>powershell -NoProfile -File .harness/loop/run.ps1 -Page</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">2</span><div class="body"><p><strong>Nó hỏi bạn câu hỏi quan trọng duy nhất.</strong> <em>"Đây là checklist của tôi về 'xong' nghĩa là gì — phê duyệt chứ? Và tôi có thể xin quyền chạy lệnh build/test của bạn không?"</em> (Ở chế độ Tự động nó chỉ hỏi về checklist.) Checklist cũng liệt kê những gì nó định <strong>xoá</strong>: màn hình, quyền và thư viện mà yêu cầu của bạn làm cho thừa, ví dụ các màn demo của một khung app mẫu (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md" target="_blank" rel="noopener">ADR-028</a>). Đây là điểm dừng <strong>duy nhất</strong> luôn xảy ra. Hãy đọc checklist cho kỹ. Năm phút ở đây là năm phút giá trị nhất của cả lần chạy — nó là thứ ngăn con robot tự tin xây sai thứ suốt ba tiếng đồng hồ. Mọi thứ nó hỏi bạn nằm trên một trang duy nhất, <code>FOREMAN.html</code>, tự mở trong trình duyệt: tab <strong>Cần bạn</strong> chứa câu hỏi, tab <strong>Định nghĩa "xong"</strong> chứa checklist — mỗi tiêu chí là một câu dễ hiểu mà không cần biết code, còn cách engine kiểm tra nó được gập lại bên dưới (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md" target="_blank" rel="noopener">ADR-035</a>), được đánh số và chia theo hạng mục (hành vi, quyền app xin, chạy nền và thông báo, giao diện, dữ liệu, build), checklist của các lần chạy trước nằm bên dưới, mới nhất trước — và hai tab còn lại là báo cáo lần chạy và gợi ý của engine (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md" target="_blank" rel="noopener">ADR-034</a>). Muốn sửa tiêu chí thì sửa chính <code>.harness/run/DoD.md</code>; trang được dựng lại từ đó sau mỗi vòng. Mở lại bất cứ lúc nào bằng <code>powershell -NoProfile -File .harness/loop/run.ps1 -Page</code>.</p></div></div>
         <div class="stepline reveal"><span class="num">3</span><div class="body"><p><strong>Nó làm việc, còn bạn xem — hoặc không.</strong> Mọi dòng engine viết ra đều stream vào chat của bạn: file nào đang đụng tới, lệnh nào đang chạy, test có pass không. Đi pha cà phê đi. Nó không bao giờ chiếm terminal của bạn.</p></div></div>
-        <div class="stepline reveal"><span class="num">4</span><div class="body"><p><strong>Nó chỉ làm phiền bạn vì lý do thật sự.</strong> Bất cứ điều gì vượt quá thẩm quyền của nó — đổi kiến trúc? yêu cầu mơ hồ? cần một chìa khoá rủi ro? — đến dưới dạng một câu hỏi chat bình thường, kèm các lựa chọn engine tự đề xuất. Bạn trả lời trong chat; nó ghi lại câu trả lời và tiếp tục. Bạn không bao giờ phải mở file để trả lời.</p></div></div>
-        <div class="stepline reveal"><span class="num">5</span><div class="body"><p><strong>Nó chứng minh đã xong.</strong> Một lần chạy mới, không viết dòng code nào, kiểm tra lại từng mục checklist, xoá sạch ghi chú nháp khỏi đầu nhánh, và báo cáo <code>DONE</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">4</span><div class="body"><p><strong>Nó chỉ làm phiền bạn vì lý do thật sự.</strong> Bất cứ điều gì vượt quá thẩm quyền của nó — đổi kiến trúc? yêu cầu mơ hồ? cần một chìa khoá rủi ro? — được xếp vào hàng đợi trong khi nó tiếp tục làm mọi việc khác, và đến với bạn dưới dạng một câu hỏi chat bình thường khi không còn gì làm tiếp được, kèm các lựa chọn engine tự đề xuất. Bạn trả lời trong chat; nó ghi lại câu trả lời và tiếp tục. Bạn không bao giờ phải mở file để trả lời.</p></div></div>
+        <div class="stepline reveal"><span class="num">5</span><div class="body"><p><strong>Nó chứng minh đã xong.</strong> Một lần chạy mới, không viết dòng code nào, chứng minh lại mọi mục mà một lệnh kiểm tra được và tự điều khiển những mục cần một người nhìn. Khi bạn đã ký xác nhận các mục đó, nó xoá sạch ghi chú nháp khỏi đầu nhánh và báo cáo <code>DONE</code>.</p></div></div>
         <div class="stepline reveal"><span class="num">6</span><div class="body"><p><strong>Bạn nhận được tóm tắt của mọi nhánh</strong> — không chỉ nhánh này. Cái nào merge được, cái nào vẫn đang chạy, cái nào đang kẹt chờ bạn.</p></div></div>
         <div class="stepline reveal"><span class="num">7</span><div class="body"><p><strong>Bạn merge.</strong> Luôn là bạn. Engine không bao giờ merge và không bao giờ chạm vào nhánh mặc định của bạn. Nó chỉ push nhánh của chính nó, và chỉ khi bạn đã cho phép với repo đó.</p></div></div>
       </div>
       <div data-lang="en">
         <div class="stepline reveal"><span class="num">1</span><div class="body"><p><strong>It looks around.</strong> Reads your requirement, inspects the repo (language, build tool, conventions), creates a branch, and writes down what it worked out.</p></div></div>
-        <div class="stepline reveal"><span class="num">2</span><div class="body"><p><strong>It asks you the one important question.</strong> <em>"Here's my checklist of what 'done' means — approve it? And may I have permission to run your build and test commands?"</em> The checklist also lists what it plans to <strong>delete</strong>: screens, permissions and libraries your requirement makes unnecessary, such as a starter template's demo screens (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md" target="_blank" rel="noopener">ADR-028</a>). This is the <strong>only</strong> stop that always happens. Read the checklist properly. Five minutes here is the highest-value five minutes of the whole run — it's what stops the robot from confidently building the wrong thing for three hours. Everything it asks you lands on one page, <code>FOREMAN.html</code>, which opens in your browser: the <strong>Needs you</strong> tab holds the question, the <strong>Definition of Done</strong> tab holds the checklist — every criterion one plain sentence you can read without knowing the code, with how the engine will check it folded underneath (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md" target="_blank" rel="noopener">ADR-035</a>), numbered and grouped by category (behaviour, permissions the app asks for, background work and notifications, appearance, data, build), with the checklists of earlier runs below it, newest first — and two more tabs hold this run's report and the engine's suggestions (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md" target="_blank" rel="noopener">ADR-034</a>). To change a criterion, edit <code>.harness/run/DoD.md</code> itself; the page is rebuilt from it after every cycle. Reopen it any time with <code>powershell -NoProfile -File .harness/loop/run.ps1 -Page</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">2</span><div class="body"><p><strong>It asks you the one important question.</strong> <em>"Here's my checklist of what 'done' means — approve it? And may I have permission to run your build and test commands?"</em> (In Autonomous mode it asks only for the checklist.) The checklist also lists what it plans to <strong>delete</strong>: screens, permissions and libraries your requirement makes unnecessary, such as a starter template's demo screens (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md" target="_blank" rel="noopener">ADR-028</a>). This is the <strong>only</strong> stop that always happens. Read the checklist properly. Five minutes here is the highest-value five minutes of the whole run — it's what stops the robot from confidently building the wrong thing for three hours. Everything it asks you lands on one page, <code>FOREMAN.html</code>, which opens in your browser: the <strong>Needs you</strong> tab holds the question, the <strong>Definition of Done</strong> tab holds the checklist — every criterion one plain sentence you can read without knowing the code, with how the engine will check it folded underneath (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md" target="_blank" rel="noopener">ADR-035</a>), numbered and grouped by category (behaviour, permissions the app asks for, background work and notifications, appearance, data, build), with the checklists of earlier runs below it, newest first — and two more tabs hold this run's report and the engine's suggestions (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md" target="_blank" rel="noopener">ADR-034</a>). To change a criterion, edit <code>.harness/run/DoD.md</code> itself; the page is rebuilt from it after every cycle. Reopen it any time with <code>powershell -NoProfile -File .harness/loop/run.ps1 -Page</code>.</p></div></div>
         <div class="stepline reveal"><span class="num">3</span><div class="body"><p><strong>It works, and you watch — or don't.</strong> Every line the engine writes streams into your chat: which files it's touching, which commands it's running, whether tests passed. Go make coffee. It never ties up your terminal.</p></div></div>
-        <div class="stepline reveal"><span class="num">4</span><div class="body"><p><strong>It interrupts you only for real reasons.</strong> Anything above its pay grade — change the architecture? the requirement is ambiguous? needs a risky key? — arrives as a normal chat question, with the engine's own suggested options as your choices. You answer in chat; it records your answer and carries on. You never open a file to reply.</p></div></div>
-        <div class="stepline reveal"><span class="num">5</span><div class="body"><p><strong>It proves it's finished.</strong> A fresh run that wrote none of the code re-tests every checklist item, wipes its scratch notes off the branch tip, and reports <code>DONE</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">4</span><div class="body"><p><strong>It interrupts you only for real reasons.</strong> Anything above its pay grade — change the architecture? the requirement is ambiguous? needs a risky key? — is queued while it keeps working on everything else, and reaches you as a normal chat question when nothing else can proceed, with the engine's own suggested options as your choices. You answer in chat; it records your answer and carries on. You never open a file to reply.</p></div></div>
+        <div class="stepline reveal"><span class="num">5</span><div class="body"><p><strong>It proves it's finished.</strong> A fresh run that wrote none of the code re-proves every item a command can check and drives the ones a person must look at. Once you have signed those, it wipes its scratch notes off the branch tip and reports <code>DONE</code>.</p></div></div>
         <div class="stepline reveal"><span class="num">6</span><div class="body"><p><strong>You get a summary of every branch</strong> — not just this one. What's mergeable, what's still going, what's stuck waiting on you.</p></div></div>
         <div class="stepline reveal"><span class="num">7</span><div class="body"><p><strong>You merge.</strong> Always you. The engine never merges and never touches your default branch. It pushes only its own branch, and only if you allowed that for the repo.</p></div></div>
       </div>
@@ -637,8 +662,9 @@
       <p class="reveal" data-lang="vi">Những gì bạn sẽ thấy — mỗi dòng một hành động, kèm đồng hồ bấm giờ cho biết đã đi sâu bao lâu vào chu kỳ hiện tại:</p>
       <p class="reveal" data-lang="en">What you'll see — one line per action, each stamped with a stopwatch showing how deep into the current cycle it is:</p>
 
-      <pre class="reveal"><code>=== Iteration 2 / 50 === 2026-09-09T20:35:30.4821637+07:00
-[20:35:41 +00:00:10] engine&gt; Read .ai\STATE.md
+      <pre class="reveal"><code>=== Iteration 2 / 50 === 2026-09-09T20:35:30.4821637+07:00 | mode Collaborative
+iteration tier: fast -&gt; sonnet
+[20:35:41 +00:00:10] engine&gt; Read .harness\run\RESUME.md
 [20:36:02 +00:00:31] engine&gt; Bash ./gradlew.bat assembleDebug
 [20:39:14 +00:03:43] engine: Build succeeded. Running the test suite next.
 [20:44:58 +00:09:27] engine invocation finished (success)
@@ -655,8 +681,8 @@
     <section class="sec" id="when-it-stops">
       <h3 class="reveal" data-lang="vi">Khi nó dừng lại — và bạn nên làm gì</h3>
       <h3 class="reveal" data-lang="en">When it stops — and what to do</h3>
-      <p class="reveal" data-lang="vi">Sáu cách một lần chạy kết thúc. Chỉ hai cái đầu cần bạn làm gì đó:</p>
-      <p class="reveal" data-lang="en">Six ways a run ends. Only the first two need anything from you:</p>
+      <p class="reveal" data-lang="vi">Bảy cách một lần chạy kết thúc. Chỉ hai cái đầu cần bạn làm gì đó:</p>
+      <p class="reveal" data-lang="en">Seven ways a run ends. Only the first two need anything from you:</p>
 
       <div class="tablewrap reveal">
         <table>
@@ -673,8 +699,8 @@
               <td data-lang="vi">Sửa môi trường, rồi chạy lại. Nó tiếp tục từ commit cuối cùng.</td>
               <td data-lang="en">Fix the environment, then start it again. It resumes from the last commit.</td></tr>
             <tr><td><code>DONE</code> (0)</td>
-              <td data-lang="vi">Một verifier hoàn toàn mới đã chứng minh lại từng mục checklist.</td>
-              <td data-lang="en">A fresh verifier re-proved every checklist item.</td>
+              <td data-lang="vi">Một verifier hoàn toàn mới đã chứng minh lại mọi mục mà một lệnh kiểm tra được, và mọi mục cần một người kiểm tra đều đã được ký xác nhận.</td>
+              <td data-lang="en">A fresh verifier re-proved every item a command can check, and every item a person must check is signed.</td>
               <td data-lang="vi">Review và merge (xem bên dưới).</td>
               <td data-lang="en">Review and merge (below).</td></tr>
             <tr><td><code>DONE_PARTIAL</code> (7)</td>
@@ -690,11 +716,19 @@
             <tr><td data-lang="vi">Ngân sách (5)</td><td data-lang="en">Budget (5)</td>
               <td data-lang="vi">Chạm trần 50 chu kỳ, hoặc giới hạn <code>--hours</code>.</td>
               <td data-lang="en">Hit the 50-cycle ceiling, or the <code>--hours</code> limit.</td>
-              <td data-lang="vi">Không phải phán quyết về chất lượng công việc — chỉ là điểm dừng xác định trước. Xem <code>.harness/run/STATE.md</code> để biết nó đang ở đâu, rồi tiếp tục.</td>
-              <td data-lang="en">Not a verdict on the work — a deterministic stop. Check <code>.harness/run/STATE.md</code> to see where it got to, then continue.</td></tr>
+              <td data-lang="vi">Không phải phán quyết về chất lượng công việc — chỉ là điểm dừng xác định trước. Xem <code>.harness/run/STATE.md</code> để biết nó đang ở đâu, rồi tiếp tục với ngân sách lớn hơn (<code>/foreman --iterations &lt;n&gt;</code>): số chu kỳ được cộng dồn qua các lần khởi động lại, còn đồng hồ <code>--hours</code> thì tính lại từ đầu.</td>
+              <td data-lang="en">Not a verdict on the work — a deterministic stop. Check <code>.harness/run/STATE.md</code> to see where it got to, then continue with a larger budget (<code>/foreman --iterations &lt;n&gt;</code>): the cycle count carries across restarts, the <code>--hours</code> clock starts again.</td></tr>
+            <tr><td data-lang="vi">Quota (6)</td><td data-lang="en">Quota (6)</td>
+              <td data-lang="vi">Mức dùng đã chạm trần quota (mặc định 90% của một cửa sổ, <code>-QuotaStopPercent</code>) hoặc giới hạn cứng, và nó không thể chờ cửa sổ quota reset, hoặc đã chờ sáu lần rồi.</td>
+              <td data-lang="en">Usage reached the quota ceiling (90% of a window by default, <code>-QuotaStopPercent</code>) or the hard limit, and it could not wait for the window to reset, or had already waited six times.</td>
+              <td data-lang="vi">Chạy lại sau khi quota reset. Nó tiếp tục từ commit cuối cùng.</td>
+              <td data-lang="en">Start it again after the reset. It resumes from the last commit.</td></tr>
           </tbody>
         </table>
       </div>
+
+      <p class="reveal" data-lang="vi">Exit 1 nghĩa là nó từ chối khởi động: máy chưa cài git, repo chưa có commit nào, một loop khác đang giữ khoá, hoặc thiếu một file nó cần.</p>
+      <p class="reveal" data-lang="en">Exit 1 means it refused to start: git is not installed, the repository has no commit yet, another loop holds its lock, or a file it needs is missing.</p>
 
       <div class="callout reveal">
         <p data-lang="vi"><strong>Điều gì tạo nên một câu trả lời tốt khi nó hỏi:</strong> bạn luôn có thể <strong>thu hẹp</strong> một yêu cầu — siết chặt một mục checklist mơ hồ, cắt quyền xuống còn một lệnh duy nhất, nói "in ra console, không phải desktop notification". Bạn không thể vô tình mở rộng bất cứ điều gì; engine chỉ có thể nhận được ít hơn những gì nó xin. Và hãy nói rõ <em>vì sao</em> — lý do của bạn được ghi lại trong audit trail cùng quyết định, đó là thứ khiến nhánh này đọc được sau ba tháng.</p>
@@ -713,7 +747,7 @@
         <pre><code id="code-review">git branch --list 'loop/*'              # every run this repo has ever done
 git log --oneline loop/&lt;prd-slug&gt;       # the execution history, cycle by cycle
 git log -1 loop/&lt;prd-slug&gt;              # the completion summary: criteria -&gt; evidence
-git diff main...harness/loop/&lt;prd-slug&gt;         # everything it changed, as one review
+git diff main...loop/&lt;prd-slug&gt;        # everything it changed, as one review
 git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pre>
         <button class="copybtn" data-copy-target="code-review" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
       </div>
@@ -721,13 +755,13 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
       <div data-lang="vi">
         <ul>
           <li class="reveal"><strong>Tính năng tiếp theo:</strong> <code>/foreman &lt;yêu cầu tiếp theo&gt;</code> trong cùng repo. Một nhánh mới và ghi chú nháp mới được tạo, nhưng <code>.harness/knowledge/</code> vẫn giữ lại — các lệnh build và những điều kỳ quặc của môi trường mà nó học được một cách khó khăn chỉ phải trả giá một lần, không phải mỗi tính năng.</li>
-          <li class="reveal"><strong>Bỏ một lần chạy:</strong> xoá <code>.harness/run/</code> và xoá nhánh. Không cần dọn gì thêm, và nhánh mặc định của bạn chưa từng bị đụng tới.</li>
+          <li class="reveal"><strong>Bỏ một lần chạy:</strong> xoá <code>.harness/run/</code> và xoá nhánh. Không cần dọn gì thêm. Engine chưa từng đụng tới nhánh mặc định của bạn; commit duy nhất mà chính <code>/foreman</code> có thể thêm vào đó là commit cập nhật skill của nó.</li>
         </ul>
       </div>
       <div data-lang="en">
         <ul>
           <li class="reveal"><strong>Next feature:</strong> <code>/foreman &lt;the next requirement&gt;</code> in the same repo. A new branch and new scratch notes get created, but <code>.harness/knowledge/</code> carries over — the build commands and environment quirks it learned the hard way are paid for once, not once per feature.</li>
-          <li class="reveal"><strong>Abandoning a run:</strong> delete <code>.harness/run/</code> and delete the branch. Nothing else to clean up, and your default branch was never touched.</li>
+          <li class="reveal"><strong>Abandoning a run:</strong> delete <code>.harness/run/</code> and delete the branch. Nothing else to clean up. The engine never touched your default branch; the only commit <code>/foreman</code> itself may add there is its own skill-update commit.</li>
         </ul>
       </div>
 
@@ -738,8 +772,8 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
     <section class="sec" id="real-run">
       <h3 class="reveal" data-lang="vi">Một lần chạy thật (không phải giả định)</h3>
       <h3 class="reveal" data-lang="en">A real run (not a hypothetical)</h3>
-      <p class="reveal" data-lang="vi"><code>/foreman write a hello world notification</code>, trong một repo scratch trống:</p>
-      <p class="reveal" data-lang="en"><code>/foreman write a hello world notification</code>, in an empty scratch repo:</p>
+      <p class="reveal" data-lang="vi"><code>/foreman write a hello world notification</code>, trong một repo scratch trống, trên một phiên bản đời đầu (tháng 7/2026) — quyền dọn dẹp mà nó xin khi đó giờ đã là quyền thường trực, nên câu hỏi thứ hai không còn xuất hiện nữa:</p>
+      <p class="reveal" data-lang="en"><code>/foreman write a hello world notification</code>, in an empty scratch repo, on an early version (July 2026) — the cleanup permission it asked for is now standing, so that second question no longer comes up:</p>
 
       <div class="card reveal" data-lang="vi">
         <p><strong>Nó thiết lập:</strong> xác nhận đã cài Node, tạo nhánh <code>loop/hello-world-notification</code>, viết kế hoạch và checklist.</p>
@@ -757,7 +791,7 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
 
     <section class="sec" id="when-not">
       <h3 class="reveal" data-lang="vi">Khi nào KHÔNG nên dùng nó</h3>
-      <h3 class="reveal" data-lang="en">When *not* to use it</h3>
+      <h3 class="reveal" data-lang="en">When <em>not</em> to use it</h3>
       <p class="reveal" data-lang="vi">Chi phí mỗi chu kỳ gần như cố định; lợi ích tăng theo quy mô công việc. Vậy nên:</p>
       <p class="reveal" data-lang="en">The cost per cycle is roughly fixed; the benefit grows with the size of the job. So:</p>
 
@@ -803,8 +837,9 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
       <p class="reveal">Here's the clever bit: because <em>every</em> cycle starts from scratch, the question "could this survive a crash and resume?" gets <strong>tested every few minutes</strong> instead of merely hoped for. If the notebook were missing something, cycle 2 breaks loudly and immediately — not months later at the worst possible moment.</p>
       <p class="reveal">→ <em>stateless iterations</em> (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-002-stateless-iteration-dumb-runtime.md" target="_blank" rel="noopener">ADR-002</a>)</p></div>
 
-      <h3 class="reveal" id="four-words-h" data-lang="vi">b) Chiếc đồng hồ chỉ biết bốn từ</h3>
-      <h3 class="reveal" data-lang="en">b) A timer that knows four words</h3>
+      <div class="subsec" id="five-words">
+      <h3 class="reveal" data-lang="vi">b) Chiếc đồng hồ chỉ biết năm từ</h3>
+      <h3 class="reveal" data-lang="en">b) A timer that knows five words</h3>
       <div data-lang="vi"><p class="reveal"><em>Script chạy loop cố tình rất ngu. Nó không hiểu code, kế hoạch, hay tiến độ. Nó chạy AI một lần, đọc lại một từ, và phản ứng:</em></p></div>
       <div data-lang="en"><p class="reveal"><em>The script running the loop is deliberately stupid. It doesn't understand code, plans, or progress. It runs the AI once, reads back one word, and reacts:</em></p></div>
 
@@ -814,19 +849,25 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
           <tbody>
             <tr><td><code>CONTINUE</code></td><td data-lang="vi">tiến độ đã lưu, còn việc phải làm</td><td data-lang="en">progress saved, more to do</td><td data-lang="vi">chạy lại</td><td data-lang="en">run it again</td></tr>
             <tr><td><code>DONE</code></td><td data-lang="vi">đã verify xong</td><td data-lang="en">verified finished</td><td data-lang="vi">dừng — thành công</td><td data-lang="en">stop — success</td></tr>
+            <tr><td><code>DONE_PARTIAL</code></td><td data-lang="vi">chỉ ở chế độ Tự động: không còn việc gì nó làm được, nhưng có thứ chặn <code>DONE</code></td><td data-lang="en">Autonomous mode only: nothing left it can do, but something blocks <code>DONE</code></td><td data-lang="vi">dừng — tab <strong>Lần chạy</strong> của <code>FOREMAN.html</code> cho thấy những gì đã làm và những gì còn lại</td><td data-lang="en">stop — the <strong>This run</strong> tab of <code>FOREMAN.html</code> shows what was done and what was left</td></tr>
             <tr><td><code>ESCALATE</code></td><td data-lang="vi">cần một quyết định của con người</td><td data-lang="en">I need a human decision</td><td data-lang="vi">dừng — hỏi bạn</td><td data-lang="en">stop — ask you</td></tr>
             <tr><td><code>FAILED</code></td><td data-lang="vi">có gì đó thực sự hỏng</td><td data-lang="en">something is genuinely broken</td><td data-lang="vi">dừng — nhờ bạn sửa</td><td data-lang="en">stop — ask you to repair it</td></tr>
-            <tr><td data-lang="vi"><em>(im lặng)</em></td><td data-lang="en"><em>(silence)</em></td><td data-lang="vi">AI chết giữa chừng</td><td data-lang="en">the AI died mid-sentence</td><td data-lang="vi">thử lại, tối đa 3 lần, rồi dừng</td><td data-lang="en">try again, up to 3 times, then stop</td></tr>
+            <tr><td data-lang="vi"><em>(im lặng)</em></td><td data-lang="en"><em>(silence)</em></td><td data-lang="vi">AI chết giữa chừng</td><td data-lang="en">the AI died mid-sentence</td><td data-lang="vi">chờ rồi thử lại; sau 3 lần crash liên tiếp thì dừng (chế độ Tự động vẫn tiếp tục thử lại, với thời gian chờ dài hơn)</td><td data-lang="en">wait and try again; after 3 crashes in a row, stop (Autonomous mode keeps retrying with longer waits)</td></tr>
           </tbody>
         </table>
       </div>
+
+      <p class="reveal" data-lang="vi">Có hai kiểu im lặng không phải là crash: chạm giới hạn sử dụng thì chờ quota reset hoặc dừng (exit 6), và một engine không khởi động nổi thì dừng với <code>FAILED</code>.</p>
+      <p class="reveal" data-lang="en">Two silences are not crashes: hitting the usage limit waits for the reset or stops (exit 6), and an engine that could not start at all stops as <code>FAILED</code>.</p>
 
       <div data-lang="vi"><p class="reveal">Vì sao giữ nó ngu? Vì một luật được cưỡng chế bởi script <strong>là</strong> một luật, còn một luật chỉ sống trong prompt là một <em>điều ước</em>. "Dừng lại và hỏi trước khi đổi kiến trúc" được cưỡng chế ở đây bằng việc tiến trình thực sự thoát ra — không phải bằng việc AI nhớ để cư xử đúng.</p>
       <p class="reveal">→ <em>the dumb runtime and the status contract</em></p></div>
       <div data-lang="en"><p class="reveal">Why keep it stupid? Because a rule enforced by a script <strong>is</strong> a rule, while a rule living only inside a prompt is a <em>wish</em>. "Stop and ask before changing the architecture" is enforced here by the process genuinely exiting — not by the AI remembering to behave.</p>
       <p class="reveal">→ <em>the dumb runtime and the status contract</em></p></div>
+      </div>
 
-      <h3 class="reveal" id="the-exam" data-lang="vi">c) Bài thi bạn viết, và họ không được đụng vào</h3>
+      <div class="subsec" id="the-exam">
+      <h3 class="reveal" data-lang="vi">c) Bài thi bạn viết, và họ không được đụng vào</h3>
       <h3 class="reveal" data-lang="en">c) The exam you write, and they can't touch</h3>
       <div data-lang="vi"><p class="reveal"><em>Yêu cầu của bạn (<code>PRD.md</code>) mãi mãi là của bạn — AI có thể đề xuất thay đổi nhưng không bao giờ tự sửa. Từ đó, AI soạn ra một checklist các tiêu chí có thể kiểm chứng, và bạn phê duyệt nó. Sau đó nó cũng bị khoá.</em></p>
       <p class="reveal">Chú ý điều bạn <em>không</em> phê duyệt: kế hoạch. Cách để đi tới đích là việc của máy. "Xong" nghĩa là gì là của bạn.</p>
@@ -834,16 +875,20 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
       <div data-lang="en"><p class="reveal"><em>Your requirement (<code>PRD.md</code>) is yours forever — the AI may propose changes but never make them. From it, the AI drafts a checklist of testable criteria, and you approve it. Then that's locked too.</em></p>
       <p class="reveal">Notice what you <em>don't</em> approve: the plan. How to get there is the machine's business. What "done" means is yours.</p>
       <p class="reveal">→ <em>PRD + Definition of Done, and tiered mutability</em> (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-001-prd-and-dod-source-of-truth.md" target="_blank" rel="noopener">ADR-001</a>)</p></div>
+      </div>
 
+      <div class="subsec" id="three-minds">
       <h3 class="reveal" data-lang="vi">d) Ba bộ óc khác nhau</h3>
       <h3 class="reveal" data-lang="en">d) Three different minds</h3>
-      <div data-lang="vi"><p class="reveal"><em>Một AI xây nó. Một AI thứ hai kiểm tra nó — và chỉ được xem diff, task và checklist, <strong>không bao giờ</strong> thấy lý luận của AI đầu tiên. Một AI thứ ba, không viết gì cả, quyết định toàn bộ đã xong hay chưa.</em></p>
+      <div data-lang="vi"><p class="reveal"><em>Một AI xây nó. Một AI thứ hai kiểm tra nó — và chỉ được xem diff, các task, những mục checklist mà chúng trích dẫn, các quy tắc của dự án và bằng chứng test, <strong>không bao giờ</strong> thấy lý luận của AI đầu tiên. Một AI thứ ba, không viết gì cả, quyết định toàn bộ đã xong hay chưa.</em></p>
       <p class="reveal">Vì sao giấu lý luận? Vì cách self-review thường thất bại không phải do cẩu thả — mà do một <strong>giả định sai được chia sẻ</strong>. Bộ óc đã tạo ra lỗi là bộ óc tệ nhất để bắt lỗi đó. Nên người kiểm tra không bao giờ được đọc câu chuyện chứa lỗi.</p>
       <p class="reveal">→ <em>fresh-context review + quy tắc DONE-candidate</em> (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-005-fresh-context-review-done-candidate.md" target="_blank" rel="noopener">ADR-005</a>)</p></div>
-      <div data-lang="en"><p class="reveal"><em>One AI builds it. A second AI checks it — and is shown only the diff, the task and the checklist, <strong>never</strong> the first one's reasoning. A third AI, which wrote nothing at all, decides whether the whole thing is finished.</em></p>
+      <div data-lang="en"><p class="reveal"><em>One AI builds it. A second AI checks it — and is shown only the diff, the tasks, the checklist items they cite, the project's rules and the test evidence, <strong>never</strong> the first one's reasoning. A third AI, which wrote nothing at all, decides whether the whole thing is finished.</em></p>
       <p class="reveal">Why hide the reasoning? Because the usual way self-review fails isn't sloppiness — it's a <strong>shared wrong assumption</strong>. The mind that made the mistake is the worst possible mind to catch it. So the checker never gets to read the story that contained the mistake.</p>
       <p class="reveal">→ <em>fresh-context review + the DONE-candidate rule</em> (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-005-fresh-context-review-done-candidate.md" target="_blank" rel="noopener">ADR-005</a>)</p></div>
+      </div>
 
+      <div class="subsec" id="keyring">
       <h3 class="reveal" data-lang="vi">e) Một chùm chìa khoá mà mỗi chiếc đều có ghi chú</h3>
       <h3 class="reveal" data-lang="en">e) A keyring where every key has a note on it</h3>
       <div data-lang="vi"><p class="reveal"><em>Mỗi quyền hạn mang theo bốn thứ: vì sao, lệnh nào, ở đâu, và trong bao lâu. Hầu hết tự hết hạn khi việc xong. Bạn luôn có thể thu hẹp một yêu cầu — AI không bao giờ mở rộng được.</em></p>
@@ -854,6 +899,7 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
       <p class="reveal">The chain only runs one way: <strong>you → the keyring file → the script that compiles it → the AI.</strong> The AI cannot edit the keyring, cannot edit the script, and cannot write its own permissions file. If it could, asking permission would be theater.</p>
       <p class="reveal">Stated honestly: this is a guardrail against <strong>accidents and drift</strong>, not a wall against a genuinely hostile AI. Matching on command text will always be a little leaky. If you need real containment, run the whole thing in a VM.</p>
       <p class="reveal">→ <em>capability-based permissions and the trust chain</em> (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-004-capability-permission-and-trust-chain.md" target="_blank" rel="noopener">ADR-004</a>)</p></div>
+      </div>
     </section>
 
     <section class="sec" id="paper-trail">
@@ -888,6 +934,225 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
       <p class="reveal" data-lang="en">Full glossary: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/CONTEXT.md" target="_blank" rel="noopener">CONTEXT.md</a>. Full design: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md</a>. The reasoning behind each hard-to-undo choice: <a href="https://github.com/Phong-Kaster/Foreman/tree/main/docs/adr" target="_blank" rel="noopener">docs/adr/</a>.</p>
     </section>
 
+    <!-- ============================================================= 4. HOW FOREMAN WORKS ============================================================= -->
+    <section class="sec" id="how-processes">
+      <p class="sec-kicker" data-lang="vi">4 · Foreman hoạt động thế nào, chi tiết</p>
+      <p class="sec-kicker" data-lang="en">4 · How Foreman works, in detail</p>
+      <h2 class="reveal" data-lang="vi">Foreman hoạt động thế nào</h2>
+      <h2 class="reveal" data-lang="en">How Foreman works</h2>
+      <p class="reveal" data-lang="vi">Phần 1–3 giải thích ý tưởng. Phần này là tài liệu kỹ thuật: tiến trình nào làm gì, có những vai AI nào, mỗi vai chạy model nào, và điều gì được ép bằng code thay vì chỉ dặn. Các con số lấy từ các lần chạy thật trên Kanso (một app sửa ảnh Android), đo ngày 20–21/10/2026.</p>
+      <p class="reveal" data-lang="en">Sections 1–3 explain the idea. This section is the technical reference: which process does what, which AI role exists, which model each role runs on, and what is enforced by code rather than by asking nicely. The numbers come from real runs on Kanso, an Android photo editor, measured on 2026-10-20 and 2026-10-21.</p>
+
+      <h3 class="reveal" data-lang="vi">4.1 Hai tiến trình: một vòng lặp "ngây thơ" và một bộ óc mới mỗi chu kỳ</h3>
+      <h3 class="reveal" data-lang="en">4.1 Two processes: a dumb loop, and a fresh mind every cycle</h3>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th></th><th>Runtime</th><th>Iteration</th></tr><tr data-lang="en"><th></th><th>The Runtime</th><th>The Iteration</th></tr></thead>
+          <tbody>
+            <tr><td data-lang="vi"><strong>Là gì</strong></td><td data-lang="en"><strong>What it is</strong></td>
+              <td data-lang="vi"><code>run.ps1</code>, một script PowerShell. Không có AI.</td><td data-lang="en"><code>run.ps1</code>, a PowerShell script. No AI in it.</td>
+              <td data-lang="vi">Một tiến trình <code>claude -p</code>: Claude Code chạy một lần, không tương tác.</td><td data-lang="en">One <code>claude -p</code> process: Claude Code run once, non-interactively.</td></tr>
+            <tr><td data-lang="vi"><strong>Sống bao lâu</strong></td><td data-lang="en"><strong>Lives for</strong></td>
+              <td data-lang="vi">Cả lần chạy (nhiều giờ).</td><td data-lang="en">The whole run (hours).</td>
+              <td data-lang="vi">Một chu kỳ (vài phút). Thoát khi hết lượt.</td><td data-lang="en">One cycle (minutes). It exits when its turn ends.</td></tr>
+            <tr><td data-lang="vi"><strong>Biết gì</strong></td><td data-lang="en"><strong>Knows</strong></td>
+              <td data-lang="vi">Không biết gì về code hay kế hoạch. Nó đọc từ trạng thái, thời gian và mức quota, cùng hai dòng trạng thái: <code>STATE.md</code> có ghi DONE- hay PARTIAL-candidate không, và <code>DECISIONS.md</code> có chứa câu trả lời của bạn không.</td><td data-lang="en">Nothing about code or plans. It reads the status word, timestamps and quota readings, and two lines of state: whether <code>STATE.md</code> records a DONE- or PARTIAL-candidate, and whether <code>DECISIONS.md</code> holds your answers.</td>
+              <td data-lang="vi">Chỉ những gì nó đọc từ repo lúc đầu chu kỳ. Không nhớ gì từ chu kỳ trước.</td><td data-lang="en">Only what it reads from the repository at the start of the cycle. It remembers nothing from the last one.</td></tr>
+            <tr><td data-lang="vi"><strong>Làm gì</strong></td><td data-lang="en"><strong>Does</strong></td>
+              <td data-lang="vi">Chọn model cho chu kỳ sau, biên dịch file quyền, cài các hook, khởi động Iteration, canh chừng nó, ghi chi phí, đọc từ trạng thái, quyết định có chạy tiếp không.</td><td data-lang="en">Chooses the model for the next cycle, compiles the permissions file, installs the hooks, starts the Iteration, watches it, records its cost, reads back the status word, decides whether to start another.</td>
+              <td data-lang="vi">Lập kế hoạch, giao việc cho người phụ, build và test, commit, và ghi lại mọi thứ chu kỳ sau cần.</td><td data-lang="en">Plans, hands work to helpers, builds and tests, commits, and writes down everything the next cycle needs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div data-lang="vi">
+        <p class="reveal">Trước mỗi chu kỳ, Runtime: (1) biên dịch quyền từ các ledger thành file settings nằm ngoài repo, kèm các hook ở <a href="#how-enforced">4.6</a>; (2) chọn model và effort cho Iteration (xem <a href="#how-models">4.5</a>); (3) chép định nghĩa các vai (<code>.harness/loop/agents/</code>) vào <code>.claude/agents/</code>; (4) chạy <code>claude -p</code> với <code>ENGINE.md</code> nối thêm vào system prompt, <code>--model</code>, <code>--effort</code>, một danh sách tool cố định (<code>Bash, Read, Edit, Write, Glob, Grep, Agent, TaskStop, Skill</code>), không MCP server nào (<code>--strict-mcp-config</code>) và không dùng settings cấp người dùng nào của bạn (<code>--setting-sources project,local</code>).</p>
+        <p class="reveal">Trong lúc chạy, <strong>Watchdog</strong> của Runtime dừng một Iteration im lặng quá 20 phút hoặc chạy quá 90 phút, và một tiến trình test chạy quá 30 phút. Khi kết thúc, Runtime ghi một dòng vào <code>.harness/TELEMETRY.tsv</code> (thời điểm, số iteration, trạng thái, số giây, tier, model, số lượt, số token cache đã đọc, chi phí) và đọc từ trạng thái.</p>
+      </div>
+      <div data-lang="en">
+        <p class="reveal">Before every cycle the Runtime: (1) compiles the permissions from the ledgers into a settings file outside the repository, and adds the hooks of <a href="#how-enforced">4.6</a>; (2) picks the model and effort for the Iteration (see <a href="#how-models">4.5</a>); (3) copies the role definitions (<code>.harness/loop/agents/</code>) into <code>.claude/agents/</code>; (4) starts <code>claude -p</code> with <code>ENGINE.md</code> appended to the system prompt, <code>--model</code>, <code>--effort</code>, a fixed list of tools (<code>Bash, Read, Edit, Write, Glob, Grep, Agent, TaskStop, Skill</code>), no MCP servers (<code>--strict-mcp-config</code>) and none of your user-level settings (<code>--setting-sources project,local</code>).</p>
+        <p class="reveal">While it runs, the Runtime's <strong>Watchdog</strong> ends an Iteration that is silent for 20 minutes or runs past 90, and a test worker that runs past 30. When it ends, the Runtime appends one row to <code>.harness/TELEMETRY.tsv</code> (time, iteration, status, seconds, tier, model, turns, cached tokens read, cost) and reads the status word.</p>
+      </div>
+    </section>
+
+    <section class="sec" id="how-lifecycle">
+      <h3 class="reveal" data-lang="vi">4.2 Vòng đời của một lần chạy</h3>
+      <h3 class="reveal" data-lang="en">4.2 The life of a run</h3>
+      <pre class="reveal"><code>Iteration 1   Bootstrap  read the PRD, survey the code, write DoD + plan   -&gt; ESCALATE  (you approve the DoD)
+Iteration 2   Phase 1    Workers build tasks, one build+test, a review     -&gt; CONTINUE
+Iteration 3   Phase 2    ...                                               -&gt; CONTINUE
+   ...
+Iteration N   Verifier   a fresh mind re-proves every criterion            -&gt; DONE  (or DONE_PARTIAL)</code></pre>
+      <ul class="reveal" data-lang="vi">
+        <li><strong>Bootstrap</strong> chạy một lần, khi chưa có <code>.harness/run/</code>. Nó viết Definition of Done, kế hoạch (các task chia thành Phase) và một file cho mỗi task, rồi dừng chờ bạn duyệt. Đây là điểm dừng duy nhất luôn xảy ra.</li>
+        <li><strong>Một Phase</strong> gồm tối đa ba task có danh sách file không trùng nhau, để các Worker chạy song song. Mỗi Iteration chạy một Phase.</li>
+        <li><strong>Verifier</strong> là Iteration bắt đầu khi Iteration trước đã ghi "mọi tiêu chí có vẻ đã đạt" (<code>DONE-candidate</code>, hoặc <code>PARTIAL-candidate</code> ở chế độ Autonomous) vào <code>STATE.md</code>. Nó không viết dòng code nào, nên nó chứng minh lại mọi thứ.</li>
+      </ul>
+      <ul class="reveal" data-lang="en">
+        <li><strong>Bootstrap</strong> happens once, when <code>.harness/run/</code> does not exist yet. It writes the Definition of Done, the plan (tasks grouped into Phases) and one file per task, then stops for your approval. This is the only stop that always happens.</li>
+        <li><strong>A Phase</strong> is up to three tasks whose file lists do not overlap, so their Workers can run side by side. One Iteration runs one Phase.</li>
+        <li><strong>The Verifier</strong> is an Iteration that starts when the previous one wrote "all criteria look satisfied" (<code>DONE-candidate</code>, or <code>PARTIAL-candidate</code> in Autonomous mode) into <code>STATE.md</code>. It did not write the code, so it re-proves everything.</li>
+      </ul>
+    </section>
+
+    <section class="sec" id="how-iteration">
+      <h3 class="reveal" data-lang="vi">4.3 Một Iteration, từng bước</h3>
+      <h3 class="reveal" data-lang="en">4.3 One Iteration, step by step</h3>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Bước</th><th>Chuyện gì xảy ra</th><th>Ai làm</th></tr><tr data-lang="en"><th>Step</th><th>What happens</th><th>Who does it</th></tr></thead>
+          <tbody>
+            <tr><td>Recover</td><td data-lang="vi">Nếu chu kỳ trước crash: giữ phần dở dang nếu dùng được, không thì revert về commit cuối.</td><td data-lang="en">If the last cycle crashed, keep its leftovers if they work, otherwise revert to the last commit.</td><td>Orchestrator</td></tr>
+            <tr><td>Consume decisions</td><td data-lang="vi">Đọc câu trả lời của bạn trong <code>.harness/run/DECISIONS.md</code>, áp dụng và ghi lại.</td><td data-lang="en">Read your answers from <code>.harness/run/DECISIONS.md</code>, apply them, log them.</td><td>Orchestrator</td></tr>
+            <tr><td>Orient</td><td data-lang="vi">Đọc <code>RESUME.md</code> và các task của Phase này. <strong>Không đọc mã nguồn</strong>: việc gì cần đến code thì giao cho người phụ.</td><td data-lang="en">Read <code>RESUME.md</code> and the tasks of this Phase. <strong>No source code</strong>: anything that needs the code goes to a helper.</td><td>Orchestrator</td></tr>
+            <tr><td>Select the Phase</td><td data-lang="vi">Chọn các task không còn phụ thuộc chưa xong và không trùng file.</td><td data-lang="en">Pick tasks with no unmet dependency and disjoint files.</td><td>Orchestrator</td></tr>
+            <tr><td>Dispatch Workers</td><td data-lang="vi">Mỗi task một Worker, chạy cùng lúc, mỗi Worker có một <strong>Brief</strong>: task, các file được ghi, các file mẫu để chép theo, tiêu chí được trích nguyên văn, toàn bộ Constraint của dự án.</td><td data-lang="en">One Worker per task, all at once, each with a written <strong>Brief</strong>: the task, the files it may write, the files to copy the shape of, the quoted criteria, every project Constraint.</td><td>Workers</td></tr>
+            <tr><td>Check scope</td><td data-lang="vi"><code>foreman-check-scope.ps1</code>: mỗi Worker có chỉ ghi đúng file của mình không, có gì khác bị đổi không? File dùng chung (navigation, manifest) do một <strong>Wiring Worker</strong> ghi, được giao việc một mình — trước các Worker của task hoặc sau chúng, không bao giờ chạy cùng lúc.</td><td data-lang="en"><code>foreman-check-scope.ps1</code>: did each Worker write only its own files, and nothing else changed? Shared files (navigation, manifest) are written by one <strong>Wiring Worker</strong>, dispatched alone — before the task Workers or after them, never alongside.</td><td data-lang="vi">Script, rồi một Worker</td><td data-lang="en">Script, then a Worker</td></tr>
+            <tr><td>Build and test once</td><td data-lang="vi">Build, toàn bộ test, lint và kiểm tra ảnh trên kết quả đã gộp. Lỗi được trả về cho Worker sở hữu file bị báo lỗi.</td><td data-lang="en">Build, all tests, lint and screenshot checks on the combined result. A failure is sent back to the Worker whose file it names.</td><td>Orchestrator</td></tr>
+            <tr><td>Review</td><td data-lang="vi">Một <strong>Reviewer</strong> với ngữ cảnh sạch đọc diff, so với tiêu chí và Constraint.</td><td data-lang="en">A <strong>Reviewer</strong> with a clean context reads the diff against the criteria and the Constraints.</td><td>Reviewer</td></tr>
+            <tr><td>Reconcile</td><td data-lang="vi">Biến mọi điều học được thành task, thay đổi kế hoạch, ghi chú, hoặc câu hỏi cho bạn.</td><td data-lang="en">Turn everything learned into a task, a plan change, a note, or a question for you.</td><td>Orchestrator</td></tr>
+            <tr><td>Persist</td><td data-lang="vi"><strong>Một commit</strong> chứa cả code lẫn ghi chú: <code>STATE.md</code>, <code>RESUME.md</code>, <code>HISTORY.md</code>, file task, <code>.harness/ISSUES.md</code>.</td><td data-lang="en"><strong>One commit</strong> with the code and the notes together: <code>STATE.md</code>, <code>RESUME.md</code>, <code>HISTORY.md</code>, the task files, <code>.harness/ISSUES.md</code>.</td><td>Orchestrator</td></tr>
+            <tr><td>Report</td><td data-lang="vi">Ghi từ trạng thái rồi thoát.</td><td data-lang="en">Write the status word and exit.</td><td>Orchestrator</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="how-roles">
+      <h3 class="reveal" data-lang="vi">4.4 Các vai</h3>
+      <h3 class="reveal" data-lang="en">4.4 The roles</h3>
+      <p class="reveal" data-lang="vi">Mọi vai dưới đây đều là AI, trừ Runtime và bạn. Cột "Đọc được" là những gì Runtime cho phép mở trong <code>.harness/</code>; mọi vai đều đọc được code của dự án, trừ Orchestrator, vốn được dặn là không đọc.</p>
+      <p class="reveal" data-lang="en">Everyone below except the Runtime and you is an AI. "Reads" lists what the Runtime lets it open under <code>.harness/</code>; every role may read the project's own code except the Orchestrator, which is told not to.</p>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Vai</th><th>Là gì</th><th>Làm gì</th><th>Đọc được</th><th>Được chạy</th><th>Model</th></tr><tr data-lang="en"><th>Role</th><th>What it is</th><th>What it does</th><th>Reads</th><th>May run</th><th>Model</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Runtime</strong></td><td><code>run.ps1</code></td><td data-lang="vi">Chạy vòng lặp, ép các luật ở 4.6</td><td data-lang="en">Runs the loop, enforces the rules of 4.6</td><td>—</td><td>—</td><td data-lang="vi">không có</td><td data-lang="en">none</td></tr>
+            <tr><td><strong>Orchestrator</strong></td><td data-lang="vi">Chính Iteration</td><td data-lang="en">The Iteration itself</td><td data-lang="vi">Lập kế hoạch lúc bootstrap; giao việc, build, test, commit, báo cáo</td><td data-lang="en">Plans at bootstrap; dispatches, builds, tests, commits, reports</td><td data-lang="vi"><code>.harness/</code> trừ archive</td><td data-lang="en">all of <code>.harness/</code> but the archive</td><td data-lang="vi">các lệnh trong ledger quyền</td><td data-lang="en">the commands in the permission ledgers</td><td data-lang="vi"><strong>Sonnet</strong>; <strong>Opus</strong> lúc Bootstrap và khi là Verifier</td><td data-lang="en"><strong>Sonnet</strong>; <strong>Opus</strong> at Bootstrap and as Verifier</td></tr>
+            <tr><td><strong>Analyst</strong></td><td data-lang="vi">Người phụ chỉ đọc, chỉ ở bootstrap</td><td data-lang="en">Read-only helper, bootstrap only</td><td data-lang="vi">Khảo sát code, đề xuất tiêu chí và task, phản biện, gán file và tier cho từng task</td><td data-lang="en">Surveys the code, proposes criteria and tasks, critiques them, maps each task to its files and tier</td><td data-lang="vi"><code>.harness/</code> trừ archive</td><td data-lang="en">all of <code>.harness/</code> but the archive</td><td data-lang="vi">không gì</td><td data-lang="en">nothing</td><td><strong>Opus</strong></td></tr>
+            <tr><td><strong>Worker</strong></td><td data-lang="vi">Người phụ, mỗi task một người</td><td data-lang="en">Helper, one per task</td><td data-lang="vi">Chỉ ghi các file trong Declared File Scope (tối đa 6; task lớn hơn được cắt lát)</td><td data-lang="en">Writes only the files in its Declared File Scope (at most 6; a bigger task is cut into slices)</td><td data-lang="vi"><code>knowledge/reference/</code> (Brief của nó nêu các topic), <code>DOMAIN.md</code></td><td data-lang="en"><code>knowledge/reference/</code> (its Brief names its topics), <code>DOMAIN.md</code></td><td data-lang="vi"><strong>một lệnh</strong>: compile thử</td><td data-lang="en"><strong>one command</strong>: the compile check</td><td data-lang="vi"><strong>Sonnet</strong> mặc định; <strong>Opus</strong> nếu task được xếp Capable, hoặc sau khi fail một lần</td><td data-lang="en"><strong>Sonnet</strong> by default; <strong>Opus</strong> if the task is classified Capable, or after it failed once</td></tr>
+            <tr><td><strong>Wiring Worker</strong></td><td data-lang="vi">Worker cho file dùng chung</td><td data-lang="en">A Worker for shared files</td><td data-lang="vi">Ghi navigation, manifest, file dependency — không bao giờ chạy cùng lúc với Worker khác</td><td data-lang="en">Writes navigation tables, manifests, dependency files — never alongside other Workers</td><td data-lang="vi">như Worker</td><td data-lang="en">as a Worker</td><td data-lang="vi">compile thử</td><td data-lang="en">the compile check</td><td data-lang="vi">như Worker</td><td data-lang="en">as a Worker</td></tr>
+            <tr><td><strong>Reviewer</strong></td><td data-lang="vi">Người phụ chỉ đọc, mỗi Phase một lần</td><td data-lang="en">Read-only helper, once per Phase</td><td data-lang="vi">Tìm lỗi trong diff; vi phạm Constraint là lỗi chặn</td><td data-lang="en">Finds defects in the diff; a broken Constraint is blocking</td><td data-lang="vi">phần của Worker, <code>run/evidence/</code>, <code>POLICIES.md</code></td><td data-lang="en">a Worker's set, <code>run/evidence/</code>, <code>POLICIES.md</code></td><td data-lang="vi">không gì</td><td data-lang="en">nothing</td><td><strong>Opus</strong></td></tr>
+            <tr><td><strong>Verifier</strong></td><td data-lang="vi">Orchestrator ở chu kỳ cuối</td><td data-lang="en">The Orchestrator, in its last cycle</td><td data-lang="vi">Chạy lại build, test, lint, chạy thử trên thiết bị, ghi lỗ hổng thành task, hoặc kết thúc run</td><td data-lang="en">Re-runs build, tests and lint, drives device checks, files gaps as tasks, or ends the run</td><td data-lang="vi"><code>.harness/</code> trừ archive</td><td data-lang="en">all of <code>.harness/</code> but the archive</td><td data-lang="vi">như Orchestrator</td><td data-lang="en">as the Orchestrator</td><td><strong>Opus</strong></td></tr>
+            <tr><td><strong data-lang="vi">Bạn</strong><strong data-lang="en">You</strong></td><td>—</td><td data-lang="vi">Duyệt DoD, trả lời quyết định, ký các bước kiểm chỉ người làm được, merge</td><td data-lang="en">Approve the DoD, answer decisions, sign the checks only a person can make, merge</td><td>—</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reveal" data-lang="vi">AI không bao giờ thấy lập luận của vai khác. Worker chỉ nhận <em>trạng thái</em> của task khác, không nhận nội dung; Reviewer nhận diff, không nhận lập luận đã sinh ra diff đó. Một giả định sai được chia sẻ là loại lỗi mà tự-review không bắt được.</p>
+      <p class="reveal" data-lang="en">The AI never sees another role's reasoning. A Worker gets the <em>status</em> of other tasks, never their content; the Reviewer gets the diff, never the reasoning that produced it. A shared wrong assumption is the mistake self-review cannot catch.</p>
+    </section>
+
+    <section class="sec" id="how-models">
+      <h3 class="reveal" data-lang="vi">4.5 Model nào, khi nào, và vì sao</h3>
+      <h3 class="reveal" data-lang="en">4.5 Which model, when, and why</h3>
+      <p class="reveal" data-lang="vi">Hai tier, ánh xạ sang model trong đúng một file, <code>.harness/loop/models.json</code>:</p>
+      <p class="reveal" data-lang="en">Two tiers, mapped to models in one file, <code>.harness/loop/models.json</code>:</p>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Tier</th><th>Model</th><th>Effort</th><th>Dùng cho</th></tr><tr data-lang="en"><th>Tier</th><th>Model</th><th>Effort</th><th>Used for</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Fast</strong></td><td><code>sonnet</code></td><td>medium</td><td data-lang="vi">Điều phối thường ngày; mọi Worker trừ khi task được xếp Capable</td><td data-lang="en">Routine orchestration; every Worker unless its task is classified Capable</td></tr>
+            <tr><td><strong>Capable</strong></td><td><code>opus</code></td><td>medium</td><td data-lang="vi">Bootstrap (kế hoạch), Verifier, mọi Analyst, Reviewer; Worker có task cần đến</td><td data-lang="en">Bootstrap (the plan), the Verifier, every Analyst, the Reviewer; Workers whose task needs it</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div data-lang="vi">
+        <p class="reveal"><strong>Chọn model cho Orchestrator thế nào.</strong> Mỗi tiến trình <code>claude -p</code> chỉ có một model, nên Runtime chọn trước khi khởi động: <strong>Capable</strong> khi chưa có <code>.harness/run/</code> (Bootstrap) hoặc <code>STATE.md</code> ghi DONE- hay PARTIAL-candidate (Verifier); còn lại là <strong>Fast</strong>.</p>
+        <p class="reveal"><strong>Chọn model cho Worker thế nào.</strong> Lúc lập kế hoạch, không bao giờ do chính Worker, mỗi task được xếp loại. Một task là <strong>Capable</strong> chỉ khi nó đưa ra quyết định kiến trúc hoặc thêm dependency hay hợp đồng giữa các module mà kế hoạch chưa chốt, có tiêu chí không liệt kê được, hoặc là việc chẩn đoán một lỗi không thuộc riêng Worker nào. Mọi task khác là <strong>Fast</strong>. Orchestrator truyền model rõ ràng ở mỗi lần giao việc.</p>
+        <p class="reveal"><strong>Nâng tier theo từng task.</strong> Nếu lần thử của một Worker Fast fail, <em>riêng task đó</em> được lên Capable cho các lần thử còn lại (tối đa ba lần tổng cộng). Task kế tiếp vẫn bắt đầu bằng Fast.</p>
+        <p class="reveal"><strong>Vì sao chia như vậy.</strong> Kế hoạch quyết định việc được làm thế nào; một model rẻ hơn làm theo được một kế hoạch chính xác; model đắt được dùng ở chỗ phán đoán chính là công việc: lập kế hoạch, review, kiểm định. Trong lần chạy Kanso theo luật cũ, 4 trên 5 task được xếp Capable và Opus chiếm 76% chi phí, gần như toàn bộ là Worker. Với Worker Sonnet:</p>
+      </div>
+      <div data-lang="en">
+        <p class="reveal"><strong>How the Orchestrator's model is chosen.</strong> One model is fixed for a whole <code>claude -p</code> process, so the Runtime chooses it before starting: <strong>Capable</strong> when <code>.harness/run/</code> does not exist (Bootstrap) or <code>STATE.md</code> records a DONE- or PARTIAL-candidate (Verifier), <strong>Fast</strong> otherwise.</p>
+        <p class="reveal"><strong>How a Worker's model is chosen.</strong> At planning time, never by the Worker itself, each task is classified. A task is <strong>Capable</strong> only if it makes an architecture decision or adds a dependency or cross-module contract the plan did not fix, has criteria that cannot be listed, or diagnoses a failure no single Worker explains. Everything else is <strong>Fast</strong>. The Orchestrator passes the model explicitly on every dispatch.</p>
+        <p class="reveal"><strong>Escalation is per task.</strong> If a Fast Worker's attempt fails, <em>that task</em> gets the Capable tier for its remaining attempts (at most three in all). The next task starts on Fast again.</p>
+        <p class="reveal"><strong>Why this split.</strong> The plan decides how the work is done; a cheaper model can carry out a precise plan; the expensive model is spent where judgement is the job — planning, reviewing, verifying. On the Kanso run with the old rules, 4 of 5 tasks were classified Capable and Opus cost 76% of the run, almost all of it Workers. With Fast Workers:</p>
+      </div>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Phase (cùng yêu cầu, mỗi lần chạy tự lập kế hoạch)</th><th>Worker Opus (<code>main</code>)</th><th>Worker Sonnet</th></tr><tr data-lang="en"><th>Phase (same requirement, each run's own plan)</th><th>Workers on Opus (<code>main</code>)</th><th>Workers on Sonnet</th></tr></thead>
+          <tbody>
+            <tr><td data-lang="vi">Phase 1: Redo + engine vignette</td><td data-lang="en">Phase 1: Redo + vignette engine</td><td data-lang="vi">$4.43, 44 phút</td><td data-lang="en">$4.43, 44 min</td><td data-lang="vi">$1.87, 12 phút, không làm lại</td><td data-lang="en">$1.87, 12 min, no retry</td></tr>
+            <tr><td data-lang="vi">Phase 2: nút Redo + thanh trượt vignette</td><td data-lang="en">Phase 2: Redo button + vignette slider</td><td data-lang="vi">$3.81, 34 phút</td><td data-lang="en">$3.81, 34 min</td><td data-lang="vi">$2.09, 24 phút, không làm lại, mọi Worker compile sạch ngay lần đầu</td><td data-lang="en">$2.09, 24 min, no retry, every Worker compiled clean first time</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reveal" data-lang="vi">Hãy coi đây là một tín hiệu mạnh, chưa phải bằng chứng: mỗi bên một lần chạy, và mỗi bootstrap tự chia việc theo cách riêng (Phase 1 của <code>main</code> còn gồm cả nút Redo).</p>
+      <p class="reveal" data-lang="en">Read this as a strong hint, not a proof: one run per side, and each bootstrap split the work its own way (the <code>main</code> run's Phase 1 also included the Redo button).</p>
+      <p class="reveal" data-lang="vi">Một Worker rẻ hơn cần hai thứ để làm đúng ngay lần đầu, và cả hai đã có: kế hoạch chỉ ra một file có sẵn để chép theo cho mỗi loại test (<strong>Follow</strong>), và Worker được <strong>compile thử</strong> chính code của mình rồi sửa lỗi trước khi báo cáo (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-044-a-worker-compiles-its-own-work-and-runs-nothing-else.md" target="_blank" rel="noopener">ADR-044</a>). Khi chưa có chúng, hai trên ba Worker Sonnet đã fail Phase 2 vì thiếu một dòng import và nhầm px với dp, và phải làm lại trên Opus. Khi đã có bước compile thử, cũng Phase 2 đó hoàn tất cả ba task ngay trong một lần thử.</p>
+      <p class="reveal" data-lang="en">A cheaper Worker needs two things to get it right first time, and both are now in place: the plan names an existing file to copy for every kind of test (<strong>Follow</strong>), and the Worker can <strong>compile</strong> its own work and fix errors before it reports (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-044-a-worker-compiles-its-own-work-and-runs-nothing-else.md" target="_blank" rel="noopener">ADR-044</a>). Without them, two of three Sonnet Workers failed Phase 2 on a missing import and a px/dp mix-up, and were redone on Opus. With the compile check in place, the same Phase 2 finished with all three tasks in one attempt.</p>
+    </section>
+
+    <section class="sec" id="how-enforced">
+      <h3 class="reveal" data-lang="vi">4.6 Những gì được ép bằng code, không phải bằng lời dặn</h3>
+      <h3 class="reveal" data-lang="en">4.6 What is enforced by code, not by asking</h3>
+      <p class="reveal" data-lang="vi">Một luật chỉ được <em>dặn</em> AI là một mong muốn; một luật do script ép mới là luật. Đây là các script đó.</p>
+      <p class="reveal" data-lang="en">A rule the AI is only <em>told</em> is a wish; a rule a script enforces is a rule. These are the scripts.</p>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Cơ chế</th><th>Ngăn chặn</th><th>Ở đâu</th></tr><tr data-lang="en"><th>Mechanism</th><th>Stops</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td data-lang="vi">Quyền được biên dịch</td><td data-lang="en">Compiled permissions</td><td data-lang="vi">Mọi lệnh không có trong ledger (Collaborative); mọi thứ trong Deny List (Autonomous) — merge pull request, publish, <code>git push</code> trực tiếp. Ở cả hai chế độ, các rule deny cố định còn chặn <code>adb</code>, <code>git merge</code>, rebase và force-push</td><td data-lang="en">Any command not in a ledger (Collaborative); anything on the Deny List (Autonomous) — merging pull requests, publishing, raw <code>git push</code>. In both modes, fixed deny rules also block <code>adb</code>, <code>git merge</code>, rebase and force-push</td><td><code>run.ps1</code>, <code>capabilities/baseline.json</code></td></tr>
+            <tr><td data-lang="vi">File được bảo vệ ghi</td><td data-lang="en">Write-protected files</td><td data-lang="vi">AI sửa luật của chính nó (<code>.harness/loop/</code>), câu trả lời của bạn (<code>DECISIONS.md</code>) hay luật nghiệp vụ của bạn (<code>DOMAIN.md</code>)</td><td data-lang="en">The AI editing its own rules (<code>.harness/loop/</code>), your answers (<code>DECISIONS.md</code>) or your domain rules (<code>DOMAIN.md</code>)</td><td data-lang="vi">các rule deny trong <code>run.ps1</code></td><td data-lang="en">deny rules in <code>run.ps1</code></td></tr>
+            <tr><td data-lang="vi">Danh sách tool</td><td data-lang="en">Tool list</td><td data-lang="vi">Iteration thấy những tool nó chỉ từng dùng để chờ; danh sách gọn cũng bớt khoảng 6k token mỗi lượt gọi</td><td data-lang="en">The Iteration seeing tools it only ever used to wait, which also costs ~6k tokens per call</td><td data-lang="vi"><code>--tools</code> trong <code>run.ps1</code></td><td data-lang="en"><code>--tools</code> in <code>run.ps1</code></td></tr>
+            <tr><td>Read guard</td><td data-lang="vi">Người phụ đọc phần <code>.harness/</code> không thuộc vai của nó; <strong>bất kỳ ai</strong> đọc nguyên một file văn bản trên 24 KB (phải đọc từng phần)</td><td data-lang="en">A helper reading parts of <code>.harness/</code> its role was not given; <strong>anyone</strong> reading a text file over 24 KB whole (read it in parts)</td><td><code>bin/foreman-read-guard.ps1</code></td></tr>
+            <tr><td data-lang="vi">Hook foreground</td><td data-lang="en">Foreground hook</td><td data-lang="vi">Người phụ bị chạy ở chế độ nền, khiến Iteration phải hỏi đi hỏi lại và trả tiền ngữ cảnh mỗi lần</td><td data-lang="en">A helper started in the background, which the Iteration would then poll for, paying its context each time</td><td><code>bin/foreman-foreground-agents.ps1</code></td></tr>
+            <tr><td data-lang="vi">Guard shell của người phụ</td><td data-lang="en">Subagent shell guard</td><td data-lang="vi">Người phụ chạy bất cứ lệnh gì ngoài compile thử — không git, không test, không nối lệnh</td><td data-lang="en">A helper running anything but the compile check — no git, no tests, nothing chained</td><td><code>bin/foreman-subagent-shell.ps1</code></td></tr>
+            <tr><td data-lang="vi">Kiểm phạm vi</td><td data-lang="en">Scope check</td><td data-lang="vi">Thay đổi của Worker nằm ngoài file của nó mà không ai biết</td><td data-lang="en">A Worker's change outside its own files going unnoticed</td><td><code>bin/foreman-check-scope.ps1</code></td></tr>
+            <tr><td data-lang="vi">Wrapper ảnh</td><td data-lang="en">Screenshot wrapper</td><td data-lang="vi">Chụp lại một ảnh đã duyệt mà bạn chưa liệt kê trong <code>## Baselines</code></td><td data-lang="en">Re-recording an approved screenshot without your listing it under <code>## Baselines</code></td><td><code>bin/foreman-record-baselines.ps1</code></td></tr>
+            <tr><td data-lang="vi">Wrapper thiết bị</td><td data-lang="en">Device wrapper</td><td data-lang="vi">Đụng vào bất kỳ app nào khác ngoài bản debug đang được viết</td><td data-lang="en">Touching any app but the debug build being written</td><td><code>bin/foreman-device.ps1</code></td></tr>
+            <tr><td data-lang="vi">Wrapper push và trash</td><td data-lang="en">Push and trash wrappers</td><td data-lang="vi">Push bất cứ gì ngoài Loop Branch. Xoá mà không có đường lui: wrapper chép vào <code>.harness/trash/</code> và ghi lại lệnh khôi phục. Deny List chặn <code>Remove-Item</code> và <code>rm</code> đệ quy trên thư mục gốc; các lệnh xoá khác dựa vào việc engine dùng wrapper</td><td data-lang="en">Pushing anything but the Loop Branch. Deleting with no way back: the wrapper copies into <code>.harness/trash/</code> and records the restore command. The Deny List blocks <code>Remove-Item</code> and recursive <code>rm</code> on roots; other deletes rely on the engine using the wrapper</td><td><code>bin/foreman-push.ps1</code>, <code>bin/foreman-trash.ps1</code></td></tr>
+            <tr><td data-lang="vi">Watchdog và ngân sách</td><td data-lang="en">Watchdog and budgets</td><td data-lang="vi">Chu kỳ bị treo, run chạy mất kiểm soát (<code>-MaxIterations</code>, <code>-MaxHours</code>), cửa sổ quota vượt trần</td><td data-lang="en">A hung cycle, a runaway run (<code>-MaxIterations</code>, <code>-MaxHours</code>), a quota window past its ceiling</td><td><code>run.ps1</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="how-tokens">
+      <h3 class="reveal" data-lang="vi">4.7 Token đi đâu</h3>
+      <h3 class="reveal" data-lang="en">4.7 Where the tokens go</h3>
+      <p class="reveal" data-lang="vi">Mỗi lần model gọi một tool, toàn bộ cuộc hội thoại đến lúc đó được gửi lại. Một file đọc từ sớm sẽ bị trả tiền lại ở mọi lượt gọi sau, với giá đọc cache rẻ hơn — nhưng vẫn phải trả. Chỉ một sự thật đó giải thích phần lớn thiết kế của Foreman: Orchestrator, có cuộc hội thoại sống lâu nhất, không đọc code; Worker ghi tối đa sáu file và đọc file dài theo từng phần; không ai chờ bằng cách hỏi đi hỏi lại.</p>
+      <p class="reveal" data-lang="en">Every time a model calls a tool, everything in its conversation so far is sent again. A file read early is paid for again on every later call, at the cheaper cached rate — but paid. That one fact explains most of Foreman's design: the Orchestrator, whose conversation lives longest, reads no code; Workers write at most six files and read long files in parts; nobody waits by polling.</p>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Chi phí</th><th>Trước</th><th>Sau</th></tr><tr data-lang="en"><th>Cost</th><th>Before</th><th>After</th></tr></thead>
+          <tbody>
+            <tr><td data-lang="vi">Ngữ cảnh cố định của mỗi lượt gọi Orchestrator (system prompt + định nghĩa tool)</td><td data-lang="en">Fixed context of every Orchestrator call (system prompt + tool definitions)</td><td data-lang="vi">38.383 token</td><td data-lang="en">38,383 tokens</td><td data-lang="vi">32.308 token</td><td data-lang="en">32,308 tokens</td></tr>
+            <tr><td data-lang="vi">Lượt gọi Orchestrator chỉ để chờ người phụ</td><td data-lang="en">Orchestrator calls spent waiting for helpers</td><td data-lang="vi">32 trên 127 (25%)</td><td data-lang="en">32 of 127 (25%)</td><td data-lang="vi">3 trên 73 (4%)</td><td data-lang="en">3 of 73 (4%)</td></tr>
+            <tr><td data-lang="vi">Phần chi phí của run chạy trên Opus</td><td data-lang="en">Share of a run's cost on Opus</td><td>76%</td><td data-lang="vi">Chỉ Bootstrap, Reviewer và Verifier</td><td data-lang="en">Bootstrap, Reviewer and Verifier only</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reveal" data-lang="vi">Những gì con số chưa cho thấy: một run trọn vẹn từ đầu đến cuối theo các luật này, và việc lập kế hoạch bằng Opus có tự bù được chi phí của nó trên một yêu cầu lớn hơn hay không. Bootstrap Opus tốn $6.36 so với $2.18, phần lớn vì nó gọi ba Analyst thay vì một.</p>
+      <p class="reveal" data-lang="en">What the numbers do not show yet: a full run end to end on these rules, and whether Opus planning pays for itself on a larger requirement. The Opus bootstrap cost $6.36 against $2.18, mostly because it ran three Analysts instead of one.</p>
+    </section>
+
+    <section class="sec" id="how-files">
+      <h3 class="reveal" data-lang="vi">4.8 Các file một lần chạy ghi ra</h3>
+      <h3 class="reveal" data-lang="en">4.8 The files a run writes</h3>
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>File</th><th>Ai ghi</th><th>Ai đọc</th><th>Tồn tại</th></tr><tr data-lang="en"><th>File</th><th>Written by</th><th>Read by</th><th>Lives</th></tr></thead>
+          <tbody>
+            <tr><td><code>PRD.md</code></td><td data-lang="vi">Bạn</td><td data-lang="en">You</td><td>Bootstrap</td><td data-lang="vi">Của bạn</td><td data-lang="en">Yours</td></tr>
+            <tr><td><code>.harness/run/DoD.md</code></td><td data-lang="vi">Bootstrap; bị khoá sau khi bạn duyệt</td><td data-lang="en">Bootstrap; locked after you approve</td><td data-lang="vi">Verifier; được trích vào Brief</td><td data-lang="en">Verifier; quoted into Briefs</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/PLAN.md</code>, <code>TASKS/T-*.md</code></td><td data-lang="vi">Bootstrap; cập nhật mỗi chu kỳ</td><td data-lang="en">Bootstrap; updated each cycle</td><td>Orchestrator</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/STATE.md</code>, <code>RESUME.md</code></td><td data-lang="vi">Mỗi chu kỳ</td><td data-lang="en">Every cycle</td><td data-lang="vi">Chu kỳ sau, và Runtime (để chọn model)</td><td data-lang="en">The next cycle, and the Runtime (to pick the model)</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/HISTORY.md</code></td><td data-lang="vi">Mỗi chu kỳ</td><td data-lang="en">Every cycle</td><td data-lang="vi">Bạn (dấu vết kiểm toán)</td><td data-lang="en">You (audit trail)</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/AMENDMENTS.md</code></td><td data-lang="vi">Khi kế hoạch thay đổi</td><td data-lang="en">When the plan changes</td><td data-lang="vi">Bạn (dấu vết kiểm toán)</td><td data-lang="en">You (audit trail)</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/ESCALATION.md</code></td><td data-lang="vi">Orchestrator, khi nó có câu hỏi</td><td data-lang="en">Orchestrator, when it has a question</td><td data-lang="vi">Bạn, qua <code>FOREMAN.html</code></td><td data-lang="en">You, through <code>FOREMAN.html</code></td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/DECISIONS.md</code></td><td data-lang="vi"><strong>Chỉ bạn</strong> (engine bị chặn ghi file này)</td><td data-lang="en"><strong>You</strong> only (the engine is denied writing it)</td><td>Orchestrator</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/run/evidence/</code></td><td>Orchestrator</td><td>Reviewer, Verifier</td><td data-lang="vi">Lần chạy này</td><td data-lang="en">This run</td></tr>
+            <tr><td><code>.harness/knowledge/PROJECT.md</code>, <code>reference/</code></td><td>Orchestrator</td><td data-lang="vi">Mọi run sau; Worker đọc topic của mình</td><td data-lang="en">Every later run; Workers read their topics</td><td data-lang="vi">Mãi mãi</td><td data-lang="en">Forever</td></tr>
+            <tr><td><code>.harness/ISSUES.md</code></td><td>Orchestrator</td><td data-lang="vi">Mọi run sau, bạn</td><td data-lang="en">Every later run, you</td><td data-lang="vi">Mãi mãi</td><td data-lang="en">Forever</td></tr>
+            <tr><td><code>.harness/TELEMETRY.tsv</code></td><td>Runtime</td><td data-lang="vi">Bạn</td><td data-lang="en">You</td><td data-lang="vi">Mãi mãi</td><td data-lang="en">Forever</td></tr>
+            <tr><td><code>FOREMAN.html</code></td><td>Runtime</td><td data-lang="vi">Bạn</td><td data-lang="en">You</td><td data-lang="vi">Dựng lại mỗi chu kỳ, không bao giờ commit</td><td data-lang="en">Rebuilt every cycle, never committed</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reveal" data-lang="vi"><code>.harness/run/</code> được xoá khỏi đầu nhánh bởi commit cuối của một run <code>DONE</code>; nó được giữ lại sau <code>DONE_PARTIAL</code>, để bạn đọc được báo cáo.</p>
+      <p class="reveal" data-lang="en"><code>.harness/run/</code> is removed from the branch tip by the final commit of a <code>DONE</code> run; it stays after <code>DONE_PARTIAL</code>, so the report can be read.</p>
+    </section>
+
     <!-- ============================================================= WHAT'S IN THIS REPO ============================================================= -->
     <section class="sec" id="repo-structure">
       <p class="sec-kicker" data-lang="vi">Cấu trúc</p>
@@ -899,17 +1164,21 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
 ├── skills/engineering/foreman/       ← <span data-lang="vi">SKILL — thứ installer cài vào</span><span data-lang="en">THE SKILL — what the installer installs</span>
 │   ├── SKILL.md                      <span data-lang="vi">chỉ dẫn riêng của skill</span><span data-lang="en">the skill's own instructions</span>
 │   ├── ENGINE.md                     <span data-lang="vi">hợp đồng vận hành của AI</span><span data-lang="en">the AI's operating contract</span>
-│   ├── POLICIES.md                   <span data-lang="vi">chính sách kỹ thuật (retry, review, bằng chứng)</span><span data-lang="en">engineering policy (retries, reviews, evidence)</span>
+│   ├── POLICIES.md                   <span data-lang="vi">chính sách kỹ thuật (retry, review, bằng chứng, tier model)</span><span data-lang="en">engineering policy (retries, reviews, evidence, model tiers)</span>
+│   ├── models.json                   <span data-lang="vi">mỗi tier chạy model nào (Fast = sonnet, Capable = opus)</span><span data-lang="en">which model each tier runs (Fast = sonnet, Capable = opus)</span>
+│   ├── agents/                       <span data-lang="vi">các vai người phụ: worker, reviewer, analyst</span><span data-lang="en">the helper roles: worker, reviewer, analyst</span>
+│   ├── bin/                          <span data-lang="vi">các script wrapper và guard (compile, scope, device, push, ...)</span><span data-lang="en">the wrapper and guard scripts (compile, scope, device, push, ...)</span>
 │   ├── capabilities/baseline.json    <span data-lang="vi">chùm chìa khoá khởi điểm — chỉ những thứ an toàn</span><span data-lang="en">the starter keyring — safe stuff only</span>
 │   ├── dependencies.json             <span data-lang="vi">những gì Foreman cài, cho chính nó và cho repo của bạn</span><span data-lang="en">what Foreman installs, for itself and for your repo</span>
 │   ├── packs/                        <span data-lang="vi">kiến thức theo nền tảng đi kèm runtime (Roborazzi)</span><span data-lang="en">stack knowledge that ships with the runtime (Roborazzi)</span>
-│   ├── templates/                    <span data-lang="vi">bản thiết kế cho .harness/run/ và knowledge/</span><span data-lang="en">blueprints for .harness/run/ and knowledge/</span>
+│   ├── templates/                    <span data-lang="vi">bản thiết kế cho .harness/run/, .harness/knowledge/ và FOREMAN.html</span><span data-lang="en">blueprints for .harness/run/, .harness/knowledge/ and FOREMAN.html</span>
 │   └── scripts/run.ps1               <span data-lang="vi">script chạy loop</span><span data-lang="en">the loop script</span>
 │
 ├── skills/knowledge/                 ← <span data-lang="vi">STACK PACK TUỲ CHỌN — kiến thức nền tảng, do người curate,</span><span data-lang="en">OPT-IN STACK PACKS — platform knowledge, human-curated,</span>
 │   ├── android/compose-visual-testing/  <span data-lang="vi">không bao giờ tự động promote vào .harness/loop/ (ADR-019)</span><span data-lang="en">never auto-promoted into .harness/loop/ (ADR-019)</span>
-│   ├── general/library-docs/          <span data-lang="vi">tài liệu thư viện mới nhất qua Context7, dùng khi build hỏng (ADR-032)</span><span data-lang="en">current library docs via Context7, used when a build fails (ADR-032)</span>
-│       <span data-lang="vi">(một thư mục con cho mỗi nền tảng: android/, backend/, frontend/, devops/, general/, ...)</span><span data-lang="en">(one subfolder per platform: android/, backend/, frontend/, devops/, general/, ...)</span>
+│   ├── android/device-verification/   <span data-lang="vi">điều khiển điện thoại hoặc emulator cho Verifier</span><span data-lang="en">driving a phone or emulator for the Verifier</span>
+│   └── general/library-docs/          <span data-lang="vi">tài liệu thư viện mới nhất qua Context7, dùng khi build hỏng (ADR-032)</span><span data-lang="en">current library docs via Context7, used when a build fails (ADR-032)</span>
+│       <span data-lang="vi">(một thư mục con cho mỗi nền tảng; hiện có android/ và general/)</span><span data-lang="en">(one subfolder per platform; today android/ and general/)</span>
 │
 ├── .harness/loop/                    ← <span data-lang="vi">Y HỆT, độc lập — cho cài đặt thủ công</span><span data-lang="en">THE SAME THING, standalone — for manual installs</span>
 ├── tests/                            ← <span data-lang="vi">Pester test cho run.ps1, chạy bằng một `claude` giả</span><span data-lang="en">Pester tests for run.ps1, driven by a fake `claude` stub</span>
@@ -917,6 +1186,7 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
 │   ├── index.html                    <span data-lang="vi">chính trang này, dưới dạng site song ngữ (GitHub Pages)</span><span data-lang="en">the same page as a bilingual site (GitHub Pages)</span>
 │   ├── architecture.md               <span data-lang="vi">thiết kế đầy đủ</span><span data-lang="en">the complete design</span>
 │   ├── consumer-guide.md             <span data-lang="vi">sổ tay vận hành cài đặt thủ công</span><span data-lang="en">manual-install operating manual</span>
+│   ├── field-trial-*.md              <span data-lang="vi">những gì các lần chạy thật cho thấy</span><span data-lang="en">what real runs showed</span>
 │   └── adr/                          <span data-lang="vi">vì sao mỗi quyết định lớn được đưa ra</span><span data-lang="en">why each big decision was made</span>
 ├── CONTEXT.md                        <span data-lang="vi">glossary</span><span data-lang="en">the glossary</span>
 └── README.md                         <span data-lang="vi">chính file này</span><span data-lang="en">this file</span></code></pre>
@@ -933,15 +1203,23 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
 ├── FOREMAN.html              ← <span data-lang="vi">trang duy nhất bạn đọc: việc cần bạn, mọi</span><span data-lang="en">the one page you read: what needs you, every</span>
 │                               <span data-lang="vi">checklist, lần chạy này, gợi ý. Runtime dựng lại</span><span data-lang="en">checklist, this run, suggestions. Rebuilt by the</span>
 │                               <span data-lang="vi">sau mỗi vòng; không bao giờ được commit.</span><span data-lang="en">runtime after every cycle; never committed.</span>
-├── .harness/run/             ← <span data-lang="vi">ghi chú làm việc của robot cho lần chạy này. Dùng một lần —</span><span data-lang="en">the robot's working notes for this run. Disposable —</span>
-│                               <span data-lang="vi">bị xoá khỏi đầu nhánh khi xong.</span><span data-lang="en">removed from the branch tip when it finishes.</span>
-└── knowledge/                ← <span data-lang="vi">sống sót qua mọi lần chạy. Ba file, ba quy tắc:</span><span data-lang="en">survives every run. Three files, three rules:</span>
-    ├── PROJECT.md            ← <span data-lang="vi">những gì nó học về repo của bạn (lệnh build,</span><span data-lang="en">what it learned about your repo (build commands,</span>
-    │                           <span data-lang="vi">điều kỳ quặc, quy ước). TUÂN THEO nó; code thắng.</span><span data-lang="en">quirks, conventions). CONFORM to it; code wins.</span>
-    ├── ISSUES.md             ← <span data-lang="vi">những gì nó biết vẫn còn hỏng và chưa sửa.</span><span data-lang="en">what it knows is still broken and didn't fix.</span>
-    │                           <span data-lang="vi">TRÁNH nó. Bị xoá theo từng mục khi đã sửa.</span><span data-lang="en">AVOID it. Deleted per entry once fixed.</span>
-    └── DOMAIN.md             ← <span data-lang="vi">quy tắc và công thức của domain bạn. Tuỳ chọn. Chỉ BẠN</span><span data-lang="en">your domain rules and formulas. Optional. Only YOU</span>
-                                <span data-lang="vi">được ghi nó. THỰC THI nó; nó thắng code.</span><span data-lang="en">write it. IMPLEMENT it; it beats the code.</span></code></pre>
+└── .harness/
+    ├── run/                  ← <span data-lang="vi">ghi chú làm việc của robot cho lần chạy này. Bị xoá khỏi</span><span data-lang="en">the robot's working notes for this run. Removed from</span>
+    │                           <span data-lang="vi">đầu nhánh khi lần chạy kết thúc DONE; được giữ lại sau</span><span data-lang="en">the branch tip when the run finishes DONE; kept after</span>
+    │                           <span data-lang="vi">DONE_PARTIAL để bạn đọc được báo cáo.</span><span data-lang="en">DONE_PARTIAL so the report can be read.</span>
+    ├── knowledge/            ← <span data-lang="vi">sống sót qua mọi lần chạy:</span><span data-lang="en">survives every run:</span>
+    │   ├── PROJECT.md        ← <span data-lang="vi">những gì nó học về repo của bạn: các Constraint, lệnh</span><span data-lang="en">what it learned about your repo: Constraints, verified</span>
+    │   │                       <span data-lang="vi">build/test đã kiểm chứng, và mục lục của reference/.</span><span data-lang="en">build/test commands, and an index of reference/.</span>
+    │   ├── reference/        ← <span data-lang="vi">mỗi topic một file (quy ước, thông tin môi trường),</span><span data-lang="en">one file per topic (conventions, environment facts),</span>
+    │   │                       <span data-lang="vi">đọc theo từng phần.</span><span data-lang="en">read in parts.</span>
+    │   ├── DOMAIN.md         ← <span data-lang="vi">quy tắc và công thức của domain bạn. Tuỳ chọn. Chỉ BẠN</span><span data-lang="en">your domain rules and formulas. Optional. Only YOU</span>
+    │   │                       <span data-lang="vi">được ghi nó. THỰC THI nó; nó thắng code.</span><span data-lang="en">write it. IMPLEMENT it; it beats the code.</span>
+    │   └── capabilities.json ← <span data-lang="vi">các quyền bạn đã duyệt cho repo này.</span><span data-lang="en">permissions you approved for this repository.</span>
+    ├── ISSUES.md             ← <span data-lang="vi">Issues Report: task bị bỏ, quyết định còn mở,</span><span data-lang="en">the Issues Report: abandoned tasks, open decisions,</span>
+    │                           <span data-lang="vi">bước kiểm chờ một người. Viết lại mỗi chu kỳ.</span><span data-lang="en">checks awaiting a person. Rewritten every cycle.</span>
+    ├── SUGGESTIONS.md        ← <span data-lang="vi">bài học nó nghĩ nên đưa vào chính Foreman.</span><span data-lang="en">lessons it thinks belong in Foreman itself.</span>
+    ├── TELEMETRY.tsv         ← <span data-lang="vi">mỗi chu kỳ một dòng: thời điểm, model, chi phí.</span><span data-lang="en">one row per cycle: time, model, cost.</span>
+    └── archive/              ← <span data-lang="vi">các issue đã xử lý xong của những lần chạy trước.</span><span data-lang="en">earlier runs' settled issues.</span></code></pre>
     </section>
 
     <section class="sec" id="dependencies">
@@ -961,8 +1239,10 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
       <p class="reveal" data-lang="vi">Một file giữ cả hai danh sách: <code>.harness/loop/dependencies.json</code>.</p>
       <p class="reveal" data-lang="en">One file holds both lists: <code>.harness/loop/dependencies.json</code>.</p>
 
+      <div class="subsec" id="deps-tools">
       <h3 class="reveal" data-lang="vi">Công cụ của chính Foreman</h3>
       <h3 class="reveal" data-lang="en">Foreman's own tools</h3>
+      </div>
       <div class="reveal tablewrap">
         <table>
           <thead><tr data-lang="vi"><th>Công cụ</th><th>Foreman dùng để làm gì</th><th>Cần</th><th>Ai cài</th><th>Nguồn</th></tr><tr data-lang="en"><th>Tool</th><th>Why Foreman uses it</th><th>Needed</th><th>Installed by</th><th>Source</th></tr></thead>
@@ -1005,14 +1285,16 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
             <tr><td>Pester</td>
               <td data-lang="vi">Kiểm thử runtime của chính Foreman. Chỉ dùng khi phát triển Foreman trong repo này; repo consumer không bao giờ cần.</td><td data-lang="en">Tests Foreman's own runtime. Used only when developing Foreman in this repository; a consumer repository never needs it.</td>
               <td data-lang="vi">tuỳ chọn</td><td data-lang="en">optional</td>
-              <td data-lang="vi">chỉ khi phát triển Foreman</td><td data-lang="en">only for developing Foreman itself</td>
+              <td data-lang="vi">có sẵn trong Windows (Pester 3.4); chỉ dùng khi phát triển</td><td data-lang="en">built into Windows (Pester 3.4); development only</td>
               <td><a href="https://github.com/pester/Pester" target="_blank" rel="noopener">pester/Pester</a></td></tr>
           </tbody>
         </table>
       </div>
 
+      <div class="subsec" id="deps-libraries">
       <h3 class="reveal" data-lang="vi">Thư viện Foreman thêm vào repo của bạn</h3>
       <h3 class="reveal" data-lang="en">Libraries Foreman adds to your repository</h3>
+      </div>
       <div class="reveal tablewrap">
         <table>
           <thead><tr data-lang="vi"><th>Thư viện</th><th>Nền tảng</th><th>Để làm gì</th><th>Mặc định</th><th>Phiên bản</th><th>Nguồn</th></tr><tr data-lang="en"><th>Library</th><th>Stack</th><th>Why</th><th>Default</th><th>Version</th><th>Source</th></tr></thead>
@@ -1079,9 +1361,9 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
           <p data-lang="en">Compound shell commands can be denied even when the base command is approved (e.g. <code>cd X && node …</code>). The engine worked around it both times it happened, but it costs a retry — the permission format needs tightening.</p>
         </div>
         <div class="status-item">
-          <span class="status-badge wip" data-lang="vi">Đang xử lý</span><span class="status-badge wip" data-lang="en">In progress</span>
-          <p data-lang="vi">Độ chi tiết của kế hoạch chưa co giãn tốt cho yêu cầu nhỏ: một tính năng 2-task bị chia thành 5, trả overhead đầy đủ năm lần.</p>
-          <p data-lang="en">Plan granularity doesn't scale down for small requirements yet: a 2-task feature got split into 5, paying full overhead five times.</p>
+          <span class="status-badge wip" data-lang="vi">Chưa đo</span><span class="status-badge wip" data-lang="en">Unmeasured</span>
+          <p data-lang="vi">Chi phí cố định tính theo Phase, không theo task: nhiều task dùng chung một lần build, một lần chạy test và một lần review, nên chia việc nhỏ không còn phải trả overhead cho từng task. Chưa đo trên một yêu cầu rất nhỏ, nơi bootstrap cộng Verifier vẫn có thể tốn hơn một phiên chat thông thường (xem Khi nào KHÔNG nên dùng).</p>
+          <p data-lang="en">Plan granularity is per Phase, not per task: several tasks share one build, one test run and one review, so splitting work finely no longer pays the overhead once per task. Not yet measured on a very small requirement, where bootstrap plus the Verifier may still cost more than a normal chat session (see When <em>not</em> to use it).</p>
         </div>
         <div class="status-item">
           <span class="status-badge done" data-lang="vi">Đã sửa</span><span class="status-badge done" data-lang="en">Fixed</span>
@@ -1090,8 +1372,8 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
         </div>
         <div class="status-item">
           <span class="status-badge wip" data-lang="vi">Thẩm mỹ</span><span class="status-badge wip" data-lang="en">Cosmetic</span>
-          <p data-lang="vi">Bộ đếm chu kỳ của engine và của script không khớp nhau; dấu câu UTF-8 hiện thành mojibake trên code page mặc định của Windows.</p>
-          <p data-lang="en">The engine's and the script's cycle counters disagree; UTF-8 punctuation shows as mojibake on default Windows code pages.</p>
+          <p data-lang="vi">Bộ đếm chu kỳ của engine và của script lệch nhau khi trên nhánh của run có một commit không phải iteration (skill tự cập nhật giữa chừng, hoặc một commit làm tay). Script đếm mọi commit kể từ khi DoD được viết, và ngân sách iteration dùng chính con số này; còn engine chỉ đánh số các iteration của nó trong HISTORY.md.</p>
+          <p data-lang="en">The engine's and the script's cycle counters disagree when a commit that is not an iteration lands on the run's branch (a skill update during a run, or a commit by hand). The script counts every commit since the DoD was written, which is what the iteration budget uses; the engine numbers only its own iterations in HISTORY.md.</p>
         </div>
         <div class="status-item">
           <span class="status-badge wip" data-lang="vi">Phạm vi</span><span class="status-badge wip" data-lang="en">Scope</span>
@@ -1107,7 +1389,7 @@ git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pr
     <footer class="pagefoot">
       <p data-lang="vi">Trang này là một bản trình bày song song của <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README vẫn là file được GitHub render ở trang chủ repo và không đổi vai trò. Theo quy ước, mỗi khi README.md đổi, trang này cũng được cập nhật theo trong cùng một lần thay đổi.</p>
       <p data-lang="en">This page is a parallel presentation of <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README stays the file GitHub renders on the repo's home page and does not change role. By convention, whenever README.md changes, this page is updated alongside it in the same change.</p>
-      <p class="sync">Foreman © 2026 — <span data-lang="vi">port lần đầu từ README, 14-09-2026.</span><span data-lang="en">first ported from README, 2026-09-14.</span></p>
+      <p class="sync">Foreman © 2026 — <span data-lang="vi">đồng bộ lần cuối với README ngày 21-10-2026.</span><span data-lang="en">last synced with README on 2026-10-21.</span></p>
     </footer>
 
   </main>
