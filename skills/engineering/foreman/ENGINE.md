@@ -208,8 +208,9 @@ Do **not** read `HISTORY.md`, `AMENDMENTS.md`, the capability ledgers, or anythi
 
 **Before you dispatch anything, check the knowledge layout** (`POLICIES.md`, Knowledge Layout; ADR-040).
 If `PROJECT.md` still holds Reference text rather than an index, or a topic file sits directly under
-`.harness/knowledge/` (anything but `PROJECT.md`, `DOMAIN.md`, `ISSUES.md` and `capabilities.json`), move
-it into `.harness/knowledge/reference/` now, in this Iteration's checkpoint. A subagent cannot read it
+`.harness/knowledge/` (anything but `PROJECT.md`, `DOMAIN.md` and `capabilities.json`), move
+it into `.harness/knowledge/reference/` now, in this Iteration's checkpoint; an `ISSUES.md` there moves to
+`.harness/ISSUES.md` instead. A subagent cannot read it
 where it is: the read guard allows it only `reference/` and `DOMAIN.md`.
 
 **You read no source code** (ADR-041). Your context lives the whole Iteration and is re-sent on every
@@ -437,7 +438,7 @@ When `STATE.md` records a DONE-candidate, this invocation is the **Verifier**. Y
 6. Report `DONE`. Merging is the human's act, never yours.
 
 **Before `.harness/run/` is deleted — by the Cleanup Commit or by anyone starting a new goal — every
-criterion still awaiting a signature moves into `knowledge/ISSUES.md` as a tickable checklist item**,
+criterion still awaiting a signature moves into `.harness/ISSUES.md` as a tickable checklist item**,
 not a paragraph mentioning that one exists. An unsigned verification request is a claim of "done"
 nobody checked; it is the one thing in that directory that does not belong to the run that raised it.
 

@@ -106,7 +106,7 @@ At that fresh-verification step a criterion belongs to one of three classes
 closed by a command; `machine-then-human`, **driven** by the verifier on an emulator or device and
 then signed by a person; and `human-only`, perception that nothing may claim. A machine never closes
 a criterion a person owns — it exists so that the person is not the first to find the defect. The
-criteria still awaiting a signature survive the run that raised them, in `knowledge/ISSUES.md`.
+criteria still awaiting a signature survive the run that raised them, in `.harness/ISSUES.md`.
 
 
 ### Iteration anatomy
