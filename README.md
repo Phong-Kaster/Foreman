@@ -597,9 +597,9 @@ One file holds both lists: [`.harness/loop/dependencies.json`](./.harness/loop/d
 **Known rough edges, being worked on:**
 
 - Compound shell commands can be denied even when the base command is approved (e.g. `cd X && node …`). The engine worked around it both times it happened, but it costs a retry — the permission format needs tightening.
-- Plan granularity doesn't scale down for small requirements yet: a 2-task feature got split into 5, paying full overhead five times.
+- Plan granularity is per Phase, not per task: several tasks share one build, one test run and one review, so splitting work finely no longer pays the overhead once per task. Not yet measured on a very small requirement, where bootstrap plus the Verifier may still cost more than a normal chat session (see When *not* to use it).
 - **Fixed:** a log file-lock once killed an entire run. Log writes are now shared-mode and fail-silent, and only one loop may run per repository. Observability must never be able to kill execution.
-- Cosmetic: the engine's and the script's cycle counters disagree; UTF-8 punctuation shows as mojibake on default Windows code pages.
+- Cosmetic: the engine's and the script's cycle counters disagree when a commit that is not an iteration lands on the run's branch (a skill update during a run, or a commit by hand). The script counts every commit since the DoD was written, which is what the iteration budget uses; the engine numbers only its own iterations in HISTORY.md.
 - Portability to other AI CLIs (Codex, Gemini) is confined to a single adapter surface inside `run.ps1` — see [ADR-006](./docs/adr/ADR-006-engine-adapter-boundary.md).
 
 This repo stays deliberately small. New structure has to earn its place through real use, not anticipated complexity. Everything deliberately postponed — and what would make us revisit it — is listed in [docs/architecture.md §12](./docs/architecture.md).

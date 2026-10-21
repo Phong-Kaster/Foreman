@@ -1361,9 +1361,9 @@ Iteration N   Verifier   a fresh mind re-proves every criterion            -&gt;
           <p data-lang="en">Compound shell commands can be denied even when the base command is approved (e.g. <code>cd X && node …</code>). The engine worked around it both times it happened, but it costs a retry — the permission format needs tightening.</p>
         </div>
         <div class="status-item">
-          <span class="status-badge wip" data-lang="vi">Đang xử lý</span><span class="status-badge wip" data-lang="en">In progress</span>
-          <p data-lang="vi">Độ chi tiết của kế hoạch chưa co giãn tốt cho yêu cầu nhỏ: một tính năng 2-task bị chia thành 5, trả overhead đầy đủ năm lần.</p>
-          <p data-lang="en">Plan granularity doesn't scale down for small requirements yet: a 2-task feature got split into 5, paying full overhead five times.</p>
+          <span class="status-badge wip" data-lang="vi">Chưa đo</span><span class="status-badge wip" data-lang="en">Unmeasured</span>
+          <p data-lang="vi">Chi phí cố định tính theo Phase, không theo task: nhiều task dùng chung một lần build, một lần chạy test và một lần review, nên chia việc nhỏ không còn phải trả overhead cho từng task. Chưa đo trên một yêu cầu rất nhỏ, nơi bootstrap cộng Verifier vẫn có thể tốn hơn một phiên chat thông thường (xem Khi nào KHÔNG nên dùng).</p>
+          <p data-lang="en">Plan granularity is per Phase, not per task: several tasks share one build, one test run and one review, so splitting work finely no longer pays the overhead once per task. Not yet measured on a very small requirement, where bootstrap plus the Verifier may still cost more than a normal chat session (see When <em>not</em> to use it).</p>
         </div>
         <div class="status-item">
           <span class="status-badge done" data-lang="vi">Đã sửa</span><span class="status-badge done" data-lang="en">Fixed</span>
@@ -1372,8 +1372,8 @@ Iteration N   Verifier   a fresh mind re-proves every criterion            -&gt;
         </div>
         <div class="status-item">
           <span class="status-badge wip" data-lang="vi">Thẩm mỹ</span><span class="status-badge wip" data-lang="en">Cosmetic</span>
-          <p data-lang="vi">Bộ đếm chu kỳ của engine và của script không khớp nhau; dấu câu UTF-8 hiện thành mojibake trên code page mặc định của Windows.</p>
-          <p data-lang="en">The engine's and the script's cycle counters disagree; UTF-8 punctuation shows as mojibake on default Windows code pages.</p>
+          <p data-lang="vi">Bộ đếm chu kỳ của engine và của script lệch nhau khi trên nhánh của run có một commit không phải iteration (skill tự cập nhật giữa chừng, hoặc một commit làm tay). Script đếm mọi commit kể từ khi DoD được viết, và ngân sách iteration dùng chính con số này; còn engine chỉ đánh số các iteration của nó trong HISTORY.md.</p>
+          <p data-lang="en">The engine's and the script's cycle counters disagree when a commit that is not an iteration lands on the run's branch (a skill update during a run, or a commit by hand). The script counts every commit since the DoD was written, which is what the iteration budget uses; the engine numbers only its own iterations in HISTORY.md.</p>
         </div>
         <div class="status-item">
           <span class="status-badge wip" data-lang="vi">Phạm vi</span><span class="status-badge wip" data-lang="en">Scope</span>
