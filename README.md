@@ -28,12 +28,21 @@ That is the whole idea. The rest of this page explains it slowly — small words
   - [When *not* to use it](#when-not-to-use-it)
 - [3. How this repo applies loop engineering](#3-how-this-repo-applies-loop-engineering)
   - [a) The forgetful builder with a notebook](#a-the-forgetful-builder-with-a-notebook)
-  - [b) A timer that knows four words](#b-a-timer-that-knows-four-words)
+  - [b) A timer that knows five words](#b-a-timer-that-knows-five-words)
   - [c) The exam you write, and they can't touch](#c-the-exam-you-write-and-they-cant-touch)
   - [d) Three different minds](#d-three-different-minds)
   - [e) A keyring where every key has a note on it](#e-a-keyring-where-every-key-has-a-note-on-it)
   - [And everything leaves a paper trail](#and-everything-leaves-a-paper-trail)
   - [Word swaps](#word-swaps)
+- [4. How Foreman works, in detail](#4-how-foreman-works-in-detail)
+  - [4.1 Two processes: a dumb loop, and a fresh mind every cycle](#41-two-processes-a-dumb-loop-and-a-fresh-mind-every-cycle)
+  - [4.2 The life of a run](#42-the-life-of-a-run)
+  - [4.3 One Iteration, step by step](#43-one-iteration-step-by-step)
+  - [4.4 The roles](#44-the-roles)
+  - [4.5 Which model, when, and why](#45-which-model-when-and-why)
+  - [4.6 What is enforced by code, not by asking](#46-what-is-enforced-by-code-not-by-asking)
+  - [4.7 Where the tokens go](#47-where-the-tokens-go)
+  - [4.8 The files a run writes](#48-the-files-a-run-writes)
 - [What's in this repo](#whats-in-this-repo)
   - [What appears in *your* repo when you use it](#what-appears-in-your-repo-when-you-use-it)
 - [What Foreman depends on](#what-foreman-depends-on)
@@ -78,7 +87,7 @@ Foreman is a **portable autonomous execution engine for Claude Code**. You hand 
 
 Day to day you only touch the skill. It exists precisely so you never have to open `.harness/loop/` yourself.
 
-**What you get at the end:** one local git branch (`loop/<your-feature>`) holding the code, the tests, and a final commit message listing every checklist item with the evidence that proves it. Nothing pushed. Nothing merged. That last step is always yours.
+**What you get at the end:** one local git branch (`loop/<your-feature>`) holding the code, the tests, and a final commit message listing every checklist item with the evidence that proves it. Nothing merged, and nothing pushed unless you granted push for this repository — and then only its own `loop/` branch. Merging is always yours.
 
 ---
 
@@ -90,10 +99,10 @@ Four things need to be true, or the first run fails on the doorstep:
 
 | You need | Why |
 |---|---|
-| **A git repository** | Every save point is a commit. Start from a clean working tree — the engine treats leftover uncommitted changes as debris from a crash. |
+| **A git repository with at least one commit** | Every save point is a commit, and the run branches from your current commit — a repository with none refuses to start. Start from a clean working tree — the engine treats leftover uncommitted changes as debris from a crash. |
 | **Claude Code CLI, logged in** | The loop calls `claude` once per cycle. If `claude` isn't on your `PATH`, nothing happens. |
 | **Windows PowerShell** | V1 ships `run.ps1` only. A `run.sh` waits for the first non-Windows user. |
-| **Node.js** | Only for the installer (`npx`). The loop itself doesn't need it — unless *your* project does. |
+| **Node.js** | Required. `npx` runs the installer, the self-update before every launch, and the engine's library-documentation lookups (Context7). |
 
 ### Install once per repository
 
@@ -103,7 +112,7 @@ npx skills@latest add Phong-Kaster/Foreman
 
 That drops the `foreman` skill into `.claude/skills/foreman/` (and `.agents/skills/foreman/`) and records it in `skills-lock.json` — the same way you'd install any shared Claude Code skill. Nothing else to copy by hand.
 
-**It keeps itself up to date.** Every time you start a run with `/foreman`, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you.
+**It keeps itself up to date.** Every time you start a run with `/foreman`, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you. If you have edited the installed skill it skips the update, and on a run already in progress the update commit lands on the run's branch and uses one of its cycles.
 
 > **Don't want the installer?** `.harness/loop/` is a self-contained folder. Copy it into any repo's root and run `powershell .harness/loop/run.ps1` from a terminal. Full instructions: [docs/consumer-guide.md](./docs/consumer-guide.md).
 
@@ -123,7 +132,7 @@ That drops the `foreman` skill into `.claude/skills/foreman/` (and `.agents/skil
 
 A run is in one of two modes ([ADR-027](./docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md)):
 
-- **Collaborative** (the default) — important decisions stop and wait for you. You decide, it carries on.
+- **Collaborative** (the default) — important decisions wait for you. It queues them and keeps working on everything they don't block; when nothing else can proceed, it stops and asks them as one batch.
 - **Autonomous** — it asks only at the start (approving the checklist), makes every other decision itself, and at the end gives you one HTML report of everything it decided and did.
 
 ```
@@ -149,19 +158,19 @@ Worth knowing:
 - **`mode auto` needs a run in progress.** With nothing to switch, it refuses and tells you to start with `--auto` instead.
 - **You can also switch when it stops to ask.** When a Collaborative run stops with questions, one of your choices is "switch to Autonomous and let the engine decide the rest". Approving the checklist is never covered by that choice. You always approve what "done" means yourself, in both modes.
 - **What you get at the end of an Autonomous run:** the **This run** tab of `FOREMAN.html` at the repository root, which the skill also summarizes in chat. It lists every decision the engine made alone (each with the `git revert` that undoes it), every destructive action it took (each with a restore command), what's unfinished, and the checks only a person can do. It's written on every ending, including when a budget runs out, and git never sees it.
-- **Destructive actions are recoverable, not forbidden.** In Autonomous mode, deleting outside the repo, overwriting a local database file or pushing the Loop Branch (only if you granted push) goes through a wrapper that copies what's lost into `.harness/trash/` first. Publishing, deploying, merging and sending messages stay forbidden, because nothing can undo them.
+- **Destructive actions are recoverable, not forbidden.** In Autonomous mode, deleting outside the repo, overwriting a local database file or pushing the Loop Branch (only if you granted push) goes through a wrapper that saves what would be lost — a copy in `.harness/trash/`, or for a push the branch's previous position — and records the restore command in `RECOVERY.md`. Publishing, deploying, merging and sending messages stay forbidden, because nothing can undo them.
 - **On a phone or emulator, Foreman touches only the app it is building, in both modes.** When a check needs the app running, it drives the device through one wrapper that acts on nothing but the debug build of your repository: it may install it, clear its data, grant or revoke its permissions, and read and tap its screen. Other apps, the device's settings, its clock and the notification shade are off limits, and `adb` itself is denied ([ADR-033](./docs/adr/ADR-033-a-device-is-driven-only-on-the-debug-build-foreman-is-writing.md)).
 - **The engine can't change its own mode.** The mode lives in `.git/foreman-mode`, outside your working tree, and the engine is denied write access to it. Only you, through `/foreman`, can switch it.
 
-> **Be clear-eyed about Autonomous mode.** It runs with every tool allowed except a deny list, and that list matches command prefixes: it stops an engine that slips, not one that works around it. It's also new. The runtime side is tested, but no real long run has been through it yet. For anything you can't afford to have touched, run it inside a VM or container. Details: [consumer guide](./docs/consumer-guide.md) and [ADR-027](./docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md).
+> **Be clear-eyed about Autonomous mode.** It runs with every tool Foreman enables allowed, except what a deny list blocks, and with no MCP servers. That list matches command prefixes: it stops an engine that slips, not one that works around it. It has had only a few real long runs so far, on Kanso from 2026-10-05 ([ADR-037](./docs/adr/ADR-037-the-engine-inherits-nothing-touches-nothing-shared-and-cannot-make-a-check-disappear.md)). For anything you can't afford to have touched, run it inside a VM or container. Details: [consumer guide](./docs/consumer-guide.md) and [ADR-027](./docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md).
 
 ### What happens next
 
 1. **It looks around.** Reads your requirement, inspects the repo (language, build tool, conventions), creates a branch, and writes down what it worked out.
-2. **It asks you the one important question.** *"Here's my checklist of what 'done' means — approve it? And may I have permission to run your build and test commands?"* The checklist also lists what it plans to **delete**: screens, permissions and libraries your requirement makes unnecessary, such as a starter template's demo screens ([ADR-028](./docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md)). This is the **only** stop that always happens. Read the checklist properly. Five minutes here is the highest-value five minutes of the whole run — it's what stops the robot from confidently building the wrong thing for three hours. Everything it asks you lands on one page, `FOREMAN.html`, which opens in your browser: the **Needs you** tab holds the question, the **Definition of Done** tab holds the checklist — every criterion one plain sentence you can read without knowing the code, with how the engine will check it folded underneath ([ADR-035](./docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md)), numbered and grouped by category (behaviour, permissions the app asks for, background work and notifications, appearance, data, build), with the checklists of earlier runs below it, newest first — and two more tabs hold this run's report and the engine's suggestions ([ADR-034](./docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md)). To change a criterion, edit `.harness/run/DoD.md` itself; the page is rebuilt from it after every cycle. Reopen it any time with `powershell -NoProfile -File .harness/loop/run.ps1 -Page`.
+2. **It asks you the one important question.** *"Here's my checklist of what 'done' means — approve it? And may I have permission to run your build and test commands?"* (In Autonomous mode it asks only for the checklist.) The checklist also lists what it plans to **delete**: screens, permissions and libraries your requirement makes unnecessary, such as a starter template's demo screens ([ADR-028](./docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md)). This is the **only** stop that always happens. Read the checklist properly. Five minutes here is the highest-value five minutes of the whole run — it's what stops the robot from confidently building the wrong thing for three hours. Everything it asks you lands on one page, `FOREMAN.html`, which opens in your browser: the **Needs you** tab holds the question, the **Definition of Done** tab holds the checklist — every criterion one plain sentence you can read without knowing the code, with how the engine will check it folded underneath ([ADR-035](./docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md)), numbered and grouped by category (behaviour, permissions the app asks for, background work and notifications, appearance, data, build), with the checklists of earlier runs below it, newest first — and two more tabs hold this run's report and the engine's suggestions ([ADR-034](./docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md)). To change a criterion, edit `.harness/run/DoD.md` itself; the page is rebuilt from it after every cycle. Reopen it any time with `powershell -NoProfile -File .harness/loop/run.ps1 -Page`.
 3. **It works, and you watch — or don't.** Every line the engine writes streams into your chat: which files it's touching, which commands it's running, whether tests passed. Go make coffee. It never ties up your terminal.
-4. **It interrupts you only for real reasons.** Anything above its pay grade — change the architecture? the requirement is ambiguous? needs a risky key? — arrives as a normal chat question, with the engine's own suggested options as your choices. You answer in chat; it records your answer and carries on. You never open a file to reply.
-5. **It proves it's finished.** A fresh run that wrote none of the code re-tests every checklist item, wipes its scratch notes off the branch tip, and reports `DONE`.
+4. **It interrupts you only for real reasons.** Anything above its pay grade — change the architecture? the requirement is ambiguous? needs a risky key? — is queued while it keeps working on everything else, and reaches you as a normal chat question when nothing else can proceed, with the engine's own suggested options as your choices. You answer in chat; it records your answer and carries on. You never open a file to reply.
+5. **It proves it's finished.** A fresh run that wrote none of the code re-proves every item a command can check and drives the ones a person must look at. Once you have signed those, it wipes its scratch notes off the branch tip and reports `DONE`.
 6. **You get a summary of every branch** — not just this one. What's mergeable, what's still going, what's stuck waiting on you.
 7. **You merge.** Always you. The engine never merges and never touches your default branch. It pushes only its own branch, and only if you allowed that for the repo.
 
@@ -176,8 +185,9 @@ Get-Content "$env:TEMP\loop-run-<your-repo-folder-name>.log" -Wait -Tail 20
 What you'll see — one line per action, each stamped with a stopwatch showing how deep into the current cycle it is:
 
 ```
-=== Iteration 2 / 50 === 2026-09-09T20:35:30.4821637+07:00
-[20:35:41 +00:00:10] engine> Read .ai\STATE.md
+=== Iteration 2 / 50 === 2026-09-09T20:35:30.4821637+07:00 | mode Collaborative
+iteration tier: fast -> sonnet
+[20:35:41 +00:00:10] engine> Read .harness\run\RESUME.md
 [20:36:02 +00:00:31] engine> Bash ./gradlew.bat assembleDebug
 [20:39:14 +00:03:43] engine: Build succeeded. Running the test suite next.
 [20:44:58 +00:09:27] engine invocation finished (success)
@@ -192,16 +202,19 @@ New lines appearing = it's alive. The console it was launched from shows the sam
 
 ### When it stops — and what to do
 
-Six ways a run ends. Only the first two need anything from you:
+Seven ways a run ends. Only the first two need anything from you:
 
 | It stopped with | Meaning | What you do |
 |---|---|---|
 | `ESCALATE` (3) | A decision above its authority: approve the checklist, resolve an ambiguous requirement, grant a permission, or approve an architecture change. | Answer the question. That's it — the skill records your answer and restarts it. |
 | `FAILED` (4) | Execution itself is broken: build tool missing, disk full, repo corrupted. Not "the task was hard". | Fix the environment, then start it again. It resumes from the last commit. |
-| `DONE` (0) | A fresh verifier re-proved every checklist item. | Review and merge (below). |
+| `DONE` (0) | A fresh verifier re-proved every item a command can check, and every item a person must check is signed. | Review and merge (below). |
 | `DONE_PARTIAL` (7) | Autonomous mode only. Nothing left it can do and everything provable is re-proved, but something blocks "done": a task it gave up on, a check only a person can do, or a decision that changed what the requirement means. | Read the **This run** tab of `FOREMAN.html`. Overturn a decision or tick off a check by answering in chat, then continue. |
 | Watchdog (2) | The AI died without reporting, 3 times in a row. In Autonomous mode it doesn't stop; it waits longer and tries again. | Usually a transient CLI or network problem. Start it again. |
-| Budget (5) | Hit the 50-cycle ceiling, or the `--hours` limit. | Not a verdict on the work — a deterministic stop. Check `.harness/run/STATE.md` to see where it got to, then continue. |
+| Budget (5) | Hit the 50-cycle ceiling, or the `--hours` limit. | Not a verdict on the work — a deterministic stop. Check `.harness/run/STATE.md` to see where it got to, then continue with a larger budget (`/foreman --iterations <n>`): the cycle count carries across restarts, the `--hours` clock starts again. |
+| Quota (6) | Usage reached the quota ceiling (90% of a window by default, `-QuotaStopPercent`) or the hard limit, and it could not wait for the window to reset, or had already waited six times. | Start it again after the reset. It resumes from the last commit. |
+
+Exit 1 means it refused to start: git is not installed, the repository has no commit yet, another loop holds its lock, or a file it needs is missing.
 
 **What makes a good answer when it asks:** you may always **narrow** a request — tighten a vague checklist item, cut the permission down to a single command, say "console output, not a desktop notification". You can't accidentally widen anything; the engine can only ever get less than it asked for. And say *why* — your reason gets recorded in the audit trail alongside the decision, which is what makes the branch readable in three months.
 
@@ -213,18 +226,18 @@ When it reports `DONE`, the branch tip holds the code, the tests, updated `.harn
 git branch --list 'loop/*'              # every run this repo has ever done
 git log --oneline loop/<prd-slug>       # the execution history, cycle by cycle
 git log -1 loop/<prd-slug>              # the completion summary: criteria -> evidence
-git diff main...harness/loop/<prd-slug>         # everything it changed, as one review
+git diff main...loop/<prd-slug>        # everything it changed, as one review
 git merge loop/<prd-slug>               # your call, your hands
 ```
 
 - **Next feature:** `/foreman <the next requirement>` in the same repo. A new branch and new scratch notes get created, but `.harness/knowledge/` carries over — the build commands and environment quirks it learned the hard way are paid for once, not once per feature.
-- **Abandoning a run:** delete `.harness/run/` and delete the branch. Nothing else to clean up, and your default branch was never touched.
+- **Abandoning a run:** delete `.harness/run/` and delete the branch. Nothing else to clean up. The engine never touched your default branch; the only commit `/foreman` itself may add there is its own skill-update commit.
 
 Full operating manual — every `run.ps1` parameter, the manual (non-skill) path, and the engine's hard limits: [docs/consumer-guide.md](./docs/consumer-guide.md).
 
 ### A real run (not a hypothetical)
 
-`/foreman write a hello world notification`, in an empty scratch repo:
+`/foreman write a hello world notification`, in an empty scratch repo, on an early version (July 2026) — the cleanup permission it asked for is now standing, so that second question no longer comes up:
 
 - **It set up:** confirmed Node was installed, created the branch `loop/hello-world-notification`, wrote its plan and its checklist.
 - **It asked two questions.** First: *"approve this checklist — and by 'notification' did you mean printing to the console (my recommendation, no dependencies) or a real desktop pop-up (needs a new permission)? Also, may I run `node`?"* Answered in chat. Later: *"final checks passed. May I have a one-time permission to delete my scratch folder for the cleanup commit?"* Granted — and it expired the moment it was used.
@@ -258,7 +271,7 @@ This repo builds that idea out of five moving parts. Small words first, real nam
 Here's the clever bit: because *every* cycle starts from scratch, the question "could this survive a crash and resume?" gets **tested every few minutes** instead of merely hoped for. If the notebook were missing something, cycle 2 breaks loudly and immediately — not months later at the worst possible moment.
 → *stateless iterations* ([ADR-002](./docs/adr/ADR-002-stateless-iteration-dumb-runtime.md))
 
-### b) A timer that knows four words
+### b) A timer that knows five words
 
 *The script running the loop is deliberately stupid. It doesn't understand code, plans, or progress. It runs the AI once, reads back one word, and reacts:*
 
@@ -266,9 +279,12 @@ Here's the clever bit: because *every* cycle starts from scratch, the question "
 |---|---|---|
 | `CONTINUE` | progress saved, more to do | run it again |
 | `DONE` | verified finished | stop — success |
+| `DONE_PARTIAL` | Autonomous mode only: nothing left it can do, but something blocks `DONE` | stop — the **This run** tab of `FOREMAN.html` shows what was done and what was left |
 | `ESCALATE` | I need a human decision | stop — ask you |
 | `FAILED` | something is genuinely broken | stop — ask you to repair it |
-| *(silence)* | the AI died mid-sentence | try again, up to 3 times, then stop |
+| *(silence)* | the AI died mid-sentence | wait and try again; after 3 crashes in a row, stop (Autonomous mode keeps retrying with longer waits) |
+
+Two silences are not crashes: hitting the usage limit waits for the reset or stops (exit 6), and an engine that could not start at all stops as `FAILED`.
 
 Why keep it stupid? Because a rule enforced by a script **is** a rule, while a rule living only inside a prompt is a *wish*. "Stop and ask before changing the architecture" is enforced here by the process genuinely exiting — not by the AI remembering to behave.
 → *the dumb runtime and the status contract*
@@ -282,7 +298,7 @@ Notice what you *don't* approve: the plan. How to get there is the machine's bus
 
 ### d) Three different minds
 
-*One AI builds it. A second AI checks it — and is shown only the diff, the task and the checklist, **never** the first one's reasoning. A third AI, which wrote nothing at all, decides whether the whole thing is finished.*
+*One AI builds it. A second AI checks it — and is shown only the diff, the tasks, the checklist items they cite, the project's rules and the test evidence, **never** the first one's reasoning. A third AI, which wrote nothing at all, decides whether the whole thing is finished.*
 
 Why hide the reasoning? Because the usual way self-review fails isn't sloppiness — it's a **shared wrong assumption**. The mind that made the mistake is the worst possible mind to catch it. So the checker never gets to read the story that contained the mistake.
 → *fresh-context review + the DONE-candidate rule* ([ADR-005](./docs/adr/ADR-005-fresh-context-review-done-candidate.md))
@@ -320,6 +336,157 @@ Full glossary: [CONTEXT.md](./CONTEXT.md). Full design: [docs/architecture.md](.
 
 ---
 
+## 4. How Foreman works, in detail
+
+Sections 1–3 explain the idea. This section is the technical reference: which process does what, which AI role exists, which model each role runs on, and what is enforced by code rather than by asking nicely. The numbers come from real runs on Kanso, an Android photo editor, measured on 2026-10-20 and 2026-10-21.
+
+### 4.1 Two processes: a dumb loop, and a fresh mind every cycle
+
+Foreman is two programs taking turns.
+
+| | The Runtime | The Iteration |
+|---|---|---|
+| **What it is** | `run.ps1`, a PowerShell script. No AI in it. | One `claude -p` process: Claude Code run once, non-interactively. |
+| **Lives for** | The whole run (hours). | One cycle (minutes). It exits when its turn ends. |
+| **Knows** | Nothing about code or plans. It reads the status word, timestamps and quota readings, and two lines of state: whether `STATE.md` records a DONE- or PARTIAL-candidate, and whether `DECISIONS.md` holds your answers. | Only what it reads from the repository at the start of the cycle. It remembers nothing from the last one. |
+| **Does** | Chooses the model for the next cycle, compiles the permissions file, installs the hooks, starts the Iteration, watches it, records its cost, reads back the status word, decides whether to start another. | Plans, hands work to helpers, builds and tests, commits, and writes down everything the next cycle needs. |
+
+Before every cycle the Runtime:
+
+1. compiles the permissions from the ledgers into a settings file outside the repository, and adds the hooks of [4.6](#46-what-is-enforced-by-code-not-by-asking);
+2. picks the model and effort for the Iteration (see [4.5](#45-which-model-when-and-why));
+3. copies the role definitions (`.harness/loop/agents/`) into `.claude/agents/`;
+4. starts `claude -p` with `ENGINE.md` appended to the system prompt, `--model`, `--effort`, a fixed list of tools (`Bash, Read, Edit, Write, Glob, Grep, Agent, TaskStop, Skill`), no MCP servers (`--strict-mcp-config`) and none of your user-level settings (`--setting-sources project,local`).
+
+While it runs, the Runtime's **Watchdog** ends an Iteration that is silent for 20 minutes or runs past 90, and a test worker that runs past 30. When it ends, the Runtime appends one row to `.harness/TELEMETRY.tsv` (time, iteration, status, seconds, tier, model, turns, cached tokens read, cost) and reads the status word.
+
+### 4.2 The life of a run
+
+```
+Iteration 1   Bootstrap  read the PRD, survey the code, write DoD + plan   -> ESCALATE  (you approve the DoD)
+Iteration 2   Phase 1    Workers build tasks, one build+test, a review     -> CONTINUE
+Iteration 3   Phase 2    ...                                               -> CONTINUE
+   ...
+Iteration N   Verifier   a fresh mind re-proves every criterion            -> DONE  (or DONE_PARTIAL)
+```
+
+- **Bootstrap** happens once, when `.harness/run/` does not exist yet. It writes the Definition of Done, the plan (tasks grouped into Phases) and one file per task, then stops for your approval. This is the only stop that always happens.
+- **A Phase** is up to three tasks whose file lists do not overlap, so their Workers can run side by side. One Iteration runs one Phase.
+- **The Verifier** is an Iteration that starts when the previous one wrote "all criteria look satisfied" (`DONE-candidate`, or `PARTIAL-candidate` in Autonomous mode) into `STATE.md`. It did not write the code, so it re-proves everything.
+
+### 4.3 One Iteration, step by step
+
+| Step | What happens | Who does it |
+|---|---|---|
+| Recover | If the last cycle crashed, keep its leftovers if they work, otherwise revert to the last commit. | Orchestrator |
+| Consume decisions | Read your answers from `.harness/run/DECISIONS.md`, apply them, log them. | Orchestrator |
+| Orient | Read `RESUME.md` and the tasks of this Phase. **No source code**: anything that needs the code goes to a helper. | Orchestrator |
+| Select the Phase | Pick tasks with no unmet dependency and disjoint files. | Orchestrator |
+| Dispatch Workers | One Worker per task, all at once, each with a written **Brief**: the task, the files it may write, the files to copy the shape of, the quoted criteria, every project Constraint. | Workers |
+| Check scope | `foreman-check-scope.ps1`: did each Worker write only its own files, and nothing else changed? Shared files (navigation, manifest) are written by one **Wiring Worker**, dispatched alone — before the task Workers or after them, never alongside. | Script, then a Worker |
+| Build and test once | Build, all tests, lint and screenshot checks on the combined result. A failure is sent back to the Worker whose file it names. | Orchestrator |
+| Review | A **Reviewer** with a clean context reads the diff against the criteria and the Constraints. | Reviewer |
+| Reconcile | Turn everything learned into a task, a plan change, a note, or a question for you. | Orchestrator |
+| Persist | **One commit** with the code and the notes together: `STATE.md`, `RESUME.md`, `HISTORY.md`, the task files, `.harness/ISSUES.md`. | Orchestrator |
+| Report | Write the status word and exit. | Orchestrator |
+
+### 4.4 The roles
+
+Everyone below except the Runtime and you is an AI. "Reads" lists what the Runtime lets it open under `.harness/`; every role may read the project's own code except the Orchestrator, which is told not to.
+
+| Role | What it is | What it does | Reads | May run | Model |
+|---|---|---|---|---|---|
+| **Runtime** | `run.ps1` | Runs the loop, enforces the rules of 4.6 | — | — | none |
+| **Orchestrator** | The Iteration itself | Plans at bootstrap; dispatches, builds, tests, commits, reports | all of `.harness/` but the archive | the commands in the permission ledgers | **Sonnet**; **Opus** at Bootstrap and as Verifier |
+| **Analyst** | Read-only helper, bootstrap only | Surveys the code, proposes criteria and tasks, critiques them, maps each task to its files and tier | all of `.harness/` but the archive | nothing | **Opus** |
+| **Worker** | Helper, one per task | Writes only the files in its Declared File Scope (at most 6; a bigger task is cut into slices) | `knowledge/reference/` (its Brief names its topics), `DOMAIN.md` | **one command**: the compile check | **Sonnet** by default; **Opus** if the task is classified Capable, or after it failed once |
+| **Wiring Worker** | A Worker for shared files | Writes navigation tables, manifests, dependency files — never alongside other Workers | as a Worker | the compile check | as a Worker |
+| **Reviewer** | Read-only helper, once per Phase | Finds defects in the diff; a broken Constraint is blocking | a Worker's set, `run/evidence/`, `POLICIES.md` | nothing | **Opus** |
+| **Verifier** | The Orchestrator, in its last cycle | Re-runs build, tests and lint, drives device checks, files gaps as tasks, or ends the run | all of `.harness/` but the archive | as the Orchestrator | **Opus** |
+| **You** | — | Approve the DoD, answer decisions, sign the checks only a person can make, merge | — | — | — |
+
+The AI never sees another role's reasoning. A Worker gets the *status* of other tasks, never their content; the Reviewer gets the diff, never the reasoning that produced it. A shared wrong assumption is the mistake self-review cannot catch.
+
+### 4.5 Which model, when, and why
+
+Two tiers, mapped to models in one file, [`.harness/loop/models.json`](./.harness/loop/models.json):
+
+| Tier | Model | Effort | Used for |
+|---|---|---|---|
+| **Fast** | `sonnet` | medium | Routine orchestration; every Worker unless its task is classified Capable |
+| **Capable** | `opus` | medium | Bootstrap (the plan), the Verifier, every Analyst, the Reviewer; Workers whose task needs it |
+
+**How the Orchestrator's model is chosen.** One model is fixed for a whole `claude -p` process, so the Runtime chooses it before starting: **Capable** when `.harness/run/` does not exist (Bootstrap) or `STATE.md` records a DONE- or PARTIAL-candidate (Verifier), **Fast** otherwise.
+
+**How a Worker's model is chosen.** At planning time, never by the Worker itself, each task is classified. A task is **Capable** only if it makes an architecture decision or adds a dependency or cross-module contract the plan did not fix, has criteria that cannot be listed, or diagnoses a failure no single Worker explains. Everything else is **Fast**. The Orchestrator passes the model explicitly on every dispatch.
+
+**Escalation is per task.** If a Fast Worker's attempt fails, *that task* gets the Capable tier for its remaining attempts (at most three in all). The next task starts on Fast again.
+
+**Why this split.** The plan decides how the work is done; a cheaper model can carry out a precise plan; the expensive model is spent where judgement is the job — planning, reviewing, verifying. On the Kanso run with the old rules, 4 of 5 tasks were classified Capable and Opus cost 76% of the run, almost all of it Workers. With Fast Workers:
+
+| Phase (same requirement, each run's own plan) | Workers on Opus (`main`) | Workers on Sonnet |
+|---|---|---|
+| Phase 1: Redo + vignette engine | $4.43, 44 min | $1.87, 12 min, no retry |
+| Phase 2: Redo button + vignette slider | $3.81, 34 min | $2.09, 24 min, no retry, every Worker compiled clean first time |
+
+Read this as a strong hint, not a proof: one run per side, and each bootstrap split the work its own way (the `main` run's Phase 1 also included the Redo button).
+
+A cheaper Worker needs two things to get it right first time, and both are now in place: the plan names an existing file to copy for every kind of test (**Follow**), and the Worker can **compile** its own work and fix errors before it reports ([ADR-044](./docs/adr/ADR-044-a-worker-compiles-its-own-work-and-runs-nothing-else.md)). Without them, two of three Sonnet Workers failed Phase 2 on a missing import and a px/dp mix-up, and were redone on Opus. With the compile check in place, the same Phase 2 finished with all three tasks in one attempt.
+
+### 4.6 What is enforced by code, not by asking
+
+A rule the AI is only *told* is a wish; a rule a script enforces is a rule. These are the scripts.
+
+| Mechanism | Stops | Where |
+|---|---|---|
+| Compiled permissions | Any command not in a ledger (Collaborative); anything on the Deny List (Autonomous) — merging pull requests, publishing, raw `git push`. In both modes, fixed deny rules also block `adb`, `git merge`, rebase and force-push | `run.ps1`, `capabilities/baseline.json` |
+| Write-protected files | The AI editing its own rules (`.harness/loop/`), your answers (`DECISIONS.md`) or your domain rules (`DOMAIN.md`) | deny rules in `run.ps1` |
+| Tool list | The Iteration seeing tools it only ever used to wait, which also costs ~6k tokens per call | `--tools` in `run.ps1` |
+| Read guard | A helper reading parts of `.harness/` its role was not given; **anyone** reading a text file over 24 KB whole (read it in parts) | `bin/foreman-read-guard.ps1` |
+| Foreground hook | A helper started in the background, which the Iteration would then poll for, paying its context each time | `bin/foreman-foreground-agents.ps1` |
+| Subagent shell guard | A helper running anything but the compile check — no git, no tests, nothing chained | `bin/foreman-subagent-shell.ps1` |
+| Scope check | A Worker's change outside its own files going unnoticed | `bin/foreman-check-scope.ps1` |
+| Screenshot wrapper | Re-recording an approved screenshot without your listing it under `## Baselines` | `bin/foreman-record-baselines.ps1` |
+| Device wrapper | Touching any app but the debug build being written | `bin/foreman-device.ps1` |
+| Push and trash wrappers | Pushing anything but the Loop Branch. Deleting with no way back: the wrapper copies into `.harness/trash/` and records the restore command. The Deny List blocks `Remove-Item` and recursive `rm` on roots; other deletes rely on the engine using the wrapper | `bin/foreman-push.ps1`, `bin/foreman-trash.ps1` |
+| Watchdog and budgets | A hung cycle, a runaway run (`-MaxIterations`, `-MaxHours`), a quota window past its ceiling | `run.ps1` |
+
+### 4.7 Where the tokens go
+
+Every time a model calls a tool, everything in its conversation so far is sent again. A file read early is paid for again on every later call, at the cheaper cached rate — but paid. That one fact explains most of Foreman's design: the Orchestrator, whose conversation lives longest, reads no code; Workers write at most six files and read long files in parts; nobody waits by polling.
+
+Measured on the Kanso runs:
+
+| Cost | Before | After |
+|---|---|---|
+| Fixed context of every Orchestrator call (system prompt + tool definitions) | 38,383 tokens | 32,308 tokens |
+| Orchestrator calls spent waiting for helpers | 32 of 127 (25%) | 3 of 73 (4%) |
+| Share of a run's cost on Opus | 76% | Bootstrap, Reviewer and Verifier only |
+
+What the numbers do not show yet: a full run end to end on these rules, and whether Opus planning pays for itself on a larger requirement. The Opus bootstrap cost $6.36 against $2.18, mostly because it ran three Analysts instead of one.
+
+### 4.8 The files a run writes
+
+| File | Written by | Read by | Lives |
+|---|---|---|---|
+| `PRD.md` | You | Bootstrap | Yours |
+| `.harness/run/DoD.md` | Bootstrap; locked after you approve | Verifier; quoted into Briefs | This run |
+| `.harness/run/PLAN.md`, `TASKS/T-*.md` | Bootstrap; updated each cycle | Orchestrator | This run |
+| `.harness/run/STATE.md`, `RESUME.md` | Every cycle | The next cycle, and the Runtime (to pick the model) | This run |
+| `.harness/run/HISTORY.md` | Every cycle | You (audit trail) | This run |
+| `.harness/run/AMENDMENTS.md` | When the plan changes | You (audit trail) | This run |
+| `.harness/run/ESCALATION.md` | Orchestrator, when it has a question | You, through `FOREMAN.html` | This run |
+| `.harness/run/DECISIONS.md` | **You** only (the engine is denied writing it) | Orchestrator | This run |
+| `.harness/run/evidence/` | Orchestrator | Reviewer, Verifier | This run |
+| `.harness/knowledge/PROJECT.md`, `reference/` | Orchestrator | Every later run; Workers read their topics | Forever |
+| `.harness/ISSUES.md` | Orchestrator | Every later run, you | Forever |
+| `.harness/TELEMETRY.tsv` | Runtime | You | Forever |
+| `FOREMAN.html` | Runtime | You | Rebuilt every cycle, never committed |
+
+`.harness/run/` is removed from the branch tip by the final commit of a `DONE` run; it stays after `DONE_PARTIAL`, so the report can be read.
+
+---
+
 ## What's in this repo
 
 ```
@@ -327,17 +494,21 @@ Foreman/
 ├── skills/engineering/foreman/       ← THE SKILL — what the installer installs
 │   ├── SKILL.md                      the skill's own instructions
 │   ├── ENGINE.md                     the AI's operating contract
-│   ├── POLICIES.md                   engineering policy (retries, reviews, evidence)
+│   ├── POLICIES.md                   engineering policy (retries, reviews, evidence, model tiers)
+│   ├── models.json                   which model each tier runs (Fast = sonnet, Capable = opus)
+│   ├── agents/                       the helper roles: worker, reviewer, analyst
+│   ├── bin/                          the wrapper and guard scripts (compile, scope, device, push, ...)
 │   ├── capabilities/baseline.json    the starter keyring — safe stuff only
 │   ├── dependencies.json             what Foreman installs, for itself and for your repo
 │   ├── packs/                        stack knowledge that ships with the runtime (Roborazzi)
-│   ├── templates/                    blueprints for .harness/run/ and knowledge/
+│   ├── templates/                    blueprints for .harness/run/, .harness/knowledge/ and FOREMAN.html
 │   └── scripts/run.ps1               the loop script
 │
 ├── skills/knowledge/                 ← OPT-IN STACK PACKS — platform knowledge, human-curated,
 │   ├── android/compose-visual-testing/  never auto-promoted into .harness/loop/ (ADR-019)
-│   ├── general/library-docs/          current library docs via Context7, used when a build fails (ADR-032)
-│       (one subfolder per platform: android/, backend/, frontend/, devops/, general/, ...)
+│   ├── android/device-verification/   driving a phone or emulator for the Verifier
+│   └── general/library-docs/          current library docs via Context7, used when a build fails (ADR-032)
+│       (one subfolder per platform; today android/ and general/)
 │
 ├── .harness/loop/                            ← THE SAME THING, standalone — for manual installs
 ├── tests/                            ← Pester tests for run.ps1, driven by a fake `claude` stub
@@ -345,6 +516,7 @@ Foreman/
 │   ├── index.html                    the same page as a bilingual site (GitHub Pages)
 │   ├── architecture.md               the complete design
 │   ├── consumer-guide.md             manual-install operating manual
+│   ├── field-trial-*.md              what real runs showed
 │   └── adr/                          why each big decision was made
 ├── CONTEXT.md                        the glossary
 └── README.md                         this file
@@ -360,15 +532,23 @@ your-repo/
 ├── FOREMAN.html              ← the one page you read: what needs you, every
 │                               checklist, this run, suggestions. Rebuilt by the
 │                               runtime after every cycle; never committed.
-├── .harness/run/                      ← the robot's working notes for this run. Disposable —
-│                               removed from the branch tip when it finishes.
-└── knowledge/                ← survives every run. Three files, three rules:
-    ├── PROJECT.md            ← what it learned about your repo (build commands,
-    │                           quirks, conventions). CONFORM to it; code wins.
-    ├── ISSUES.md             ← what it knows is still broken and didn't fix.
-    │                           AVOID it. Deleted per entry once fixed.
-    └── DOMAIN.md             ← your domain rules and formulas. Optional. Only YOU
-                                write it. IMPLEMENT it; it beats the code.
+└── .harness/
+    ├── run/                  ← the robot's working notes for this run. Removed from
+    │                           the branch tip when the run finishes DONE; kept after
+    │                           DONE_PARTIAL so the report can be read.
+    ├── knowledge/            ← survives every run:
+    │   ├── PROJECT.md        ← what it learned about your repo: Constraints, verified
+    │   │                       build/test commands, and an index of reference/.
+    │   ├── reference/        ← one file per topic (conventions, environment facts),
+    │   │                       read in parts.
+    │   ├── DOMAIN.md         ← your domain rules and formulas. Optional. Only YOU
+    │   │                       write it. IMPLEMENT it; it beats the code.
+    │   └── capabilities.json ← permissions you approved for this repository.
+    ├── ISSUES.md             ← the Issues Report: abandoned tasks, open decisions,
+    │                           checks awaiting a person. Rewritten every cycle.
+    ├── SUGGESTIONS.md        ← lessons it thinks belong in Foreman itself.
+    ├── TELEMETRY.tsv         ← one row per cycle: time, model, cost.
+    └── archive/              ← earlier runs' settled issues.
 ```
 
 ---
@@ -393,7 +573,7 @@ One file holds both lists: [`.harness/loop/dependencies.json`](./.harness/loop/d
 | skills CLI | Installs Foreman into a repository and updates Foreman's own skills before every launch. | required | fetched by `npx` when needed | [vercel-labs/skills](https://github.com/vercel-labs/skills) |
 | Context7 CLI (ctx7) | After a failure that names a library's API, the engine looks up that library's current documentation before retrying (ADR-032). | optional | fetched by `npx` when needed | [upstash/context7](https://github.com/upstash/context7) |
 | Android SDK Platform-Tools (adb) | foreman-device.ps1 drives a phone or emulator through it, on the debug build only (ADR-033). Needed only when a criterion must run on a device. | optional | you, once - `/foreman` shows the command and asks first | [android.googlesource.com/platform/packages/modules/adb](https://android.googlesource.com/platform/packages/modules/adb) |
-| Pester | Tests Foreman's own runtime. Used only when developing Foreman in this repository; a consumer repository never needs it. | optional | only for developing Foreman itself | [pester/Pester](https://github.com/pester/Pester) |
+| Pester | Tests Foreman's own runtime. Used only when developing Foreman in this repository; a consumer repository never needs it. | optional | built into Windows (Pester 3.4); development only | [pester/Pester](https://github.com/pester/Pester) |
 
 ### Libraries Foreman adds to your repository
 
