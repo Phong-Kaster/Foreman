@@ -26,7 +26,12 @@ $ErrorActionPreference = "Stop"
 if ($Module -notmatch '^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*$') { [Console]::Error.WriteLine("foreman-compile: -Module must be a plain module path such as app or core:imagecrop."); exit 2 }
 if ($Variant -notmatch '^[A-Za-z0-9]+$') { [Console]::Error.WriteLine("foreman-compile: -Variant must be a plain variant name such as Debug."); exit 2 }
 
-$gradlew = Join-Path (Get-Location).Path "gradlew.bat"
+# The repository is the one this script lives in (.harness/loop/bin/), never the shell's working directory:
+# Workers dispatched in parallel had their shell start in .harness/, where the Iteration's stood, and the
+# relative path failed with exit 127 (Kanso A/B, arm D, 2026-10-21).
+$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+Set-Location -LiteralPath $repoRoot
+$gradlew = Join-Path $repoRoot "gradlew.bat"
 if (-not (Test-Path $gradlew)) {
     Write-Output "foreman-compile: no compile check for this repository (no gradlew.bat at its root). Report that you could not compile."
     exit 4

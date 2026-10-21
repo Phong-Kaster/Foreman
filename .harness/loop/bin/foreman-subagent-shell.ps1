@@ -25,8 +25,13 @@ if (-not "$($hook.agent_type)") { exit 0 }
 if ("$($hook.tool_name)" -ne "Bash") { exit 0 }
 
 $command = "$($hook.tool_input.command)".Trim()
-$allowed = '^powershell(\.exe)? -NoProfile( -ExecutionPolicy Bypass)? -File \.harness/loop/bin/foreman-compile\.ps1( -Module [A-Za-z0-9_:-]+)?( -Variant [A-Za-z0-9]+)?$'
+# The script may be named relatively or absolutely - a parallel Worker's shell can start outside the
+# repository root (Kanso A/B, arm D, 2026-10-21) - but the path must end in .harness/loop/bin/foreman-compile.ps1
+# and hold no character that could end the command and start another. A quoted path may hold spaces.
+$path = '(?:"[^"`$;&|<>]*[\\/]\.harness[\\/]loop[\\/]bin[\\/]foreman-compile\.ps1"|(?:[^\s"''`$;&|<>]*[\\/])?\.harness[\\/]loop[\\/]bin[\\/]foreman-compile\.ps1)'
+$allowed = '^powershell(\.exe)? -NoProfile( -ExecutionPolicy Bypass)? -File ' + $path + '( -Module [A-Za-z0-9_:-]+)?( -Variant [A-Za-z0-9]+)?$'
 if ($command -cmatch $allowed) { exit 0 }
 
-[Console]::Error.WriteLine("Refused by Foreman's subagent shell guard (ADR-044): a Worker runs one command, exactly ``powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module <module>``, alone. It has no git and no test; the Iteration builds and tests the combined tree.")
+$own = ((Join-Path (Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent) ".harness/loop/bin/foreman-compile.ps1") -replace '\\', '/')
+[Console]::Error.WriteLine("Refused by Foreman's subagent shell guard (ADR-044): a Worker runs one command, alone and with nothing chained to it: ``powershell -NoProfile -File $own -Module <module>``. It has no git and no test; the Iteration builds and tests the combined tree.")
 exit 2

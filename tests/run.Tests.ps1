@@ -3138,10 +3138,45 @@ Describe "A Worker can compile its own work, and run nothing else (ADR-044)" {
         Set-Content -Path (Join-Path $r "gradlew.bat") -Value $body -Encoding ascii
         return $r
     }
-    function Invoke-Compile([string]$repo, [string[]]$a) {
-        Push-Location $repo
-        try { $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Compile @a 2>&1; return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = ($out -join "`n") } }
+    function Invoke-Compile([string]$repo, [string[]]$a, [string]$from = "") {
+        $bin = Join-Path $repo ".harness/loop/bin"
+        New-Item -ItemType Directory -Path $bin -Force | Out-Null
+        Copy-Item $Compile $bin -Force
+        $where = if ($from) { Join-Path $repo $from } else { $repo }
+        New-Item -ItemType Directory -Path $where -Force | Out-Null
+        Push-Location $where
+        try { $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bin "foreman-compile.ps1") @a 2>&1; return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = ($out -join "`n") } }
         finally { Pop-Location }
+    }
+
+    # Kanso A/B, arm D, 2026-10-21: three Workers dispatched in parallel had their shell start in
+    # .harness/, where the Iteration's own shell stood; the relative path failed with exit 127, and the
+    # absolute path they tried next was refused by the guard. Compiling must not depend on the shell's cwd.
+    It "compiles the repository it belongs to, whatever directory the shell starts in" {
+        $r = New-CompileRepo 0 @("BUILD SUCCESSFUL in 2s")
+        try {
+            $res = Invoke-Compile $r @("-Module", "app") ".harness"
+            $res.Exit | Should Be 0
+            $res.Out | Should Match "compile check passed"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "lets a Worker name the compile check by its absolute path, and still refuses anything chained to it" {
+        foreach ($c in @(
+                "powershell -NoProfile -File D:/Valve/Personal/Kanso-ab-d/.harness/loop/bin/foreman-compile.ps1 -Module app",
+                "powershell -NoProfile -File /d/Valve/Personal/Kanso-ab-d/.harness/loop/bin/foreman-compile.ps1 -Module app",
+                'powershell -NoProfile -File "D:\My Repos\Kanso\.harness\loop\bin\foreman-compile.ps1" -Module app',
+                "powershell -NoProfile -File ../.harness/loop/bin/foreman-compile.ps1")) {
+            (Invoke-ShellGuard "loop-worker" $c).Exit | Should Be 0
+        }
+        foreach ($c in @(
+                "cd D:/Valve/Personal/Kanso-ab-d && powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module app",
+                "powershell -NoProfile -File D:/x/.harness/loop/bin/foreman-compile.ps1 -Module app; git push",
+                'powershell -NoProfile -File "D:/x/.harness/loop/bin/foreman-compile.ps1"; git status',
+                "powershell -NoProfile -File D:/x/evil.ps1",
+                "powershell -NoProfile -File D:/x/.harness/loop/bin/foreman-compile.ps1.evil.ps1")) {
+            (Invoke-ShellGuard "loop-worker" $c).Exit | Should Be 2
+        }
     }
 
     It "compiles the module's code and its unit tests, and runs no test" {

@@ -5,11 +5,14 @@
 
 ## Compile check
 
-When you have written your files, run `powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module <module>`
-(Bash timeout 600000), fix every error in your own files, and run it again until it passes. An error in a
-file outside your scope is another Worker's: leave it and say so. It is the only command you may run.
+When you have written your files, run the command below exactly as written (Bash timeout 600000), fix
+every error in your own files, and run it again until it passes. An error in a file outside your scope is
+another Worker's: leave it and say so. It is the only command you may run, and nothing may be chained to it.
 
-- **Module:** <!-- the Gradle module this task's files live in, e.g. app -->
+`powershell -NoProfile -File <repository root, absolute, forward slashes>/.harness/loop/bin/foreman-compile.ps1 -Module <module>`
+<!-- The absolute path, always: a Worker's shell can start outside the repository root, and a relative
+     path then fails with exit 127 (Kanso A/B, arm D, 2026-10-21). The module is the Gradle module this
+     task's files live in, e.g. app. -->
 
 ## Your task
 
