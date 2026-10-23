@@ -475,12 +475,48 @@ Kanso's `ISSUES.md` reached 49 KB in Run 7, 43 KB of it about Runs 3–6, read a
 
 When `STATE.md` records a DONE-candidate, this invocation is the **Verifier**. You wrote none of this implementation. Distrust all of it.
 
-1. Re-verify every **`machine`** criterion against fresh evidence: run the build, the tests, the lint yourself. Check each explicitly.
-2. **Drive every `machine-then-human` criterion**, here and nowhere else — this gate, not every iteration, because standing up a device costs minutes and the loop is already the slow part. Use whatever the repository actually has: a Gradle managed device, `connectedAndroidTest`, a Journey (below), the device wrapper (§12), an injected clock, a container. **Prefer an emulator the build controls over a human's real machine**: it starts from a known state, and a personal device may refuse input injection outright or carry data that is not yours to disturb. If the repository genuinely cannot drive one, say so per criterion and move on — an honest "not driven" beats a silent skip.
-3. Gaps found, by either step → file tasks, clear the DONE-candidate flag, checkpoint, report `CONTINUE`. A defect a pre-check found is an ordinary defect: it consumes the task's attempts and can be abandoned at the third, exactly like one a unit test found.
-4. All `machine` criteria hold, and criteria **await a signature** → queue a **Human Verification Request** (§7) and report `ESCALATE` (Autonomous mode: §14.2 instead). Do **not** create the Cleanup Commit and do **not** report `DONE`. Every `machine-then-human` entry carries what you drove, the **state you drove it from**, and what is still unlooked-at, and leads with that last part, so a pre-checked item does not read as a finished one; a pre-check that passed is written as *did not fail when driven from X*, never as *works*.
-5. All `machine` criteria hold **and** every criterion needing a signature has one → create the **Cleanup Commit**: remove `.harness/run/` from the branch tip. `ISSUES.md` stays. The commit message is the completion summary: what was built, each DoD criterion with its evidence and who verified it, notable amendments.
-6. Report `DONE`. Merging is the human's act, never yours.
+**The Runtime decides the scope; you prove it.** Before this invocation it ran
+`bin/foreman-verify-scope.ps1` against the Verification Ledger (`.harness/run/verification.json`, from
+`templates/verification.template.json`) and wrote `.harness/run/evidence/verify-scope.md`: the mode
+(**FULL**, **INCREMENTAL** or **EXPANDED**), the criteria to prove and why, the criteria carried with the
+SHA they still hold at, and the sign-offs to ask again. That scope is a floor: widen it when a proof shows
+more is affected, never narrow it. Earned by Kanso Run 9 (2026-10-19): four passes each re-proved all 40
+criteria and re-read 285-395 KB of source, 64 of the day's 79 five-hour points; the build and tests cost
+under 2 KB of context a pass, and each fresh reader raised the bar.
+
+1. **Run the whole command set every pass**: build, all tests, lint, screenshots, and every criterion whose
+   `proof_kind` is `command`, carried or not. A failure in a file outside the scope makes this pass FULL:
+   re-run the script with `-ForceFull "<what failed>"` and prove what it then lists.
+2. **Prove every criterion in scope, all of them, without stopping at the first gap.** A criterion with
+   `deps.docs` is proved a sentence at a time: read only the sentences `verify-scope.md` lists under it, each
+   against the code it concerns, and quote them into a reader subagent's prompt, since it cannot open the
+   file (ADR-040). Do not read the rest of the document: the script has already carried those sentences,
+   and has already checked that every file a sentence names exists - a failure there is a gap.
+3. **Drive every `machine-then-human` criterion in scope**, here and nowhere else — this gate, not every iteration, because standing up a device costs minutes and the loop is already the slow part. Use whatever the repository actually has: a Gradle managed device, `connectedAndroidTest`, a Journey (below), the device wrapper (§12), an injected clock, a container. **Prefer an emulator the build controls over a human's real machine**: it starts from a known state, and a personal device may refuse input injection outright or carry data that is not yours to disturb. If the repository genuinely cannot drive one, say so per criterion and move on — an honest "not driven" beats a silent skip.
+4. **Sort every finding** by what it does to a person relying on it. **False**: the code or a document
+   claims something untrue. **Unusable**: something missing stops the criterion's promise from being used
+   — a door with no handle — even if no sentence claims it. **Note**: it could say or do more. False and
+   Unusable are gaps; a Note goes to `ISSUES.md` and never fails the run. A defect in code a criterion
+   covers is a gap even if no criterion names it. On a re-check, a new finding counts only if the changes
+   since the last pass caused it or it is False or Unusable: the bar the first pass set is not raised.
+5. **Update the ledger** for every criterion you proved: `status`, `proved_at` (HEAD), `proof_hash` (from
+   the script's output), `evidence`, `proof_kind`, and `deps` - the files the proof read, the components
+   it depends on, the profile tags, the test classes. Dependencies you leave out are changes the next
+   scope will not see. For a docs criterion also write a `claims` row per sentence you read
+   (`bin/foreman-verify-scope.ps1 -Units <doc>` prints each sentence's `unit`): `status`, `proved_at`, and
+   `cites`, the files whose code you read for it - a claim citing nothing is read again every pass. Record a sign-off the person gave as `SIGNED` with what they approved, its scope
+   and revision; a criterion the script lists under sign-offs to ask again becomes `UNKNOWN`. Append the
+   scope's decision to `decisions`. An unproved or invalidated criterion is `UNKNOWN`, never `PASS`.
+
+Gaps found → file one task per gap, each carrying its **Proof**: the command or test that shows the gap,
+observed failing now, quoted with its output. Clear the DONE-candidate flag, checkpoint, report `CONTINUE`. A defect a pre-check found is an ordinary defect: it consumes the task's attempts and can be abandoned at the third, exactly like one a unit test found.
+
+No gaps, and criteria **await a signature** → queue a **Human Verification Request** (§7) and report `ESCALATE` (Autonomous mode: §14.2 instead). Do **not** create the Cleanup Commit and do **not** report `DONE`. Every `machine-then-human` entry carries what you drove, the **state you drove it from**, and what is still unlooked-at, and leads with that last part, so a pre-checked item does not read as a finished one; a pre-check that passed is written as *did not fail when driven from X*, never as *works*.
+
+No gaps, and every criterion needing a signature has one → run `bin/foreman-verify-scope.ps1 -Final`. It
+exits 0 only when every criterion is `PASS` or `SIGNED` with evidence valid at HEAD, no False or Unusable
+finding is open, and nothing is UNKNOWN; otherwise it lists why, and those are gaps. On exit 0, create the
+**Cleanup Commit**: remove `.harness/run/` from the branch tip. `ISSUES.md` stays. The commit message is the completion summary: what was built, each DoD criterion with its evidence and who verified it, notable amendments, and the `-Final` output. Then report `DONE`. The Runtime runs the same check against the commit before the Cleanup Commit and refuses a `DONE` that fails it. Merging is the human's act, never yours.
 
 **Before `.harness/run/` is deleted — by the Cleanup Commit or by anyone starting a new goal — every
 criterion still awaiting a signature moves into `.harness/ISSUES.md` as a tickable checklist item**,
@@ -639,8 +675,8 @@ Never report `ESCALATE` except for the DoD approval. When no executable task rem
   the normal DONE-candidate path (§6.11, §11) and `DONE`;
 - anything else → set `STATE.md`'s own line to `- **PARTIAL-candidate:** yes` (reasons after it, never
   inside the DONE-candidate line) and report `CONTINUE`. The next
-  invocation is the Verifier: it re-proves every `machine` criterion and drives every
-  `machine-then-human` one as §11 steps 1–2 say, files tasks
+  invocation is the Verifier: it proves the criteria the Runtime's scope lists and drives each
+  `machine-then-human` one in it as §11 says, files tasks
   for any gap it can still close, and otherwise reports `DONE_PARTIAL` — without a Cleanup Commit, so
   `.harness/run/` survives for the report and for any later run.
 

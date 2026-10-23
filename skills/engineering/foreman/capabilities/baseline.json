@@ -127,6 +127,16 @@
         "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1*)",
         "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-stop-gradle.ps1*)"
       ]
+    },
+    {
+      "intent": "Decide what the Verifier must prove again and whether the run may report DONE (ENGINE.md 11): FULL, INCREMENTAL or EXPANDED from the Verification Ledger, the diff since each criterion was proved and the stack's risk profile, and with -Final whether every criterion is PASS-valid at HEAD. Reads the repository and git; writes only .harness/run/evidence/verify-scope.*.",
+      "command": "powershell -NoProfile -File .harness/loop/bin/foreman-verify-scope.ps1 [-Final] [-ForceFull <reason>]",
+      "scope": "read-only over the repository and its git history; writes two files under .harness/run/evidence/",
+      "lifetime": "permanent",
+      "allow": [
+        "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-verify-scope.ps1*)",
+        "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-verify-scope.ps1*)"
+      ]
     }
   ],
   "autonomous": {
