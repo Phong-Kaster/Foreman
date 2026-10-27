@@ -1,7 +1,8 @@
 # Each Stage gets only the ENGINE.md sections it runs, cut by markers in ENGINE.md itself
 
-> **Status: Built on `feature/prompt-per-stage`, merge-gated.** The offline checks below pass; the merge
-> waits for the one real comparison described under Consequences.
+> **Status: Accepted, 2026-10-27.** Two A/B pairs on Kanso (Sonnet, Autonomous) passed both of the human's
+> conditions: cheaper per Iteration, no lower output quality
+> ([results](../proposals/2026-10-27-prompt-per-stage-quality-ab.md)).
 
 `run.ps1` passed `ENGINE.md` whole to every Iteration as `--append-system-prompt-file`, and the CLI re-sends
 the system prompt on every call of that Iteration. On `main` the file is 53,582 bytes. A build Iteration,
