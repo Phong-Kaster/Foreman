@@ -70,6 +70,16 @@ if ($env:FAKE_CLAUDE_ARGLOG) {
     try { Add-Content -Path $env:FAKE_CLAUDE_ARGLOG -Value (($args -join ' ') + " [env CLAUDE_CODE_DISABLE_AUTO_MEMORY=$($env:CLAUDE_CODE_DISABLE_AUTO_MEMORY)]") } catch {}
 }
 
+# Optional: record the system prompt file's CONTENT, one block per invocation, each opened by a
+# "=====SPEC=====" line. run.ps1 deletes a Stage-cut spec once the engine exits (ADR-046), so the
+# path in the argument log cannot be read afterwards.
+if ($env:FAKE_CLAUDE_SPECLOG) {
+    $i = [Array]::IndexOf([string[]]$args, "--append-system-prompt-file")
+    if ($i -ge 0 -and ($i + 1) -lt $args.Count) {
+        try { Add-Content -Path $env:FAKE_CLAUDE_SPECLOG -Value ("=====SPEC=====`n" + [System.IO.File]::ReadAllText($args[$i + 1])) } catch {}
+    }
+}
+
 # Optional: record the working tree as the engine finds it on entry - what ENGINE.md 6.1 inspects
 # to decide whether the previous invocation left crash debris.
 if ($env:FAKE_CLAUDE_GITSTATUSLOG) {

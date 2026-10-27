@@ -375,7 +375,8 @@ Describe "run.ps1 engine invocation contract" {
             # The spec BODY must never appear on the command line - only its path. The marker is
             # the test repo's spec content, not a phrase from the fixed prompt (PowerShell regex
             # is case-insensitive, and the prompt itself names the Execution Engine Specification).
-            $recorded | Should Match "ENGINE.md"
+            # By default the path is the Stage-cut copy in %TEMP% (ADR-046).
+            $recorded | Should Match "loop-engine-[0-9a-f]{32}\.md"
             $recorded | Should Not Match "fake engine spec"
         } finally {
             Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
@@ -3211,5 +3212,181 @@ Describe "A Worker can compile its own work, and run nothing else (ADR-044)" {
             $res.Exit | Should Be 4
             $res.Out | Should Match "no compile check"
         } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe "run.ps1 sends each Stage only the ENGINE.md sections it uses (ADR-046)" {
+
+    # A spec with every shape the cut has to handle: a marked section with a child, a marked section
+    # whose child is also cut, a Mode marker, and a fenced block holding a marker and a heading that
+    # are text, not structure.
+    $SyntheticSpec = @(
+        "# Spec",
+        "# 1. Core",
+        "core text",
+        "<!-- foreman-omit: build verify -->",
+        "# 5. Boot",
+        "boot text",
+        "## 5.1 Boot sub",
+        "boot sub text",
+        "# 6. Iter",
+        "iter text",
+        '```',
+        "<!-- foreman-omit: build -->",
+        "# fenced heading",
+        '```',
+        "after fence text",
+        "<!-- foreman-omit: build -->",
+        "# 11. Verify",
+        "verify text",
+        "## Human requests",
+        "hvr text",
+        "# 13. Quality",
+        "quality text",
+        "<!-- foreman-omit: collaborative -->",
+        "# 14. Mode",
+        "mode text")
+
+    function New-StageRepo([string]$state, [string[]]$spec) {
+        $repo = New-TestRepo
+        Set-Content -Path (Join-Path $repo ".harness/loop/ENGINE.md") -Value $spec -Encoding UTF8
+        # Autonomous mode refuses to start without the Deny List this ledger carries.
+        New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+        Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/")
+        if ($state -ne "") {
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value $state
+        }
+        return $repo
+    }
+
+    # Runs the queue and returns the system prompt each invocation received, in order.
+    function Get-StageSpecs([string]$repo, [string[]]$directives, [string[]]$extra = @()) {
+        $specLog = Join-Path $repo "specs.txt"
+        $env:FAKE_CLAUDE_SPECLOG = $specLog
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives $directives
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs (@("-MaxIterations", "$($directives.Count)") + $extra) | Out-Null
+        } finally { Remove-Item Env:\FAKE_CLAUDE_SPECLOG -ErrorAction SilentlyContinue }
+        if (-not (Test-Path $specLog)) { return ,@() }
+        # The comma keeps a one-spec result an array: PowerShell unrolls it into a string otherwise.
+        return ,@(((Get-Content $specLog -Raw) -split "=====SPEC=====\r?\n") | Where-Object { $_.Trim() -ne "" })
+    }
+
+    It "cuts Bootstrap and Final Verification from a build Iteration, keeping their headings as pointers" {
+        $repo = New-StageRepo "- **DONE-candidate:** no" $SyntheticSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+            foreach ($kept in @("core text", "iter text", "after fence text", "quality text", "# 5. Boot", "# 11. Verify")) {
+                $spec.Contains($kept) | Should Be $true
+            }
+            foreach ($cut in @("boot text", "5.1 Boot sub", "boot sub text", "verify text", "Human requests", "hvr text", "mode text")) {
+                $spec.Contains($cut) | Should Be $false
+            }
+            $spec.Contains("Not loaded for this Iteration (Stage: build, Run Mode: Collaborative; ADR-046)") | Should Be $true
+            # A marker never reaches the engine, but a fenced one is text and stays, with its heading.
+            $spec | Should Match "(?m)^<!-- foreman-omit: build -->\r?\n# fenced heading"
+            ([regex]::Matches($spec, "foreman-omit")).Count | Should Be 1
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "gives the Verifier Final Verification and its children, and still no Bootstrap" {
+        $repo = New-StageRepo "- **DONE-candidate:** yes" $SyntheticSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+            foreach ($kept in @("iter text", "verify text", "Human requests", "hvr text", "Stage: verify")) { $spec.Contains($kept) | Should Be $true }
+            foreach ($cut in @("boot text", "boot sub text", "mode text")) { $spec.Contains($cut) | Should Be $false }
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "gives the Bootstrap everything but Run Mode, and Run Mode too when the run is Autonomous" {
+        $repo = New-StageRepo "" $SyntheticSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+            foreach ($kept in @("boot text", "boot sub text", "verify text", "hvr text")) { $spec.Contains($kept) | Should Be $true }
+            $spec.Contains("mode text") | Should Be $false
+        } finally { Remove-TestRepo -TestRepo $repo }
+        $repo = New-StageRepo "" $SyntheticSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok") @("-Mode", "Autonomous"))[0]
+            $spec.Contains("mode text") | Should Be $true
+            $spec.Contains("Not loaded") | Should Be $false
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # The cached prefix is what makes a re-sent system prompt cheap; a spec that varied between two
+    # build Iterations would turn every call's cache read into a cache write.
+    It "sends two build Iterations byte-identical specs, and deletes each cut copy after the Iteration" {
+        $repo = New-StageRepo "- **DONE-candidate:** no" $SyntheticSpec
+        try {
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            $specs = Get-StageSpecs $repo @("CONTINUE|one", "DONE|two")
+            $specs.Count | Should Be 2
+            $specs[0] | Should BeExactly $specs[1]
+            $paths = @([regex]::Matches((Get-Content $argLog -Raw), "\S*loop-engine-[0-9a-f]{32}\.md") | ForEach-Object { $_.Value })
+            $paths.Count | Should Be 2
+            foreach ($p in $paths) { Test-Path $p | Should Be $false }
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "sends ENGINE.md itself, whole, under -FullEngineSpec" {
+        $repo = New-StageRepo "- **DONE-candidate:** no" $SyntheticSpec
+        try {
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            $spec = (Get-StageSpecs $repo @("DONE|ok") @("-FullEngineSpec"))[0]
+            foreach ($kept in @("boot text", "verify text", "mode text", "<!-- foreman-omit: build verify -->")) { $spec.Contains($kept) | Should Be $true }
+            (Get-Content $argLog -Raw) | Should Match "\.harness[\\/]loop[\\/]ENGINE\.md"
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    # The risk the proposal named: a rule a Stage needs, living in a section that Stage does not get.
+    # Each Stage below is checked against the shipped ENGINE.md for the sections its algorithm walks.
+    $RealSpec = [System.IO.File]::ReadAllLines((Join-Path $RepoRootDir ".harness/loop/ENGINE.md"))
+    $AlwaysKept = @("# 1. Identity and Mission", "## Execution Status", "# 7. The Decision Queue",
+        "## Abandonment", "## Tiered Mutability", "# 9. The Resume Block", "**Unsigned items are carried over",
+        "# 12. Capabilities", "# 13. Quality and Anti-Goals",
+        "## 6.1 Recover", "## 6.2 Consume decisions", "## 6.3 Orient", "## 6.4 Select the Phase",
+        "## 6.5 Dispatch Workers", "## 6.6 Verify scope, then wire", "## 6.7 Build and Test once",
+        "## 6.8 Fresh-Context Review", "## 6.9 Reconcile", "## 6.10 Persist", "## 6.11 Report")
+    $BootstrapBody = 'If `.harness/run/` does not exist, this invocation is the Bootstrap'
+    $VerifierBody = "this invocation is the **Verifier**"
+    $RequestsBody = "The request is a numbered checklist"
+    $AutonomousBody = "## 14.1 Decisions become assumptions"
+
+    It "keeps every section a build Iteration walks in the shipped ENGINE.md, and cuts at least 15 KB" {
+        $repo = New-StageRepo "- **DONE-candidate:** no" $RealSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+            foreach ($kept in $AlwaysKept) { $spec.Contains($kept) | Should Be $true }
+            foreach ($cut in @($BootstrapBody, $VerifierBody, $RequestsBody, $AutonomousBody)) { $spec.Contains($cut) | Should Be $false }
+            $full = (Get-Item (Join-Path $RepoRootDir ".harness/loop/ENGINE.md")).Length
+            ($full - [System.Text.Encoding]::UTF8.GetByteCount($spec)) -ge 15000 | Should Be $true
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "keeps the Verifier's whole algorithm in the shipped ENGINE.md, and Run Mode when Autonomous" {
+        $repo = New-StageRepo "- **PARTIAL-candidate:** yes" $RealSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok") @("-Mode", "Autonomous"))[0]
+            foreach ($kept in ($AlwaysKept + @($VerifierBody, $RequestsBody, $AutonomousBody, "## 14.4 Ending a run"))) { $spec.Contains($kept) | Should Be $true }
+            $spec.Contains($BootstrapBody) | Should Be $false
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "keeps Bootstrap and Final Verification for the Bootstrap in the shipped ENGINE.md" {
+        $repo = New-StageRepo "" $RealSpec
+        try {
+            $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+            foreach ($kept in ($AlwaysKept + @($BootstrapBody, $VerifierBody, $RequestsBody))) { $spec.Contains($kept) | Should Be $true }
+            $spec.Contains($AutonomousBody) | Should Be $false
+        } finally { Remove-TestRepo -TestRepo $repo }
     }
 }
