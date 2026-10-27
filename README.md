@@ -356,7 +356,7 @@ Before every cycle the Runtime:
 1. compiles the permissions from the ledgers into a settings file outside the repository, and adds the hooks of [4.6](#46-what-is-enforced-by-code-not-by-asking);
 2. picks the model and effort for the Iteration (see [4.5](#45-which-model-when-and-why));
 3. copies the role definitions (`.harness/loop/agents/`) into `.claude/agents/`;
-4. starts `claude -p` with `ENGINE.md` appended to the system prompt, `--model`, `--effort`, a fixed list of tools (`Bash, Read, Edit, Write, Glob, Grep, Agent, TaskStop, Skill`), no MCP servers (`--strict-mcp-config`) and none of your user-level settings (`--setting-sources project,local`).
+4. starts `claude -p` with `ENGINE.md` appended to the system prompt, less the sections this cycle never runs (a build cycle gets no Bootstrap or Final Verification, a Collaborative run no Run Mode; `-FullEngineSpec` sends it whole), `--model`, `--effort`, a fixed list of tools (`Bash, Read, Edit, Write, Glob, Grep, Agent, TaskStop, Skill`), no MCP servers (`--strict-mcp-config`) and none of your user-level settings (`--setting-sources project,local`).
 
 While it runs, the Runtime's **Watchdog** ends an Iteration that is silent for 20 minutes or runs past 90, and a test worker that runs past 30. When it ends, the Runtime appends one row to `.harness/TELEMETRY.tsv` (time, iteration, status, seconds, tier, model, turns, cached tokens read, cost) and reads the status word.
 

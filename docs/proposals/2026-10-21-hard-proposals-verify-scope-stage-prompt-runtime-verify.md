@@ -97,6 +97,12 @@ several thousand tokens of doctrine it never uses, 25-35 times.
 About 10-15k tokens per Orchestrator call in execution Iterations. Most of it is cache reads, so the money
 saved is moderate, but it is steady and adds up over every Iteration.
 
+**Corrected 2026-10-27, measured:** §5, §11 and §14 are 20,364 of `ENGINE.md`'s 53,582 bytes, about 5,300
+tokens, so the saving is about a third of the estimate: about 5,300 tokens per build call in Collaborative
+mode and 4,000 in Autonomous mode, where §14 stays. That sits on the 5k bar below. It was built anyway, on
+`feature/prompt-per-stage`, for the focus argument as much as the tokens
+([ADR-046](../adr/ADR-046-each-stage-gets-only-the-engine-sections-it-runs.md)).
+
 ### Risks
 
 - A rule living in §11 that execution also needs gets cut. Mitigation: a Pester test per Stage asserting

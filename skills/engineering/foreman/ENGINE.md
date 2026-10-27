@@ -105,6 +105,7 @@ Rules for `STATUS.md`:
 
 ---
 
+<!-- foreman-omit: build verify -->
 # 5. Bootstrap Iteration
 
 If `.harness/run/` does not exist, this invocation is the Bootstrap. Do not implement anything. Instead:
@@ -426,6 +427,7 @@ Kanso's `ISSUES.md` reached 49 KB in Run 7, 43 KB of it about Runs 3–6, read a
 
 ---
 
+<!-- foreman-omit: build -->
 # 11. Final Verification and Completion
 
 When `STATE.md` records a DONE-candidate, this invocation is the **Verifier**. You wrote none of this implementation. Distrust all of it.
@@ -496,6 +498,7 @@ Never: optimize for looking productive; generate volume for its own sake; modify
 
 ---
 
+<!-- foreman-omit: collaborative -->
 # 14. Run Mode
 
 The Runtime ends every invocation prompt with `Run Mode: Collaborative` or `Run Mode: Autonomous`
