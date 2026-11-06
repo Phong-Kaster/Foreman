@@ -1,5 +1,10 @@
 # A device is driven only on the debug build Foreman is writing, through one wrapper, in both Run Modes
 
+> **Superseded in part on 2026-11-06 by [ADR-048](./ADR-048-the-engine-uses-android-cli-in-full-but-three-machine-wide-commands-and-the-verifier-drives-devices-with-journeys.md).**
+> The wrapper is no longer the only route: the engine runs every `android` command but three, and of
+> raw adb `devices` and `shell input`, so a tap at any coordinate is possible again. Installing,
+> clearing, granting and revoking still go through the wrapper, on the debug build only.
+
 Autonomous mode compiled every tool as allowed minus a Deny List, and on 2026-09-30 that list was found
 to hold no line about `adb` at all. An Autonomous engine was therefore permitted
 `adb -s <serial> shell pm clear <any package>` on a person's phone, a `settings put` on any device, and a
