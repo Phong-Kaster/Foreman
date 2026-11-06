@@ -2573,6 +2573,36 @@ Describe "Foreman declares what it installs, for itself and for the consumer, an
     }
 }
 
+Describe "/foreman keeps Android CLI current and its skill in every Android repository (ADR-047)" {
+
+    # Decided by the human, 2026-11-06. `android init` installs the skill for the user only, and the
+    # engine runs with --setting-sources project,local (ADR-038), so only a project-level install
+    # reaches it. These pin the launcher text and the manifest, not the real tool.
+
+    $Deps = Get-Content (Join-Path $RepoRootDir ".harness/loop/dependencies.json") -Raw | ConvertFrom-Json
+    $Skill = Get-Content (Join-Path $RepoRootDir "skills/engineering/foreman/SKILL.md") -Raw -Encoding UTF8
+
+    It "declares Android CLI as an optional tool of Foreman's own, checked only in a Kotlin-Gradle repository" {
+        $cli = @($Deps.foreman | Where-Object { $_.name -eq 'Android CLI' })
+        $cli.Count | Should Be 1
+        $cli[0].check | Should Be 'android --version'
+        $cli[0].required | Should Be $false
+        $cli[0].auto | Should Be $false
+        $cli[0].only_when | Should Be 'build.gradle.kts'
+        $Skill | Should Match 'when it has `only_when`, only if that\s+file exists at the repository root'
+    }
+
+    It "updates the tool and installs its skill at project level in step 0c, never through android init" {
+        $zeroC = $Skill.IndexOf('## 0c.'); $one = $Skill.IndexOf('## 1. Locate the installed runtime files')
+        $section = $Skill.Substring($zeroC, $one - $zeroC)
+        $section | Should Match 'build\.gradle\.kts'
+        $section | Should Match '`android update`'
+        $section | Should Match 'android skills add android-cli --project=\.\s+--agent=claude-code'
+        $section | Should Match 'Not `android init`'
+        $section | Should Match 'Never block a run on\s+Android CLI'
+    }
+}
+
 Describe "The engine never changes what other projects on the machine share" {
     # Kanso's Run 3, 2026-10-07: after a killed build left the global Gradle cache half-written, the
     # engine ran `./gradlew --stop` (every daemon of that Gradle version on the machine, other

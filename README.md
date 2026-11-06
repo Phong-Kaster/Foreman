@@ -557,7 +557,7 @@ your-repo/
 
 Two lists that never mix ([ADR-036](./docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md)):
 
-- **Foreman's own tools** run on the machine you launch Foreman from. `/foreman` checks them before every launch, lets `npx` fetch the ones it can, and **asks you before installing anything else** on your machine.
+- **Foreman's own tools** run on the machine you launch Foreman from. `/foreman` checks them before every launch, lets `npx` fetch the ones it can, and **asks you before installing anything else** on your machine. In an Android repository (one with `build.gradle.kts`) it also updates Android CLI and installs its `android-cli` skill into the repository, so the engine knows the tool ([ADR-047](./docs/adr/ADR-047-android-cli-is-kept-current-and-its-skill-installed-in-every-android-repository.md)).
 - **Libraries for your repository** are added by the engine to *your project's* build at the start of a run. They are test-only, never shipped in your app. The **default** ones are added automatically, with nothing for you to approve, unless your `PRD.md` or `DOMAIN.md` forbids new dependencies. An opt-in one is proposed in the checklist you approve.
 
 One file holds both lists: [`.harness/loop/dependencies.json`](./.harness/loop/dependencies.json).
@@ -573,6 +573,7 @@ One file holds both lists: [`.harness/loop/dependencies.json`](./.harness/loop/d
 | skills CLI | Installs Foreman into a repository and updates Foreman's own skills before every launch. | required | fetched by `npx` when needed | [vercel-labs/skills](https://github.com/vercel-labs/skills) |
 | Context7 CLI (ctx7) | After a failure that names a library's API, the engine looks up that library's current documentation before retrying (ADR-032). | optional | fetched by `npx` when needed | [upstash/context7](https://github.com/upstash/context7) |
 | Android SDK Platform-Tools (adb) | foreman-device.ps1 drives a phone or emulator through it, on the debug build only (ADR-033). Needed only when a criterion must run on a device. | optional | you, once - `/foreman` shows the command and asks first | [android.googlesource.com/platform/packages/modules/adb](https://android.googlesource.com/platform/packages/modules/adb) |
+| Android CLI | Google's command-line entry point for agents building Android apps. In an Android repository /foreman updates it on every launch and installs its android-cli skill into the repository, so the engine and its subagents know the tool (ADR-047). | optional; checked only where `build.gradle.kts` exists | you, once - `/foreman` shows the command and asks first; then `/foreman` runs `android update` on every launch | [developer.android.com/tools/agents/android-cli](https://developer.android.com/tools/agents/android-cli) |
 | Pester | Tests Foreman's own runtime. Used only when developing Foreman in this repository; a consumer repository never needs it. | optional | built into Windows (Pester 3.4); development only | [pester/Pester](https://github.com/pester/Pester) |
 
 ### Libraries Foreman adds to your repository
