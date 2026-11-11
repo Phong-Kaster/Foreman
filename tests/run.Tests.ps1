@@ -1776,7 +1776,8 @@ Describe "The /foreman skill brings Foreman's skills up to date before every lau
 
 Describe "The device wrapper acts only on the debug build of this repository (ADR-033)" {
 
-    # adb is denied to the engine in both Run Modes; foreman-device.ps1 is the only route to a device.
+    # Of raw adb the engine runs only `devices` and `shell input` (ADR-048); installing, clearing,
+    # granting and revoking go through foreman-device.ps1.
     # Decided by the human, 2026-09-30: the engine may clear, grant, revoke and drive the app it is
     # building, and nothing else - no other app, no device setting. These tests run the wrapper against
     # tests/fixtures/fake-adb.ps1 and read its call log, so "refused" means the device never heard of it.
@@ -2022,7 +2023,7 @@ Describe "The device wrapper acts only on the debug build of this repository (AD
         } finally { Clear-FakeAdb $repo }
     }
 
-    It "run.ps1 denies adb itself in both Run Modes and grants the wrapper" {
+    It "run.ps1 denies adb in every hidden form, guards plain adb with a hook, and grants the wrapper and Android CLI" {
         foreach ($mode in @("Collaborative", "Autonomous")) {
             $repo = New-TestRepo
             try {
@@ -2035,11 +2036,19 @@ Describe "The device wrapper acts only on the debug build of this repository (AD
 
                 $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
                 $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
-                foreach ($rule in @("Bash(adb *)", "Bash(*/adb *)", "Bash(*adb.exe *)", "Bash(*platform-tools*)", "Bash(bash -c*adb*)", "Bash(powershell*adb *)", "mcp__android-agent")) {
+                foreach ($rule in @("Bash(*/adb *)", "Bash(*adb.exe *)", "Bash(*platform-tools*)", "Bash(bash -c*adb*)", "Bash(powershell*adb *)", "mcp__android-agent",
+                                    "Bash(android update*)", "Bash(android emulator stop*)", "Bash(android emulator remove*)", "Bash(android sdk remove*)", "Bash(android sdk update*)")) {
                     ($settings.permissions.deny -contains $rule) | Should Be $true
                 }
+                # Deny wins over allow, so a plain `adb *` deny would also stop `adb shell input`.
+                ($settings.permissions.deny -contains "Bash(adb *)") | Should Be $false
+                $hooks = @($settings.hooks.PreToolUse | Where-Object { $_.matcher -eq "Bash" } | ForEach-Object { @($_.hooks) } | ForEach-Object { $_.command })
+                @($hooks | Where-Object { $_ -match 'foreman-android-guard\.ps1' }).Count | Should Be 1
                 if ($mode -eq "Collaborative") {
                     ($settings.permissions.allow -contains "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-device.ps1 *)") | Should Be $true
+                    foreach ($rule in @("Bash(android *)", "Bash(adb shell input *)", "Bash(adb -s * shell input *)", "Bash(adb devices*)")) {
+                        ($settings.permissions.allow -contains $rule) | Should Be $true
+                    }
                 }
             } finally {
                 Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
@@ -2570,6 +2579,107 @@ Describe "Foreman declares what it installs, for itself and for the consumer, an
         $Deps.consumer.android | Where-Object { $_.default } | ForEach-Object {
             (Test-Path (Join-Path $RepoRootDir $_.pack)) | Should Be $true
         }
+    }
+}
+
+Describe "/foreman keeps Android CLI current and its skill in every Android repository (ADR-047)" {
+
+    # Decided by the human, 2026-11-06. `android init` installs the skill for the user only, and the
+    # engine runs with --setting-sources project,local (ADR-038), so only a project-level install
+    # reaches it. These pin the launcher text and the manifest, not the real tool.
+
+    $Deps = Get-Content (Join-Path $RepoRootDir ".harness/loop/dependencies.json") -Raw | ConvertFrom-Json
+    $Skill = Get-Content (Join-Path $RepoRootDir "skills/engineering/foreman/SKILL.md") -Raw -Encoding UTF8
+
+    It "declares Android CLI as an optional tool of Foreman's own, checked only in a Kotlin-Gradle repository" {
+        $cli = @($Deps.foreman | Where-Object { $_.name -eq 'Android CLI' })
+        $cli.Count | Should Be 1
+        $cli[0].check | Should Be 'android --version'
+        $cli[0].required | Should Be $false
+        $cli[0].auto | Should Be $false
+        $cli[0].only_when | Should Be 'build.gradle.kts'
+        $Skill | Should Match 'when it has `only_when`, only if that\s+file exists at the repository root'
+    }
+
+    It "updates the tool and installs its skill at project level in step 0c, never through android init" {
+        $zeroC = $Skill.IndexOf('## 0c.'); $one = $Skill.IndexOf('## 1. Locate the installed runtime files')
+        $section = $Skill.Substring($zeroC, $one - $zeroC)
+        $section | Should Match 'build\.gradle\.kts'
+        $section | Should Match '`android update`'
+        $section | Should Match 'android skills add android-cli --project=\.\s+--agent=claude-code'
+        $section | Should Match 'Not `android init`'
+        $section | Should Match 'Never block a run on\s+Android CLI'
+    }
+}
+
+Describe "The engine runs every Android CLI command but three, and of adb only devices and shell input (ADR-048)" {
+
+    # Decided by the human, 2026-11-06: whatever Android CLI lets an agent do, Foreman lets it do,
+    # except `android emulator stop|remove`, `android sdk remove|update` and `android update`, which
+    # change what the whole machine shares; raw adb is opened only as far as the android-cli skill uses
+    # it. The guard is a regex because a permission glob cannot say "adb, but only shell input".
+
+    $AndroidGuard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-android-guard.ps1"
+    $Engine = Get-Content (Join-Path $RepoRootDir ".harness/loop/ENGINE.md") -Raw -Encoding UTF8
+
+    function Invoke-AndroidGuard([string]$command) {
+        $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Bash"; tool_input = @{ command = $command } } | ConvertTo-Json -Depth 4 -Compress
+        $null = $hook | & powershell -NoProfile -ExecutionPolicy Bypass -File $AndroidGuard 2>$null
+        return $LASTEXITCODE
+    }
+
+    It "lets through Android CLI, adb devices and adb shell input in the forms the skill teaches" {
+        foreach ($c in @(
+            'android layout --pretty',
+            'android --sdk=C:/sdk emulator start foreman-avd',
+            'android sdk install platforms/android-34',
+            'android skills update',
+            'adb devices',
+            'adb -s emulator-5556 devices -l',
+            'adb shell input tap 152 23',
+            'adb -s emulator-5556 shell input swipe 250 400 250 200 500',
+            'adb shell input text "Hello%sworld"',
+            'adb shell input text "AT\&T"',
+            'adb shell input keyevent 66',
+            'adb shell input $(android screen resolve --screenshot screen.png --string "tap #34")',
+            'cd app && adb shell input tap 1 2',
+            'git commit -m "android update and adb kill-server, mentioned in a message"')) {
+            (Invoke-AndroidGuard $c) | Should Be 0
+        }
+    }
+
+    It "refuses the three machine-wide Android CLI groups however they are spelled" {
+        foreach ($c in @(
+            'android update', 'android -v update',
+            'android emulator stop emulator-5554', 'android emulator remove foreman-avd',
+            'android sdk remove platforms/android-30', 'android --sdk C:/sdk sdk update',
+            'ANDROID_HOME=x android sdk update', 'cmd /c "android update"',
+            'x=$(android emulator stop foo)', 'C:/Users/a/AppData/AndroidCLI/android update')) {
+            (Invoke-AndroidGuard $c) | Should Be 2
+        }
+    }
+
+    It "refuses every other adb, a chained second command, and an operator the device's shell would run" {
+        foreach ($c in @(
+            'adb kill-server', 'adb reboot', 'adb uninstall com.other',
+            'adb shell settings put global x 1', 'adb -s emulator-5554 shell pm clear com.x',
+            'adb shell input text "a;reboot"', 'adb shell input text a\;reboot',
+            'adb shell input tap 1 1; adb reboot', 'echo $(adb kill-server)', 'bash -c "adb kill-server"',
+            # What Claude Code 2.1.318 warned `Bash(adb -s * shell input *)` lets through (2026-11-06).
+            'adb -s x shell pm clear y shell input z',
+            'adb shell input $(android screen resolve --screenshot s.png --string "tap #3; reboot")')) {
+            (Invoke-AndroidGuard $c) | Should Be 2
+        }
+    }
+
+    It "has the Verifier write Journeys from the real UI, keep them, never weaken them, and prefer its own emulator" {
+        $Engine | Should Match '## Journeys'
+        $Engine | Should Match 'never at\s+Bootstrap'
+        $Engine | Should Match '`journeys/<criterion-id>\.xml`'
+        $Engine | Should Match 'never drops a \*check\* or \*verify\* action'
+        $Engine | Should Match 'Prefer an emulator you start for this run'
+        $Engine | Should Match 'Read a screen only while the app under test holds it'
+        $Engine | Should Not Match '`adb` itself is denied'
     }
 }
 
