@@ -171,9 +171,12 @@ Journeys drive only `machine-then-human` criteria, which a person signs, and nev
 - **Not solved:** the guard parses shell with a hand-written splitter. It is a guardrail against
   accidents, not a boundary against an engine set on getting past it (`docs/architecture.md`,
   Documented limitation).
-- **Open, measured 2026-11-11:** the guard does not unwrap a command run through another program.
-  `timeout 5 adb reboot`, `env adb reboot`, `nohup adb reboot` and `xargs adb reboot` all exit 0 from
-  it, so only the permission rules stand between them and the device; whether Claude Code's matcher
-  strips those prefixes before applying the adb denies has not been measured.
+- **Closed the same day:** the guard read only a segment's first word, so `timeout 5 adb reboot`,
+  `env adb reboot`, `nohup adb reboot` and `xargs adb reboot` all exited 0 from it (measured
+  2026-11-11). It now takes off `env`, `timeout`, `nice`, `stdbuf`, `xargs`, `exec`, `nohup`, `setsid`,
+  `time`, `command`, `winpty` and `watch`, with their options, until the program they run is first;
+  `env -S` and `watch` hand over a whole command line, which is read as one. `command -v adb` runs
+  nothing and passes. **Still open:** a wrapper not on that list (`sudo`, `flock`, `strace`, a script
+  of the engine's own) hides the program after it, which is the splitter's limitation below.
 - **Open:** an emulator the engine started stays running after the run, because `android emulator stop`
   is refused. With its own AVD that costs memory, not another project's device; the person stops it.
