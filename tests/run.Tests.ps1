@@ -2705,6 +2705,24 @@ Describe "The engine runs every Android CLI command but three, and of adb only d
         }
     }
 
+    # Measured 2026-11-11: each of the first four passed, because the guard read only the first word.
+    It "reads the program a wrapper runs: timeout, env, nohup, xargs and the rest" {
+        foreach ($c in @(
+            'timeout 5 adb reboot', 'env adb reboot', 'nohup adb reboot', 'echo r | xargs adb reboot',
+            'env -i PATH=/x adb reboot', 'xargs -I{} adb -s {} reboot', 'nice -n 5 adb reboot',
+            'time adb kill-server', 'exec adb reboot', 'command adb reboot', 'stdbuf -oL adb reboot',
+            'winpty adb shell', 'timeout -s KILL 5 nohup env adb reboot', 'watch -n 1 "adb reboot"',
+            'env -S "adb reboot"', 'xargs sh -c "adb reboot"', 'timeout 5 android update')) {
+            (Invoke-AndroidGuard $c) | Should Be 2
+        }
+        foreach ($c in @(
+            'timeout 60 adb -s emulator-5554 shell input tap 1 2', 'command -v adb',
+            'timeout 600 ./gradlew test', 'time ./gradlew assembleDebug', 'env | grep ANDROID',
+            'nohup android emulator start foreman-avd', 'env ANDROID_HOME=x android layout')) {
+            (Invoke-AndroidGuard $c) | Should Be 0
+        }
+    }
+
     It "has the Verifier write Journeys from the real UI, keep them, never weaken them, and drive its own AVD" {
         $Engine | Should Match '## Journeys'
         $Engine | Should Match 'never at\s+Bootstrap'

@@ -194,6 +194,57 @@ function Remove-SingleQuoted([string]$text) {
     return $out.ToString()
 }
 
+# ---------- a program that runs the program after it ----------
+#
+# Measured 2026-11-11: `timeout 5 adb reboot`, `env adb reboot`, `nohup adb reboot` and `xargs adb
+# reboot` all passed, because the guard looked only at the first word. Each wrapper below is taken off,
+# with its options and the option values it consumes, until the program it runs is first. Each entry
+# lists the options that take a separate value.
+$wrappers = @{
+    'env'     = @('-u', '--unset', '-C', '--chdir')
+    'timeout' = @('-s', '--signal', '-k', '--kill-after')
+    'nice'    = @('-n', '--adjustment')
+    'stdbuf'  = @('-i', '-o', '-e', '--input', '--output', '--error')
+    'xargs'   = @('-a', '--arg-file', '-d', '--delimiter', '-E', '-I', '-L', '--max-lines', '-n', '--max-args', '-P', '--max-procs', '-s', '--max-chars')
+    'exec'    = @('-a')
+    'nohup'   = @(); 'setsid' = @(); 'time' = @(); 'command' = @(); 'winpty' = @(); 'watch' = @('-n', '--interval')
+}
+
+function Unwrap-Command([string]$s, [int]$level) {
+    for ($round = 0; $round -lt 8; $round++) {
+        $s = Strip-Assignments $s
+        $tokens = @([regex]::Matches($s, '"(?:[^"\\]|\\.)*"|''[^'']*''|\S+'))
+        if ($tokens.Count -eq 0) { return "" }
+        $name = (Program-Name ($tokens[0].Value.Trim('"', "'"))) -replace '\.exe$', ''
+        if (-not $wrappers.ContainsKey($name)) { return $s }
+        $k = 1; $positional = if ($name -eq 'timeout') { 1 } else { 0 }
+        while ($k -lt $tokens.Count) {
+            $t = $tokens[$k].Value
+            if ($name -eq 'env' -and $t -match '^[A-Za-z_][A-Za-z0-9_]*=') { $k++; continue }
+            if ($t -eq '--') { $k++; break }
+            if ($t.Length -gt 1 -and $t.StartsWith('-')) {
+                # `command -v adb` prints where adb is; it runs nothing.
+                if ($name -eq 'command' -and $t -cmatch '^-[a-zA-Z]*[vV]') { return "" }
+                # `env -S "adb reboot"` splits its argument into the command line.
+                if ($name -eq 'env' -and ($t -ceq '-S' -or $t -eq '--split-string')) {
+                    if ($k + 1 -lt $tokens.Count) { Test-Line ($s.Substring($tokens[$k + 1].Index).Trim().Trim('"', "'")) ($level + 1) }
+                    return ""
+                }
+                if ($wrappers[$name] -ccontains $t) { $k += 2 } else { $k++ }
+                continue
+            }
+            if ($positional -gt 0) { $positional--; $k++; continue }
+            break
+        }
+        if ($k -ge $tokens.Count) { return "" }
+        $rest = $s.Substring($tokens[$k].Index)
+        # watch hands its words to `sh -c`, so a quoted command is still a command line.
+        if ($name -eq 'watch') { Test-Line ($rest.Trim().Trim('"', "'")) ($level + 1); return "" }
+        $s = $rest
+    }
+    Refuse "the command nests wrappers too deeply to read."
+}
+
 # ---------- every segment, and what a shell wrapper hides ----------
 
 function Test-Line([string]$line, [int]$level) {
@@ -207,7 +258,8 @@ function Test-Line([string]$line, [int]$level) {
         Test-AndroidSegment $m.Groups[1].Value
     }
     foreach ($segment in (Split-Segments $parsed.Text)) {
-        $s = Strip-Assignments $segment
+        $s = Unwrap-Command $segment $level
+        if (-not $s) { continue }
         $program = Program-Name (First-Word $s)
         switch -Regex ($program) {
             '^adb$' { Test-AdbSegment $s; continue }
