@@ -447,7 +447,7 @@ A rule the AI is only *told* is a wish; a rule a script enforces is a rule. Thes
 | Subagent shell guard | A helper running anything but the compile check — no git, no tests, nothing chained | `bin/foreman-subagent-shell.ps1` |
 | Scope check | A Worker's change outside its own files going unnoticed | `bin/foreman-check-scope.ps1` |
 | Screenshot wrapper | Re-recording an approved screenshot without your listing it under `## Baselines` | `bin/foreman-record-baselines.ps1` |
-| Android guard | Any `adb` but `devices` and `shell input`, a second command chained to one, an operator the device's own shell would run; `android update`, `android emulator stop/remove`, `android sdk remove/update` however they are spelled | `bin/foreman-android-guard.ps1` |
+| Android guard | Any `adb` but `devices` and `shell input`, a second command chained to one, an operator the device's own shell would run; `android update`, `android emulator stop/remove`, `android sdk remove/update` however they are spelled, also behind a wrapper (`timeout`, `env`, `nohup`, `xargs`, ...) | `bin/foreman-android-guard.ps1` |
 | Device wrapper | Installing, clearing or changing permissions of any app but the debug build being written | `bin/foreman-device.ps1` |
 | Push and trash wrappers | Pushing anything but the Loop Branch. Deleting with no way back: the wrapper copies into `.harness/trash/` and records the restore command. The Deny List blocks `Remove-Item` and recursive `rm` on roots; other deletes rely on the engine using the wrapper | `bin/foreman-push.ps1`, `bin/foreman-trash.ps1` |
 | Watchdog and budgets | A hung cycle, a runaway run (`-MaxIterations`, `-MaxHours`), a quota window past its ceiling | `run.ps1` |
