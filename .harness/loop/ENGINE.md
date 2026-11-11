@@ -464,9 +464,11 @@ Bootstrap, where no screen exists yet to name (decided by the human, 2026-11-06;
    that checks less than its sentence promises is a defect, exactly like such a Proof.
 2. **A Journey that exists is reused.** A later Verifier changes one only where the UI changed, says
    why in the commit, and never drops a *check* or *verify* action.
-3. **Prefer an emulator you start for this run** (`android emulator create`, `android emulator start`)
-   and address it by its own serial (`--device=<serial>`, `adb -s <serial>`): another project's run
-   may be driving any other attached device (2026-09-30).
+3. **Drive an emulator from an AVD this repository made.** Start the one `.harness/knowledge/reference/`
+   names; if none, `android emulator create` one and record the name it prints there. Never start an AVD
+   you did not make: it is another project's (2026-11-11, a run booted HCM136's `influx_api28`). Address
+   it by its own serial (`--device=<serial>`, `adb -s <serial>`): another project's run may be driving
+   any other attached device (2026-09-30).
 4. **Report** as the skill describes, to `.harness/run/journeys/<criterion-id>.md` with its
    screenshots, and link it from the criterion's Human Verification Request entry. A Journey that
    passed is still *did not fail when driven from X*; the person signs.

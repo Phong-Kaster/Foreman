@@ -127,17 +127,86 @@ function Test-AdbSegment([string]$segment) {
     Refuse "of adb the engine may run only ``adb [-s <serial>] devices`` and ``adb [-s <serial>] shell input <tap|swipe|text|keyevent|...> <args>``, each alone. Everything else on a device goes through ``android`` or .harness/loop/bin/foreman-device.ps1 (install, clear, grant, revoke)."
 }
 
+# ---------- text bash never runs ----------
+#
+# The Proving-Ground run, 2026-11-11: the Verifier wrote its Journey report with `cat > 4.md <<'EOF'`, and
+# the markdown backquotes around `adb -s emulator-5554 shell input tap ...` in that body were refused as a
+# substitution. A quoted heredoc's body and a single-quoted string are literal to bash, so they are not
+# read for substitutions; an unquoted heredoc's body still expands $( ) and backquotes, so it is. No
+# heredoc body is a command, so none is split into segments.
+
+# The heredocs a line opens, outside quotes and outside any ( ): `<<` inside $(( )) is a shift, and a
+# heredoc missed here leaves its body read as commands, which can only refuse more.
+function Find-Heredocs([string]$line) {
+    $single = $false; $double = $false; $depth = 0
+    for ($i = 0; $i -lt $line.Length; $i++) {
+        $c = $line[$i]
+        if ($c -eq '\' -and -not $single) { $i++; continue }
+        if ($c -eq "'" -and -not $double) { $single = -not $single; continue }
+        if ($c -eq '"' -and -not $single) { $double = -not $double; continue }
+        if ($single -or $double) { continue }
+        if ($c -eq '(') { $depth++; continue }
+        if ($c -eq ')' -and $depth -gt 0) { $depth--; continue }
+        if ($c -eq '#' -and ($i -eq 0 -or [char]::IsWhiteSpace($line[$i - 1]))) { return }
+        if ($depth -eq 0 -and $c -eq '<' -and $i + 1 -lt $line.Length -and $line[$i + 1] -eq '<' -and
+            -not ($i + 2 -lt $line.Length -and $line[$i + 2] -eq '<') -and -not ($i -gt 0 -and $line[$i - 1] -eq '<')) {
+            $m = [regex]::Match($line.Substring($i + 2), '^(-?)[ \t]*(?:''([^'']+)''|"([^"]+)"|\\([A-Za-z0-9_.-]+)|([A-Za-z0-9_.-]+))')
+            if ($m.Success) {
+                [pscustomobject]@{
+                    Word   = $m.Groups[2].Value + $m.Groups[3].Value + $m.Groups[4].Value + $m.Groups[5].Value
+                    Dash   = ($m.Groups[1].Value -eq '-')
+                    Quoted = (-not $m.Groups[5].Success)
+                }
+                $i += 1 + $m.Length
+            }
+        }
+    }
+}
+
+# Splits a command into what bash parses (heredoc bodies taken out) and the bodies it still expands.
+function Split-Heredocs([string]$command) {
+    $text = @(); $expanded = @(); $open = New-Object System.Collections.ArrayList
+    foreach ($l in ($command -split "`n")) {
+        if ($open.Count -gt 0) {
+            $h = $open[0]
+            $probe = $l.TrimEnd("`r"); if ($h.Dash) { $probe = $probe.TrimStart("`t") }
+            if ($probe -ceq $h.Word) { $open.RemoveAt(0) }
+            elseif (-not $h.Quoted) { $expanded += $l }
+            continue
+        }
+        $text += $l
+        foreach ($h in @(Find-Heredocs $l.TrimEnd("`r"))) { [void]$open.Add($h) }
+    }
+    return [pscustomobject]@{ Text = ($text -join "`n"); Expanded = ($expanded -join "`n") }
+}
+
+# The text with every single-quoted string emptied; inside double quotes a ' is an ordinary character.
+function Remove-SingleQuoted([string]$text) {
+    $out = New-Object System.Text.StringBuilder; $single = $false; $double = $false
+    for ($i = 0; $i -lt $text.Length; $i++) {
+        $c = $text[$i]
+        if ($single) { if ($c -eq "'") { $single = $false; [void]$out.Append("''") }; continue }
+        if ($c -eq '\' -and $i + 1 -lt $text.Length) { [void]$out.Append($c); [void]$out.Append($text[$i + 1]); $i++; continue }
+        if ($c -eq '"') { $double = -not $double }
+        elseif ($c -eq "'" -and -not $double) { $single = $true; continue }
+        [void]$out.Append($c)
+    }
+    return $out.ToString()
+}
+
 # ---------- every segment, and what a shell wrapper hides ----------
 
 function Test-Line([string]$line, [int]$level) {
     if ($level -gt 3) { Refuse "the command nests shells too deeply to read." }
+    $parsed = Split-Heredocs $line
     # A substitution's output becomes a command too: $(adb ...) or `adb ...` is refused outright, and
     # $(android ...) is held to the same three exclusions as a plain call.
-    if ($line -match '(?:\$\(|`)\s*(?:\S*[\\/])?adb(?:\.exe)?(?:\s|\)|`|$)') { Refuse "adb inside a substitution is not run." }
-    foreach ($m in [regex]::Matches($line, '\$\(\s*((?:\S*[\\/])?android(?:\.exe|\.cmd|\.bat)?\s[^)]*)\)')) {
+    $expands = (Remove-SingleQuoted $parsed.Text) + "`n" + $parsed.Expanded
+    if ($expands -match '(?:\$\(|`)\s*(?:\S*[\\/])?adb(?:\.exe)?(?:\s|\)|`|$)') { Refuse "adb inside a substitution is not run." }
+    foreach ($m in [regex]::Matches($expands, '\$\(\s*((?:\S*[\\/])?android(?:\.exe|\.cmd|\.bat)?\s[^)]*)\)')) {
         Test-AndroidSegment $m.Groups[1].Value
     }
-    foreach ($segment in (Split-Segments $line)) {
+    foreach ($segment in (Split-Segments $parsed.Text)) {
         $s = Strip-Assignments $segment
         $program = Program-Name (First-Word $s)
         switch -Regex ($program) {
@@ -146,6 +215,11 @@ function Test-Line([string]$line, [int]$level) {
             '^android(\.exe|\.cmd|\.bat)?$' { Test-AndroidSegment $s; continue }
             '^(bash|sh|bash\.exe|sh\.exe)$' {
                 if ($s -match '\s-c\s+(?:"((?:[^"\\]|\\.)*)"|''([^'']*)''|(.+))$') { Test-Line ($Matches[1] + $Matches[2] + $Matches[3]) ($level + 1) }
+                continue
+            }
+            # eval runs its arguments as a command line, single-quoted ones included.
+            '^eval$' {
+                if ($s -match '^\S+\s+(.+)$') { Test-Line ($Matches[1].Trim().Trim('"', "'")) ($level + 1) }
                 continue
             }
             '^(cmd|cmd\.exe)$' {
