@@ -322,6 +322,9 @@ write organisation memory, every entry carries evidence, the human accepts, and 
 
 ## Next step and effort
 
+The full build plan — components, phases P0-P7, roles, the writer, the digester, measurement — is
+[2026-11-11-dreaming-plan.md](./2026-11-11-dreaming-plan.md). The summary below predates it.
+
 1. An ADR recording the two kinds of knowledge, the write rights and the five principles — 1-2 hours.
 2. Seed `foreman-knowledge` with the organisation rules from the human's user-level `CLAUDE.md`, one
    entry per rule in the shape above, reviewed with the human — half a day.
