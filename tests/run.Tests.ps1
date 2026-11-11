@@ -2672,12 +2672,46 @@ Describe "The engine runs every Android CLI command but three, and of adb only d
         }
     }
 
-    It "has the Verifier write Journeys from the real UI, keep them, never weaken them, and prefer its own emulator" {
+    # The Proving-Ground run, 2026-11-11, verbatim: the Verifier's Journey report, written through a quoted
+    # heredoc whose markdown puts `adb -s emulator-5554 shell input tap ...` between backquotes.
+    It "lets through text bash never runs: a quoted heredoc body and a single-quoted string" {
+        $field = [IO.File]::ReadAllText((Join-Path $RepoRootDir "tests/fixtures/android-guard-journey-report-2026-11-11.sh"), [Text.Encoding]::UTF8)
+        (Invoke-AndroidGuard $field) | Should Be 0
+        foreach ($c in @(
+            (@('cat > r.md <<"EOF"', 'ran `adb reboot` by hand', 'EOF') -join "`n"),
+            (@('cat > r.md <<\EOF', '$(adb kill-server) $(android update)', 'EOF') -join "`n"),
+            (@('cat > r.md <<-''EOF''', "`t``adb reboot``", "`tEOF") -join "`n"),
+            (@('cat > r.md <<''EOF''', 'adb reboot', 'android update', 'EOF', 'adb devices') -join "`n"),
+            'echo ''never run `adb reboot` here''',
+            'git commit -m ''loop(T-1): $(adb kill-server) is never run''',
+            'echo $((1<<2))')) {
+            (Invoke-AndroidGuard $c) | Should Be 0
+        }
+    }
+
+    It "still reads what bash does expand: an unquoted heredoc body, double quotes, eval, and what follows a heredoc" {
+        foreach ($c in @(
+            (@('cat > r.md <<EOF', '$(adb kill-server)', 'EOF') -join "`n"),
+            (@('cat > r.md <<EOF', '`adb reboot`', 'EOF') -join "`n"),
+            (@('cat > r.md <<EOF', '$(android update)', 'EOF') -join "`n"),
+            (@('cat > r.md <<''EOF''', 'x', 'EOF', 'adb reboot') -join "`n"),
+            (@('echo "<<EOF"', 'adb reboot', 'EOF') -join "`n"),
+            (@('x=$((1<<A))', 'adb reboot', 'A') -join "`n"),
+            (@('echo x # <<EOF', 'adb reboot', 'EOF') -join "`n"),
+            'echo "`adb reboot`"',
+            'eval ''$(adb kill-server)''',
+            'eval "adb reboot"')) {
+            (Invoke-AndroidGuard $c) | Should Be 2
+        }
+    }
+
+    It "has the Verifier write Journeys from the real UI, keep them, never weaken them, and drive its own AVD" {
         $Engine | Should Match '## Journeys'
         $Engine | Should Match 'never at\s+Bootstrap'
         $Engine | Should Match '`journeys/<criterion-id>\.xml`'
         $Engine | Should Match 'never drops a \*check\* or \*verify\* action'
-        $Engine | Should Match 'Prefer an emulator you start for this run'
+        $Engine | Should Match 'Drive an emulator from an AVD this repository made'
+        $Engine | Should Match 'Never start an AVD\s+you did not make'
         $Engine | Should Match 'Read a screen only while the app under test holds it'
         $Engine | Should Not Match '`adb` itself is denied'
     }

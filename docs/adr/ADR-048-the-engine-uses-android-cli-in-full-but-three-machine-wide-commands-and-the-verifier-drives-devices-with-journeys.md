@@ -100,6 +100,35 @@ and a bank notice.
 - **Journeys drafted at Bootstrap and shown at the DoD gate** — rejected by the human: before any screen
   exists a Journey can only guess at controls, and a locked wrong Journey would stall the run.
 
+## The first run under it, 2026-11-11
+
+Foreman-Proving-Ground, `loop/about-screen` (Autonomous, an About screen PRD, emulator only), used the
+mechanism end to end: `android emulator start`, `android layout --device=emulator-5554 --flat`,
+`android screen capture`, `adb -s emulator-5554 shell input tap …`, and `journeys/4.xml` written at
+the gate, 11 of 11 actions passing, signed by the human. It also found two faults, both fixed here.
+
+**The guard refused text bash never runs.** The Verifier wrote its Journey report with
+`cat > .harness/run/journeys/4.md <<'EOF'`, and the body's markdown put
+`` `adb -s emulator-5554 shell input tap 1003 1365` `` between backquotes. The substitution check read
+the whole command line, so it saw `` `adb `` and refused: "adb inside a substitution is not run". The
+engine worked around it, but a report is exactly what a Verifier writes. The guard now takes heredoc
+bodies out before splitting segments, and reads for substitutions only what bash expands: a quoted
+heredoc's body (`<<'EOF'`, `<<"EOF"`, `<<\EOF`) and a single-quoted string are skipped, while an
+unquoted heredoc's body and a double-quoted string are still read. A heredoc operator counts only
+outside quotes, comments and parentheses, because a missed one leaves its body read as commands, which
+only refuses more, while a false one would hide the commands after it. Skipping single-quoted text would
+have let `eval '$(adb kill-server)'` through, which the old whole-line scan caught, so the guard now
+reads `eval`'s arguments as a command line too; that also closes `eval "adb reboot"`, which passed
+before. The field command is a fixture verbatim (`tests/fixtures/android-guard-journey-report-2026-11-11.sh`).
+
+**The Verifier booted another project's AVD.** `android emulator list` showed `bug101_play`,
+`influx_api28` and `photoedit_test`, all other projects', and the Verifier started HCM136's
+`influx_api28`, which "prefer an emulator you start for this run" allowed: it did start it. That
+emulator was left running after `DONE`, because the engine may not stop one. `ENGINE.md` now says to
+start only an AVD this repository made, recorded in `.harness/knowledge/reference/`, and to make one with
+`android emulator create` when none is recorded. Recording is needed because `android emulator create`
+(1.1.16717390) takes only a profile, not a name, so the name cannot be derived from the repository.
+
 ## Consequences
 
 A Verifier in an Android repository can drive the app the way Google's agent tooling expects, read
@@ -111,7 +140,8 @@ land on the navigation bar, the notification shade or another app; `android layo
 `android screen capture` read whatever holds the screen, so the rule against reading another app or the
 shade is an instruction, not a mechanism; and `android install` and `android run` can deploy any APK, not
 only the debug build. On a person's own phone this is a real exposure. On an emulator Foreman started
-itself, almost none of it matters, which is why the Verifier is told to prefer one.
+itself, almost none of it matters, which is why the Verifier is told to start one from an AVD its own
+repository made.
 
 A Journey's verdict is the Verifier's judgement of what it saw, not a command's exit code. That is why
 Journeys drive only `machine-then-human` criteria, which a person signs, and never a `machine` one.
@@ -141,3 +171,9 @@ Journeys drive only `machine-then-human` criteria, which a person signs, and nev
 - **Not solved:** the guard parses shell with a hand-written splitter. It is a guardrail against
   accidents, not a boundary against an engine set on getting past it (`docs/architecture.md`,
   Documented limitation).
+- **Open, measured 2026-11-11:** the guard does not unwrap a command run through another program.
+  `timeout 5 adb reboot`, `env adb reboot`, `nohup adb reboot` and `xargs adb reboot` all exit 0 from
+  it, so only the permission rules stand between them and the device; whether Claude Code's matcher
+  strips those prefixes before applying the adb denies has not been measured.
+- **Open:** an emulator the engine started stays running after the run, because `android emulator stop`
+  is refused. With its own AVD that costs memory, not another project's device; the person stops it.
