@@ -53,6 +53,17 @@
       ]
     },
     {
+      "intent": "Reach Knowledge through Foreman-Knowledge's port, never through the entry format itself (ADR-051): print every Constraint verbatim for a Brief or the Reviewer, recall the entries that match a task's files or its error, and file a draft entry the run wrote (validated first; PROJECT.md regenerated). Workers get none of these: the subagent shell guard holds them to the compile check.",
+      "command": "python -I .harness/org/skills/dream/scripts/knowledge.py constraints|recall|add .harness/knowledge [...]",
+      "scope": "this repository's .harness/knowledge/ and the Organisation Knowledge /foreman pinned into .harness/org/; add writes only repository entries and PROJECT.md",
+      "lifetime": "permanent",
+      "allow": [
+        "Bash(python -I .harness/org/skills/dream/scripts/knowledge.py constraints .harness/knowledge*)",
+        "Bash(python -I .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge *)",
+        "Bash(python -I .harness/org/skills/dream/scripts/knowledge.py add .harness/knowledge *)"
+      ]
+    },
+    {
       "intent": "Drive the app this repository is building on an attached device or emulator - install it, clear its data, grant or revoke its permissions, start it, read its screen, tap its controls, read its own notifications and logs - so criteria that need a running app are driven before a person looks (ADR-030, ADR-033). Of raw adb the engine runs only `devices` and `shell input` (ADR-048); this wrapper is the route for installing, clearing, granting and revoking, and it refuses any other package and has no operation that changes a device setting.",
       "command": "powershell -NoProfile -File .harness/loop/bin/foreman-device.ps1 -Op <operation> [...]",
       "scope": "the debug build of this repository, identified by the build's own output metadata and confirmed DEBUGGABLE on the device; never another app, the device's settings, its clock or its notification shade",

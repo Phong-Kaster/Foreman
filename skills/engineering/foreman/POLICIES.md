@@ -154,6 +154,9 @@ in parts:
 | `PROJECT.md` | the Constraints, the verified commands, and the **Reference index** | the Iteration, every time |
 | `reference/<topic>.md` | one topic of Reference: a module's conventions, an API digest, an environment fact | whoever's task touches the topic |
 | `DOMAIN.md` | human-owned domain truth | as before |
+| `lessons/`, `episodes/`, `solutions/` | one Knowledge Entry per file, once Dreaming has moved the repository into entries (ADR-050) | a Worker, when its Brief recalls one |
+| `dreaming/`, `dreaming.json`, `repository.md` | Dreaming's pass reports, its watermark, and the repository class `PROJECT.md` is generated with | Dreaming; never the engine |
+| `.harness/org/` | Organisation Knowledge: Foreman-Knowledge at the commit `/foreman` pinned, excluded from git and replaced every launch | a Worker, when its Brief recalls an entry; **read-only to everyone** |
 | `.harness/archive/` | settled sections of earlier runs' `ISSUES.md` | a person; never the engine |
 
 - **The index is one line per topic:** `reference/<topic>.md` — what it covers — when to read it. A topic
@@ -167,6 +170,20 @@ in parts:
 
 The read guard enforces the reading side (ADR-040): a subagent may open `reference/` and `DOMAIN.md`,
 never `PROJECT.md` itself, so a Reference left in `PROJECT.md` is invisible to the Workers it was written for.
+It also lets a Worker open the entries under `lessons/`, `episodes/`, `solutions/` and `.harness/org/entries/`
+that its Brief recalls (ADR-051).
+
+**Knowledge is reached through one port** (ADR-051). Foreman never parses or writes the entry format:
+Foreman-Knowledge's `knowledge.py` does, in three commands — `constraints` (every Constraint, verbatim, in
+order), `recall` (the entries a task's files or error trigger) and `add` (file a draft entry, validated,
+and regenerate `PROJECT.md`). Once a repository's Knowledge is kept as entries, **`PROJECT.md` is a
+generated file**: the Constraints block, the repository class, the Reference index and a one-line
+Knowledge index, rebuilt by every `add` and every Dreaming Pass. Nobody edits it, and the Runtime denies
+the engine writing it and the entry folders. Until Dreaming has moved a repository into entries, its
+`PROJECT.md` is hand-written and kept as above: `add` on a hand-written `PROJECT.md` replaces it with the
+one new entry (measured 2026-11-13), so the engine files through the port only where entries exist. A run
+writes only Repository Knowledge; Organisation Knowledge is proposed by `/dream org` and merged by the
+human.
 
 ### A lesson that is true beyond this repository goes in the Suggestion Box
 

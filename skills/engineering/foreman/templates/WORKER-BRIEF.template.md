@@ -73,14 +73,28 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 <!-- Interfaces earlier Phases created. A pointer, not the code: read the file if you need it. -->
 - T-00y created `SettingsRepository` in `data/SettingsRepository.kt` - read it if you need it.
 
-## Constraints (binding, copied verbatim from knowledge/PROJECT.md)
+## Constraints (binding, copied verbatim)
 
-<!-- EVERY Constraint, always, unfiltered (ADR-016). The Iteration does not choose which traps a
+<!-- EVERY Constraint, always, unfiltered (ADR-016): the whole output of `python -I
+     .harness/org/skills/dream/scripts/knowledge.py constraints .harness/knowledge` when .harness/org/
+     exists (ADR-051), otherwise every Constraint in knowledge/PROJECT.md. The Iteration does not choose which traps a
      Worker needs -- that judgement is what shipped an invisible delete icon one commit after the
      trap was written down. If a Constraint conflicts with a literal reading of the acceptance
      criteria, the Constraint wins and the Worker says so in its report. -->
 
 - **Never** ... because ... — evidence: `path/to/File.kt:NN`
+
+## Recalled knowledge
+
+<!-- Only when .harness/org/ exists (ADR-051); omit the section otherwise. The whole output of
+     `python -I .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge --org
+     .harness/org/entries --paths <every file of the Declared File Scope>`, with `--error-file <the failing
+     output>` on a re-dispatch, pasted as it came, plus the path of any entry in PROJECT.md's Knowledge
+     index whose `tasks` names this kind of work. Each line is one entry's summary: open the entry only
+     when it applies to what you are about to write. Repository entries live in .harness/knowledge/,
+     the organisation's in .harness/org/entries/; both are read-only to you. A repository's own CLAUDE.md
+     wins over an organisation entry that contradicts it - say so in your report. -->
+- `.harness/knowledge/lessons/<id>.md` — lesson — <summary> (matched: path <file>)
 
 ## Reference topics
 
@@ -96,8 +110,9 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 
 ## What you cannot read
 
-The Runtime's read guard refuses you every file under `.harness/` except the reference topics above and
-`.harness/knowledge/DOMAIN.md`, and a Grep over the repository skips `.harness/` (ADR-040). Everything
+The Runtime's read guard refuses you every file under `.harness/` except the reference topics above,
+the recalled entries, and `.harness/knowledge/DOMAIN.md`, and a Grep over the repository skips `.harness/`
+(ADR-040, ADR-051). Everything
 you need from there is in this Brief. If something is missing, say so in your report.
 
 ## Report back

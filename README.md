@@ -117,6 +117,8 @@ That drops the `foreman` skill into `.claude/skills/foreman/` (and `.agents/skil
 
 **It brings its default skills.** On the same launch it installs, or updates, every one of [Matt Pocock's skills](https://github.com/mattpocock/skills) into your repository at project level, so the engine can use them, and commits them the same way. A skill you have edited is left alone ([ADR-049](./docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md)).
 
+**It reads your organisation's Knowledge, if you keep one.** Before anything else, `/foreman` looks for your clone of Foreman-Knowledge — the repository of rules and stack lessons that hold in every project — asking for its path the first time and remembering it in `~/.foreman/config.json`. It pins the commit on its `main` into `.harness/org/`, which git ignores, and every Brief then gets its Constraints and the entries that match the task's files through Foreman-Knowledge's `knowledge.py` and nothing else; once your repository's Knowledge is kept as entries, `PROJECT.md` is generated from them. No Foreman-Knowledge, or no Python 3? Everything works as before ([ADR-051](./docs/adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md)).
+
 > **Don't want the installer?** `.harness/loop/` is a self-contained folder. Copy it into any repo's root and run `powershell .harness/loop/run.ps1` from a terminal. Full instructions: [docs/consumer-guide.md](./docs/consumer-guide.md).
 
 ### Then start a run
@@ -385,7 +387,7 @@ Iteration N   Verifier   a fresh mind re-proves every criterion            -> DO
 | Consume decisions | Read your answers from `.harness/run/DECISIONS.md`, apply them, log them. | Orchestrator |
 | Orient | Read `RESUME.md` and the tasks of this Phase. **No source code**: anything that needs the code goes to a helper. | Orchestrator |
 | Select the Phase | Pick tasks with no unmet dependency and disjoint files. | Orchestrator |
-| Dispatch Workers | One Worker per task, all at once, each with a written **Brief**: the task, the files it may write, the files to copy the shape of, the quoted criteria, every project Constraint. | Workers |
+| Dispatch Workers | One Worker per task, all at once, each with a written **Brief**: the task, the files it may write, the files to copy the shape of, the quoted criteria, every project Constraint, and the Knowledge entries recalled for its files. | Workers |
 | Check scope | `foreman-check-scope.ps1`: did each Worker write only its own files, and nothing else changed? Shared files (navigation, manifest) are written by one **Wiring Worker**, dispatched alone — before the task Workers or after them, never alongside. | Script, then a Worker |
 | Build and test once | Build, all tests, lint and screenshot checks on the combined result. A failure is sent back to the Worker whose file it names. | Orchestrator |
 | Review | A **Reviewer** with a clean context reads the diff against the criteria and the Constraints. | Reviewer |
@@ -402,7 +404,7 @@ Everyone below except the Runtime and you is an AI. "Reads" lists what the Runti
 | **Runtime** | `run.ps1` | Runs the loop, enforces the rules of 4.6 | — | — | none |
 | **Orchestrator** | The Iteration itself | Plans at bootstrap; dispatches, builds, tests, commits, reports | all of `.harness/` but the archive | the commands in the permission ledgers | **Sonnet**; **Opus** at Bootstrap and as Verifier |
 | **Analyst** | Read-only helper, bootstrap only | Surveys the code, proposes criteria and tasks, critiques them, maps each task to its files and tier | all of `.harness/` but the archive | nothing | **Opus** |
-| **Worker** | Helper, one per task | Writes only the files in its Declared File Scope (at most 6; a bigger task is cut into slices) | `knowledge/reference/` (its Brief names its topics), `DOMAIN.md` | **one command**: the compile check | **Sonnet** by default; **Opus** if the task is classified Capable, or after it failed once |
+| **Worker** | Helper, one per task | Writes only the files in its Declared File Scope (at most 6; a bigger task is cut into slices) | `knowledge/reference/` (its Brief names its topics), `DOMAIN.md`, the Knowledge entries its Brief recalls | **one command**: the compile check | **Sonnet** by default; **Opus** if the task is classified Capable, or after it failed once |
 | **Wiring Worker** | A Worker for shared files | Writes navigation tables, manifests, dependency files — never alongside other Workers | as a Worker | the compile check | as a Worker |
 | **Reviewer** | Read-only helper, once per Phase | Finds defects in the diff; a broken Constraint is blocking | a Worker's set, `run/evidence/`, `POLICIES.md` | nothing | **Opus** |
 | **Verifier** | The Orchestrator, in its last cycle | Re-runs build, tests and lint, drives device checks, files gaps as tasks, or ends the run | all of `.harness/` but the archive | as the Orchestrator | **Opus** |
@@ -443,7 +445,7 @@ A rule the AI is only *told* is a wish; a rule a script enforces is a rule. Thes
 | Mechanism | Stops | Where |
 |---|---|---|
 | Compiled permissions | Any command not in a ledger (Collaborative); anything on the Deny List (Autonomous) — merging pull requests, publishing, raw `git push`. In both modes, fixed deny rules also block `adb` in its hidden forms, the three machine-wide `android` commands, `git merge`, rebase and force-push | `run.ps1`, `capabilities/baseline.json` |
-| Write-protected files | The AI editing its own rules (`.harness/loop/`), your answers (`DECISIONS.md`) or your domain rules (`DOMAIN.md`) | deny rules in `run.ps1` |
+| Write-protected files | The AI editing its own rules (`.harness/loop/`), your answers (`DECISIONS.md`), your domain rules (`DOMAIN.md`), Organisation Knowledge (`.harness/org/`), or Knowledge entries and a generated `PROJECT.md` by hand instead of through `knowledge.py` | deny rules in `run.ps1` |
 | Tool list | The Iteration seeing tools it only ever used to wait, which also costs ~6k tokens per call | `--tools` in `run.ps1` |
 | Read guard | A helper reading parts of `.harness/` its role was not given; **anyone** reading a text file over 24 KB whole (read it in parts) | `bin/foreman-read-guard.ps1` |
 | Foreground hook | A helper started in the background, which the Iteration would then poll for, paying its context each time | `bin/foreman-foreground-agents.ps1` |
@@ -482,7 +484,9 @@ What the numbers do not show yet: a full run end to end on these rules, and whet
 | `.harness/run/ESCALATION.md` | Orchestrator, when it has a question | You, through `FOREMAN.html` | This run |
 | `.harness/run/DECISIONS.md` | **You** only (the engine is denied writing it) | Orchestrator | This run |
 | `.harness/run/evidence/` | Orchestrator | Reviewer, Verifier | This run |
-| `.harness/knowledge/PROJECT.md`, `reference/` | Orchestrator | Every later run; Workers read their topics | Forever |
+| `.harness/knowledge/PROJECT.md`, `reference/` | Orchestrator; `PROJECT.md` is generated once the Knowledge is kept as entries | Every later run; Workers read their topics | Forever |
+| `.harness/knowledge/lessons/`, `episodes/`, `solutions/` | Dreaming, and the Orchestrator through `knowledge.py add` | Workers, when their Brief recalls one | Forever |
+| `.harness/org/` | `/foreman`, from Foreman-Knowledge at the pinned commit | Briefs, through `knowledge.py`; Workers, recalled entries | Replaced every launch, never committed |
 | `.harness/ISSUES.md` | Orchestrator | Every later run, you | Forever |
 | `.harness/TELEMETRY.tsv` | Runtime | You | Forever |
 | `FOREMAN.html` | Runtime | You | Rebuilt every cycle, never committed |
@@ -549,7 +553,12 @@ your-repo/
     │   │                       read in parts.
     │   ├── DOMAIN.md         ← your domain rules and formulas. Optional. Only YOU
     │   │                       write it. IMPLEMENT it; it beats the code.
+    │   ├── lessons/ episodes/ ← Knowledge Entries, once Dreaming has moved your
+    │   │   solutions/          Knowledge into them; PROJECT.md is then generated.
     │   └── capabilities.json ← permissions you approved for this repository.
+    ├── org/                  ← Foreman-Knowledge at the commit /foreman pinned:
+    │                           your organisation's entries and knowledge.py.
+    │                           Replaced every launch; never committed.
     ├── ISSUES.md             ← the Issues Report: abandoned tasks, open decisions,
     │                           checks awaiting a person. Rewritten every cycle.
     ├── SUGGESTIONS.md        ← lessons it thinks belong in Foreman itself.
@@ -578,6 +587,7 @@ One file holds all three lists: [`.harness/loop/dependencies.json`](./.harness/l
 | Windows PowerShell 5.1 | Runs the runtime (run.ps1) and the wrappers in .harness/loop/bin/. Built into Windows; the linked repository is its open-source successor. | required | built into Windows | [PowerShell/PowerShell](https://github.com/PowerShell/PowerShell) |
 | Node.js (npx) | npx fetches and runs the skills CLI and the Context7 CLI on demand, so neither is installed globally. | required | you, once - `/foreman` shows the command and asks first | [nodejs/node](https://github.com/nodejs/node) |
 | skills CLI | Installs Foreman into a repository and updates Foreman's own skills before every launch. | required | fetched by `npx` when needed | [vercel-labs/skills](https://github.com/vercel-labs/skills) |
+| Python 3 | Runs Foreman-Knowledge's knowledge.py, the only way Foreman reaches Knowledge: the Constraints for every Brief, the entries a task recalls, and filing what a run learned (ADR-051). Without it, or without Foreman-Knowledge, a run keeps its Knowledge by hand in PROJECT.md as before. | optional | you, once - `/foreman` shows the command and asks first | [python/cpython](https://github.com/python/cpython) |
 | Context7 CLI (ctx7) | After a failure that names a library's API, the engine looks up that library's current documentation before retrying (ADR-032). | optional | fetched by `npx` when needed | [upstash/context7](https://github.com/upstash/context7) |
 | Android SDK Platform-Tools (adb) | foreman-device.ps1 drives a phone or emulator through it, on the debug build only (ADR-033). Needed only when a criterion must run on a device. | optional | you, once - `/foreman` shows the command and asks first | [android.googlesource.com/platform/packages/modules/adb](https://android.googlesource.com/platform/packages/modules/adb) |
 | Android CLI | Google's command-line entry point for agents building Android apps. In an Android repository /foreman updates it on every launch and installs its android-cli skill into the repository, so the engine and its subagents know the tool (ADR-047). | optional; checked only where `build.gradle.kts` exists | you, once - `/foreman` shows the command and asks first; then `/foreman` runs `android update` on every launch | [developer.android.com/tools/agents/android-cli](https://developer.android.com/tools/agents/android-cli) |

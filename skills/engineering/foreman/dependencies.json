@@ -48,6 +48,15 @@
       "required": true
     },
     {
+      "name": "Python 3",
+      "repo": "https://github.com/python/cpython",
+      "why": "Runs Foreman-Knowledge's knowledge.py, the only way Foreman reaches Knowledge: the Constraints for every Brief, the entries a task recalls, and filing what a run learned (ADR-051). Without it, or without Foreman-Knowledge, a run keeps its Knowledge by hand in PROJECT.md as before.",
+      "check": "python -c \"import sys; print(sys.version.split()[0]); sys.exit(sys.version_info < (3, 7))\"",
+      "install": "winget install --id Python.Python.3.13 -e",
+      "auto": false,
+      "required": false
+    },
+    {
       "name": "Context7 CLI (ctx7)",
       "repo": "https://github.com/upstash/context7",
       "why": "After a failure that names a library's API, the engine looks up that library's current documentation before retrying (ADR-032).",

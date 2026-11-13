@@ -7,7 +7,9 @@
 # its permission rules, so its calls pass untouched. A subagent may read the repository's code freely
 # and, under .harness/, only what its role needs:
 #
-#   loop-worker    .harness/knowledge/reference/**, .harness/knowledge/DOMAIN.md
+#   loop-worker    .harness/knowledge/reference/**, .harness/knowledge/DOMAIN.md, and the Knowledge
+#                  Entries a Brief's recall names: .harness/knowledge/lessons|episodes|solutions/**
+#                  and .harness/org/entries/** (ADR-051)
 #   loop-reviewer  the Worker's set, .harness/run/evidence/**, .harness/loop/POLICIES.md
 #   loop-analyst   everything under .harness/ except .harness/archive/**
 #   anything else  the Worker's set - an engine cannot dodge the guard by dispatching a generic agent
@@ -86,7 +88,11 @@ if ($pattern) {
     $candidates += if ($rel) { "$rel/$($pattern -replace '\\', '/')" } else { ($pattern -replace '\\', '/') }
 }
 
-$workerAllowed = @('.harness/knowledge/reference', '.harness/knowledge/reference/*', '.harness/knowledge/domain.md')
+# A Brief names recalled entries by path and a Worker opens the ones that apply (ADR-051); the
+# Constraints among them are already quoted in the Brief, so reading them again costs only tokens.
+$workerAllowed = @('.harness/knowledge/reference', '.harness/knowledge/reference/*', '.harness/knowledge/domain.md',
+    '.harness/knowledge/lessons/*', '.harness/knowledge/episodes/*', '.harness/knowledge/solutions/*',
+    '.harness/org/entries/*')
 $allowed = switch ($agent) {
     "loop-analyst"  { @('.harness/*') }
     "loop-reviewer" { $workerAllowed + @('.harness/run/evidence', '.harness/run/evidence/*', '.harness/loop/policies.md') }
@@ -108,7 +114,7 @@ foreach ($c in $candidates) {
         # reading any of them is refused here; only a pattern or path aimed at .harness/ is refused.
         $hint = switch -Wildcard ($c.ToLowerInvariant()) {
             "*dod.md*"     { "The DoD criteria your task cites are quoted in your Brief (or your review prompt)." }
-            "*project.md*" { "The Constraints are quoted in your Brief; conventions live in .harness/knowledge/reference/<topic>.md, listed in your Brief." }
+            "*project.md*" { "The Constraints and the Knowledge Entries your task recalls are in your Brief; conventions live in .harness/knowledge/reference/<topic>.md, listed in your Brief." }
             "*issues*"     { "Open issues that touch your files are quoted in your Brief." }
             default        { "Everything your role needs from .harness/ is in your Brief or prompt; read the repository's code instead." }
         }

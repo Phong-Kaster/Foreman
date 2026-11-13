@@ -92,6 +92,14 @@ $ModelsPath = Join-Path $LoopDir "models.json"
 # Cleanup Commit deletes: the whole point is to still have the numbers after the run that produced
 # them has finished.
 $TelemetryFile = Join-Path (Join-Path $RepoRoot ".harness") "TELEMETRY.tsv"
+# Foreman-Knowledge at the commit /foreman pinned for this launch (ADR-051): its entries, schema and
+# the knowledge.py port. Excluded from git and replaced wholesale on every launch.
+$OrgDir = Join-Path (Join-Path $RepoRoot ".harness") "org"
+function Get-KnowledgeVersion {
+    $file = Join-Path $OrgDir "COMMIT"
+    if (-not (Test-Path $file)) { return "" }
+    return ("" + (Get-Content $file -TotalCount 1)).Trim()
+}
 
 $EngineSpecPath = Join-Path $LoopDir "ENGINE.md"
 if (-not (Test-Path $EngineSpecPath)) { Write-Error ".harness/loop/ENGINE.md not found. Run from the consumer repository root."; exit 1 }
@@ -211,6 +219,10 @@ if (-not $Page) {
     Write-Host "Activity log: $RunLog"
     Write-Host "Watch live from another terminal:  Get-Content `"$RunLog`" -Wait -Tail 20"
     Write-Host "Raw engine events (debugging): $RawLog"
+    $knowledgeVersion = Get-KnowledgeVersion
+    $knowledgeLine = if ($knowledgeVersion) { "Knowledge: Foreman-Knowledge @ $knowledgeVersion (.harness/org/)" } else { "Knowledge: this repository's only (no .harness/org/)" }
+    Write-Host $knowledgeLine
+    Write-RunLog $knowledgeLine
 }
 
 # ---------- Capability compiler (mechanical: concatenates human-approved rules, never translates) ----------
@@ -325,8 +337,39 @@ function Compile-PermissionSettings {
         # each archive file once, as a new file, and never reads one back: Kanso's ISSUES.md had grown
         # to 49 KB, 43 KB of it about Runs 3-6, read again by every Iteration.
         "Read(.harness/archive/**)",
-        "Edit(.harness/archive/**)"
+        "Edit(.harness/archive/**)",
+        # Knowledge is reached only through Foreman-Knowledge's port, knowledge.py (ADR-051). The
+        # Organisation Knowledge /foreman pinned into .harness/org/ is a copy of a commit the human
+        # merged, so nothing here writes it; repository entries are filed by `knowledge.py add`, which
+        # validates a draft before it writes, never by hand.
+        "Edit(.harness/org/**)",
+        "Write(.harness/org/**)",
+        "Edit(.harness/knowledge/lessons/**)",
+        "Write(.harness/knowledge/lessons/**)",
+        "Edit(.harness/knowledge/episodes/**)",
+        "Write(.harness/knowledge/episodes/**)",
+        "Edit(.harness/knowledge/solutions/**)",
+        "Write(.harness/knowledge/solutions/**)"
     )
+
+    # Once a repository's Knowledge is kept as entries, PROJECT.md is generated from them, and a hand
+    # edit is lost at the next regeneration. Until then PROJECT.md is still hand-written and the engine
+    # keeps it as it always has: denying it there would leave a run nowhere to record a Constraint.
+    # Measured 2026-11-13 on a copy: `knowledge.py add` on a hand-written PROJECT.md regenerated it
+    # from the one new entry and dropped every earlier Constraint, the commands and the index, so the
+    # port is the writer only where entries exist, and a run that has entries but no port cannot keep
+    # its Knowledge at all - it stops instead of guessing (ADR-051).
+    $knowledgeDir = Join-Path $RepoRoot ".harness/knowledge"
+    $inEntries = @("lessons", "episodes", "solutions" | Where-Object { Test-Path (Join-Path $knowledgeDir $_) -PathType Container }).Count -gt 0
+    if ($inEntries) {
+        if (-not (Test-Path (Join-Path $OrgDir "skills/dream/scripts/knowledge.py"))) {
+            $message = "This repository's Knowledge is kept as entries (.harness/knowledge/lessons/, episodes/, solutions/), and only Foreman-Knowledge's knowledge.py can read and write them, but .harness/org/ does not hold it. Launch through /foreman, which materializes Foreman-Knowledge into .harness/org/ (ADR-051)."
+            Write-Host $message -ForegroundColor Red
+            Write-RunLog $message
+            Stop-Run 4 "FAILED" $message
+        }
+        $denyRules += @("Edit(.harness/knowledge/PROJECT.md)", "Write(.harness/knowledge/PROJECT.md)")
+    }
 
     # Autonomous mode inverts the model (ADR-027): every tool allowed, minus the Deny List shipped in
     # baseline.json's "autonomous" block. The immutable rules above still apply on top, and so do the
@@ -1597,6 +1640,7 @@ function Write-ForemanPage([string]$Outcome = "", [string]$Reason = "") {
         "{{OUTCOME_CLASS}}"       = $outcomeClass
         "{{REASON}}"              = ConvertTo-InlineHtml $Reason
         "{{ITERATIONS}}"          = "" + (Get-PriorIterationCount)
+        "{{KNOWLEDGE}}"           = $(if ($kv = Get-KnowledgeVersion) { ConvertTo-HtmlText $kv.Substring(0, [Math]::Min(12, $kv.Length)) } else { "-" })
         "{{ELAPSED}}"             = Format-Elapsed $RunStart
         "{{N_ASSUMPTIONS}}"       = "" + ([regex]::Matches($assumptions, '(?m)^## A-\d+')).Count
         "{{N_RECOVERY}}"          = "" + ([regex]::Matches($recovery, '(?m)^## R-\d+')).Count
