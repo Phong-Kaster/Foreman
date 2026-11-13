@@ -4,96 +4,139 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Context7 Check</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
+  /* Foreman's documentation style (.claude/field-reports.md): dark only, one monospace face
+     (Consolas), a navigation rail beside a reading column. Nothing is fetched from the network.
+     Every text/ground pair clears WCAG AA: body 11.4:1, muted 5.5:1 on the darkest raised surface. */
   :root{
-    --paper:#E7E8E4; --surface:#F4F5F2; --surface-2:#DDDFDA;
-    --ink:#191D1E; --ink-2:#3D4547; --muted:#667072;
-    --rule:#C6CAC4; --rule-soft:#D6D9D3;
-    --accent:#0F5C63; --accent-ink:#0B4750;
-    --ok:#2E6B3A; --warn:#9C6206; --bad:#9A2B22;
-    --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
-    --f-body:"Source Serif 4",Georgia,"Times New Roman",serif;
-    --f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;
+    color-scheme:dark;
+    --bg:#15171C; --bg-deep:#101216; --panel:#1B1E24; --raised:#21252C; --code:#0F1115;
+    --line:#2E333C; --line-soft:#252A31; --line-hover:#3B414C;
+    --text:#C9CFD8; --strong:#F2F4F7; --muted:#949CA8;
+    --accent:#7DB5FF; --accent-bg:rgba(125,181,255,.12); --accent-line:rgba(125,181,255,.38);
+    --ok:#7FD6A4;     --ok-bg:rgba(127,214,164,.10);     --ok-line:rgba(127,214,164,.36);
+    --warn:#F1C46E;   --warn-bg:rgba(241,196,110,.10);   --warn-line:rgba(241,196,110,.38);
+    --bad:#FF948A;    --bad-bg:rgba(255,148,138,.10);    --bad-line:rgba(255,148,138,.38);
+    --violet:#C6AAFF; --violet-bg:rgba(198,170,255,.10); --violet-line:rgba(198,170,255,.36);
+    --f-mono:Consolas,"Cascadia Mono","SF Mono",Menlo,"DejaVu Sans Mono",ui-monospace,monospace;
+    --top:56px;
   }
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-    --paper:#14181A; --surface:#1B2023; --surface-2:#232A2D;
-    --ink:#E8EBE9; --ink-2:#BAC3C2; --muted:#8A9694;
-    --rule:#2E373A; --rule-soft:#262E31;
-    --accent:#4FBDC7; --accent-ink:#7FD5DC;
-    --ok:#7CC98A; --warn:#DFA53F; --bad:#E0736A;
-  }}
-  :root[data-theme="dark"]{
-    --paper:#14181A; --surface:#1B2023; --surface-2:#232A2D;
-    --ink:#E8EBE9; --ink-2:#BAC3C2; --muted:#8A9694;
-    --rule:#2E373A; --rule-soft:#262E31;
-    --accent:#4FBDC7; --accent-ink:#7FD5DC;
-    --ok:#7CC98A; --warn:#DFA53F; --bad:#E0736A;
-  }
-  /* Language visibility at (0,2,0) so no component rule can outrank it (the guide's toggle bug). */
-  :root[data-ui-lang="en"] [data-lang="vi"]{display:none !important}
-  :root[data-ui-lang="vi"] [data-lang="en"]{display:none !important}
+  /* The hidden language must lose to nothing, or a component rule that sets display shows both. */
+  :root:not([data-ui-lang="vi"]) [data-lang="vi"]{display:none!important}
+  :root[data-ui-lang="vi"] [data-lang="en"]{display:none!important}
 
   *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.68;-webkit-font-smoothing:antialiased}
-  .topbar{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--rule)}
-  .topbar-inner{max-width:920px;margin:0 auto;padding:9px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-  .topbar .who{font-family:var(--f-mono);font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
-  select{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:4px 26px 4px 9px;color:var(--ink);background-color:var(--surface);border:1px solid var(--rule);border-radius:2px;-webkit-appearance:none;appearance:none;
+  html{scrollbar-color:var(--line) var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-mono);font-size:15px;line-height:1.8;font-variant-ligatures:none;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  ::selection{background:rgba(125,181,255,.32);color:var(--strong)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  a{color:var(--accent);text-underline-offset:3px;text-decoration-color:var(--accent-line)}
+  a:hover{text-decoration-color:var(--accent)}
+
+  /* The topbar is a direct child of body, so it stays stuck after the masthead scrolls away. */
+  .topbar{position:sticky;top:0;z-index:50;background:var(--bg-deep);border-bottom:1px solid var(--line)}
+  .topbar-inner{max-width:1240px;margin:0 auto;height:var(--top);padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand svg{flex:none;display:block}
+  .topbar .who{font-size:14px;font-weight:700;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  select{flex:none;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 28px 6px 10px;color:var(--strong);background-color:var(--panel);border:1px solid var(--line);border-radius:6px;-webkit-appearance:none;appearance:none;cursor:pointer;
     background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-    background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;cursor:pointer}
-  select option{background:var(--surface);color:var(--ink)}
-  .wrap{max-width:920px;margin:0 auto;padding:0 28px 90px}
-  header.mast{border-bottom:2px solid var(--ink);padding:34px 0 24px}
-  .eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent-ink);margin:0 0 12px}
-  h1{font-family:var(--f-display);font-weight:700;font-size:clamp(2rem,5vw,2.8rem);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px}
-  .verdict{display:inline-block;font-family:var(--f-mono);font-size:13px;letter-spacing:.06em;padding:4px 10px;border:1.5px solid var(--ok);color:var(--ok);border-radius:2px;margin:0 0 14px}
-  .standfirst{font-size:1.08rem;color:var(--ink-2);margin:0;max-width:66ch}
-  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 22px;margin:22px 0 0}
-  .facts dt{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .facts dd{margin:0;font-variant-numeric:tabular-nums}
-  section{margin-top:46px}
-  h2{font-family:var(--f-display);font-weight:700;font-size:1.45rem;line-height:1.3;margin:0 0 6px}
-  .note{margin:0 0 16px;color:var(--muted);font-size:.95rem;max-width:66ch}
-  p{margin:0 0 12px}
-  code{font-family:var(--f-mono);font-size:.84em;background:var(--surface-2);padding:.08em .34em;border-radius:2px;overflow-wrap:anywhere}
-  pre{font-family:var(--f-mono);font-size:12.5px;line-height:1.6;background:var(--surface);border:1px solid var(--rule-soft);border-left:2px solid var(--rule);padding:10px 14px;overflow-x:auto;margin:0 0 14px;white-space:pre}
-  pre code{background:none;padding:0}
-  .scroll{overflow-x:auto;margin:0 0 14px}
-  table{width:100%;border-collapse:collapse;font-size:.93rem}
-  th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule-soft);vertical-align:top}
-  th{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--rule);font-weight:400}
-  .st{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;white-space:nowrap}
-  .st.ok{color:var(--ok)} .st.warn{color:var(--warn)} .st.bad{color:var(--bad)}
-  ul{margin:0 0 14px;padding-left:22px}
+    background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  select:hover{border-color:var(--line-hover)}
+  select option{background:var(--panel);color:var(--strong);text-transform:none;letter-spacing:normal}
+
+  /* ---- navigation rail + reading column ---- */
+  .layout{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:272px minmax(0,1fr)}
+  .sidebar{position:sticky;top:var(--top);align-self:start;height:calc(100vh - var(--top));overflow-y:auto;padding:32px 20px 48px 24px;border-right:1px solid var(--line-soft);scrollbar-width:thin}
+  .side-label{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 8px 12px}
+  .toc{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+  .toc a{display:block;margin-left:-1px;padding:6px 10px 6px 14px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;font-size:13px;line-height:1.5}
+  .toc a:hover{color:var(--strong)}
+  .toc a.active{color:var(--accent);border-left-color:var(--accent)}
+
+  .wrap{min-width:0;max-width:880px;padding:44px 56px 96px}
+  header.mast{padding:0 0 28px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+  h1{font-size:34px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--strong);margin:0 0 14px;text-wrap:balance}
+  h2{font-size:23px;line-height:1.35;font-weight:700;letter-spacing:-.005em;color:var(--strong);margin:52px 0 12px;text-wrap:balance;scroll-margin-top:calc(var(--top) + 20px)}
+  h3{font-size:16.5px;line-height:1.45;font-weight:700;color:var(--strong);margin:0 0 10px;text-wrap:balance}
+  section{scroll-margin-top:calc(var(--top) + 20px)}
+  p{margin:0 0 14px;text-wrap:pretty}
+  strong,b{color:var(--strong);font-weight:700}
+  em{color:var(--strong)}
+  .standfirst{font-size:16px;line-height:1.75;color:var(--text);margin:0 0 4px;max-width:68ch}
+  .dateline{margin:16px 0 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .note,.sectionnote{margin:0 0 18px;color:var(--muted);font-size:14px;max-width:72ch}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;margin:22px 0 0;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .facts>div{background:var(--panel);padding:12px 16px}
+  .facts dt{font-size:12px;font-weight:700;color:var(--muted)}
+  .facts dd{margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:var(--strong);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+  code,.mono{font-family:inherit;font-size:.92em;color:#E9ECF1;background:var(--raised);border:1px solid var(--line-soft);border-radius:4px;padding:.04em .38em;overflow-wrap:anywhere}
+  pre{font-family:var(--f-mono);font-size:13.5px;line-height:1.65;background:var(--code);color:#D7DCE3;border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0 0 16px;white-space:pre;scrollbar-color:var(--line) transparent}
+  pre code{background:none;border:0;padding:0;color:inherit;overflow-wrap:normal}
+  ul,ol{margin:0 0 16px;padding-left:22px}
   li{margin:0 0 6px}
-  .card{border-left:3px solid var(--accent);background:var(--surface);padding:13px 18px;margin:14px 0}
-  .card.warn{border-left-color:var(--warn)}
-  .card .lbl{font-family:var(--f-mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent-ink);display:block;margin-bottom:5px}
-  .card.warn .lbl{color:var(--warn)}
+  li::marker{color:var(--muted)}
+  .scroll,.tablescroll{overflow-x:auto;margin:0 0 16px;border:1px solid var(--line);border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  th{background:var(--raised);color:var(--strong);font-weight:700;font-size:13px}
+
+  footer{margin-top:72px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:1.85;color:var(--muted)}
+  footer>span{display:block;max-width:80ch}
+
+  /* Phone and tablet: the outline hides; the reading column takes the width. */
+  @media (max-width:960px){
+    .layout{display:block}
+    .sidebar{display:none}
+    .wrap{padding:28px 16px 72px}
+    .topbar-inner{padding:0 16px}
+    h1{font-size:28px}
+    h2{font-size:21px}
+    th,td{padding:10px 12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ---- check report components ---- */
+  .verdict{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.04em;line-height:1;padding:7px 12px;border-radius:999px;border:1px solid var(--ok-line);color:var(--ok);background:var(--ok-bg);margin:0 0 16px}
+  td.st{font-size:12.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+  td.st.ok{color:var(--ok)} td.st.warn{color:var(--warn)} td.st.bad{color:var(--bad)}
+  .card{border:1px solid var(--accent-line);background:var(--accent-bg);border-radius:10px;padding:14px 18px;margin:16px 0 0;font-size:14.5px}
+  .card.warn{border-color:var(--warn-line);background:var(--warn-bg)}
+  .card .lbl{display:block;padding-left:24px;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--accent);background:no-repeat 0 50%/16px 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237DB5FF' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.5'/%3E%3Cpath d='M8 7.2v4M8 4.8v.1'/%3E%3C/svg%3E")}
+  .card.warn .lbl{color:var(--warn);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23F1C46E' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M8 1.8 14.7 13.6H1.3Z'/%3E%3Cpath d='M8 6.2v3.6M8 11.6v.1' stroke-linecap='round'/%3E%3C/svg%3E")}
   .card p:last-child{margin:0}
-  footer{margin-top:56px;padding-top:17px;border-top:2px solid var(--ink);font-family:var(--f-mono);font-size:11.5px;color:var(--muted);line-height:1.8}
-  @media (max-width:560px){.topbar-inner,.wrap{padding-left:16px;padding-right:16px}}
+  s{color:var(--muted)}
 </style>
 </head>
 <body>
 
-<div class="topbar"><div class="topbar-inner">
-  <span class="who">Foreman · <span data-lang="en">Context7 check</span><span data-lang="vi">kiểm tra Context7</span></span>
-  <select id="lang" aria-label="Language / Ngôn ngữ">
+<div class="topbar">
+  <div class="topbar-inner">
+    <span class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#7DB5FF" fill-opacity=".14" stroke="#7DB5FF" stroke-opacity=".55"/><path d="M7 16.5V7.5h10M7 12h7" stroke="#7DB5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="who">Foreman · <span data-lang="en">Context7 check</span><span data-lang="vi">kiểm tra Context7</span></span></span>
+    <select id="lang" aria-label="Language / Ngôn ngữ">
     <option value="en">English</option>
     <option value="vi">Tiếng Việt</option>
   </select>
-</div></div>
+  </div>
+</div>
 
-<div class="wrap">
+<div class="layout">
+
+<aside class="sidebar" aria-label="On this page">
+  <p class="side-label"><span data-lang="en">On this page</span><span data-lang="vi">Trên trang này</span></p>
+  <ol class="toc" id="toc"></ol>
+</aside>
+
+<main class="wrap" id="top">
 
 <header class="mast">
-  <p class="eyebrow">2026-09-29 · <span data-lang="en">branch</span><span data-lang="vi">nhánh</span> loop/context7-library-docs · PR #5 · ADR-032</p>
   <h1><span data-lang="en">Does the Context7 skill work?</span><span data-lang="vi">Skill Context7 đã hoạt động chưa?</span></h1>
   <p class="verdict"><span data-lang="en">WORKS · 2 improvements found</span><span data-lang="vi">HOẠT ĐỘNG · tìm ra 2 điểm cần cải thiện</span></p>
   <p class="standfirst" data-lang="en">A real engine, given Foreman's real specification and a task that failed on a library API removed years ago, followed the new retry rule: it looked the API up through Context7, kept every repository name out of its queries, and handed the Worker the right fix with its source. Two things are worth tightening; neither is a defect.</p>
   <p class="standfirst" data-lang="vi">Một engine thật, dùng đúng spec thật của Foreman và một task hỏng vì một API thư viện đã bị xoá từ lâu, đã làm theo quy tắc retry mới: tra API qua Context7, không để lộ tên nào của repo trong truy vấn, và đưa cho Worker đúng cách sửa kèm nguồn. Có hai chỗ nên siết thêm; không chỗ nào là lỗi.</p>
+  <p class="dateline">2026-09-29 · <span data-lang="en">branch</span><span data-lang="vi">nhánh</span> loop/context7-library-docs · PR #5 · ADR-032</p>
   <dl class="facts">
     <div><dt>Model</dt><dd>Sonnet (Fast tier)</dd></div>
     <div><dt><span data-lang="en">Time</span><span data-lang="vi">Thời gian</span></dt><dd>46.6 s</dd></div>
@@ -204,6 +247,7 @@ CTX7_TELEMETRY_DISABLED=1 npx -y ctx7 docs /websites/developer_android_media_med
   <span data-lang="vi">Bằng chứng: raw stream của engine, diff của repo nháp, và nguyên văn các lệnh ctx7 ở trên. Ghi nhận theo ADR-032.</span>
 </footer>
 
+</main>
 </div>
 
 <script>
@@ -213,6 +257,60 @@ CTX7_TELEMETRY_DISABLED=1 npx -y ctx7 docs /websites/developer_android_media_med
     function apply(v){ root.setAttribute('data-ui-lang',v); root.setAttribute('lang',v); sel.value=v; }
     apply(lang);
     sel.addEventListener('change',function(){ apply(sel.value); try{ localStorage.setItem(KEY,sel.value); }catch(e){} });
+  })();
+
+  // "On this page": one entry per h2 of the reading column. A heading written twice (an English and
+  // a Vietnamese h2 side by side) is one entry; the link scrolls to whichever copy is showing.
+  (function(){
+    var toc=document.getElementById('toc'), main=document.getElementById('top');
+    if(!toc||!main) return;
+    var used={}, entries=[];
+    function slug(t){
+      var s=t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'section', k=s, i=2;
+      while(used[k]||(document.getElementById(k)&&!used[k])){ k=s+'-'+(i++); }
+      used[k]=1; return k;
+    }
+    var heads=main.querySelectorAll('h2');
+    for(var i=0;i<heads.length;i++){
+      var h=heads[i];
+      if(h.getAttribute('data-lang')==='vi'){
+        var p=h.previousElementSibling;
+        if(p&&p.tagName==='H2'&&p.getAttribute('data-lang')==='en') continue;
+      }
+      var twin=null, n=h.nextElementSibling;
+      if(h.getAttribute('data-lang')==='en'&&n&&n.tagName==='H2'&&n.getAttribute('data-lang')==='vi') twin=n;
+      var sec=h.parentElement, targets=[h];
+      if(twin) targets.push(twin);
+      var id;
+      if(sec&&sec.tagName==='SECTION'&&sec.id&&sec.firstElementChild===h){ id=sec.id; used[id]=1; }
+      else { id=h.id||slug(h.textContent); h.id=id; if(twin&&!twin.id) twin.id=id+'-vi'; }
+      var li=document.createElement('li'), a=document.createElement('a');
+      a.href='#'+id;
+      a.innerHTML=twin?('<span data-lang="en">'+h.innerHTML+'</span><span data-lang="vi">'+twin.innerHTML+'</span>'):h.innerHTML;
+      li.appendChild(a); toc.appendChild(li);
+      entries.push({a:a,targets:targets});
+      a.addEventListener('click',(function(list,hash){ return function(e){
+        for(var j=0;j<list.length;j++){
+          if(list[j].offsetParent!==null){ e.preventDefault(); list[j].scrollIntoView({block:'start'}); history.replaceState(null,'','#'+hash); return; }
+        }
+      }; })(targets,id));
+    }
+    // Highlight the last heading that has scrolled past the top bar.
+    var ticking=false;
+    function mark(){
+      ticking=false;
+      var cur=null;
+      for(var j=0;j<entries.length;j++){
+        for(var k=0;k<entries[j].targets.length;k++){
+          var t=entries[j].targets[k];
+          if(t.offsetParent!==null&&t.getBoundingClientRect().top<140){ cur=entries[j]; }
+        }
+      }
+      if(!cur&&entries.length) cur=entries[0];
+      for(var m=0;m<entries.length;m++){ entries[m].a.classList.toggle('active',entries[m]===cur); }
+    }
+    window.addEventListener('scroll',function(){ if(!ticking){ ticking=true; requestAnimationFrame(mark); } },{passive:true});
+    mark();
   })();
 </script>
 </body>

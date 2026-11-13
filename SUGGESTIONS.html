@@ -1,148 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hòm thư góp ý</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
+  /* Suggestion Box — dark documentation layout.
+     One face throughout (Consolas, the owner's terminal font); hierarchy comes from size, weight and
+     colour, never from a second family. Every text/ground pair below clears WCAG AA:
+     body 11.4:1, muted 5.5:1 on the darkest raised surface, accents 6.3:1 on their own tint. */
   :root{
-    --paper:#E7E8E4; --surface:#F4F5F2; --surface-2:#DDDFDA;
-    --ink:#191D1E; --ink-2:#3D4547; --muted:#667072;
-    --rule:#C6CAC4; --rule-soft:#D6D9D3;
-    --accent:#0F5C63; --accent-ink:#0B4750;
-    --core:#35618E; --pack:#6B4E9C; --local:#667072; --new:#9C6206; --pending:#9A2B22;
-    --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
-    --f-body:"Source Serif 4",Georgia,"Times New Roman",serif;
-    --f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;
+    color-scheme:dark;
+    --bg:#15171C; --bg-deep:#101216; --panel:#1B1E24; --raised:#21252C; --code:#0F1115;
+    --line:#2E333C; --line-soft:#252A31; --line-hover:#3B414C;
+    --text:#C9CFD8; --strong:#F2F4F7; --muted:#949CA8;
+    --accent:#7DB5FF; --accent-bg:rgba(125,181,255,.12); --accent-line:rgba(125,181,255,.38);
+    --ok:#7FD6A4;     --ok-bg:rgba(127,214,164,.10);     --ok-line:rgba(127,214,164,.36);
+    --warn:#F1C46E;   --warn-bg:rgba(241,196,110,.10);   --warn-line:rgba(241,196,110,.38);
+    --violet:#C6AAFF; --violet-bg:rgba(198,170,255,.10); --violet-line:rgba(198,170,255,.36);
+    /* Tier colours used by the tags the engine writes (core | pack | local). */
+    --core:var(--accent); --pack:var(--violet); --local:var(--muted); --new:var(--warn); --pending:var(--warn);
+    /* The owner's terminal font: Consolas. Local on Windows, so nothing is downloaded; the rest of
+       the stack is the nearest monospace on other systems, each with full Vietnamese coverage. */
+    --f-mono:Consolas,"Cascadia Mono","SF Mono",Menlo,"DejaVu Sans Mono",ui-monospace,monospace;
+    --top:56px;
   }
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-    --paper:#14181A; --surface:#1B2023; --surface-2:#232A2D;
-    --ink:#E8EBE9; --ink-2:#BAC3C2; --muted:#8A9694;
-    --rule:#2E373A; --rule-soft:#262E31;
-    --accent:#4FBDC7; --accent-ink:#7FD5DC;
-    --core:#74A8DB; --pack:#B394E0; --local:#8A9694; --new:#DFA53F; --pending:#E0736A;
-  }}
-  :root[data-theme="dark"]{
-    --paper:#14181A; --surface:#1B2023; --surface-2:#232A2D;
-    --ink:#E8EBE9; --ink-2:#BAC3C2; --muted:#8A9694;
-    --rule:#2E373A; --rule-soft:#262E31;
-    --accent:#4FBDC7; --accent-ink:#7FD5DC;
-    --core:#74A8DB; --pack:#B394E0; --local:#8A9694; --new:#DFA53F; --pending:#E0736A;
-  }
-  [data-lang="en"]{display:none}
-  :root[data-ui-lang="en"] [data-lang="en"]{display:revert}
-  :root[data-ui-lang="en"] [data-lang="vi"]{display:none}
+  /* The hidden language must lose to nothing: a component rule that sets display (.kid .lbl,
+     .toc-title) would otherwise outrank a bare [data-lang] and show both languages at once. */
+  :root:not([data-ui-lang="en"]) [data-lang="en"]{display:none!important}
+  :root[data-ui-lang="en"] [data-lang="vi"]{display:none!important}
 
   *{box-sizing:border-box}
-  body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.72;-webkit-font-smoothing:antialiased}
-  .topbar{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--rule)}
-  .topbar-inner{max-width:900px;margin:0 auto;padding:9px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-  .topbar .who{font-family:var(--f-mono);font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
-  select{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:4px 26px 4px 9px;color:var(--ink);background-color:var(--surface);border:1px solid var(--rule);border-radius:2px;-webkit-appearance:none;appearance:none;
+  html{scrollbar-color:var(--line) var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-mono);font-size:15px;line-height:1.8;font-variant-ligatures:none;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  ::selection{background:rgba(125,181,255,.32);color:var(--strong)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  input[type=checkbox]{accent-color:var(--accent)}
+  button{font-family:inherit}
+
+  /* ---- top bar: a direct child of <body>, so it keeps sticking after the masthead scrolls away ---- */
+  .topbar{position:sticky;top:0;z-index:50;background:var(--bg-deep);border-bottom:1px solid var(--line)}
+  .topbar-inner{max-width:1240px;margin:0 auto;height:var(--top);padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0;color:var(--strong);text-decoration:none}
+  .brand svg{flex:none;display:block}
+  .topbar .who{font-size:14px;font-weight:700;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  select{flex:none;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 28px 6px 10px;color:var(--strong);background-color:var(--panel);border:1px solid var(--line);border-radius:6px;-webkit-appearance:none;appearance:none;cursor:pointer;
     background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-    background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;cursor:pointer}
-  select option{background:var(--surface);color:var(--ink)}
-  .wrap{max-width:900px;margin:0 auto;padding:0 28px 90px}
-  header.mast{border-bottom:2px solid var(--ink);padding:34px 0 18px;margin-bottom:0}
-  .eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent-ink);margin:0 0 12px}
-  h1{font-family:var(--f-display);font-weight:700;font-size:clamp(2rem,5vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:0 0 13px;text-wrap:balance}
-  .standfirst{font-size:1.1rem;color:var(--ink-2);margin:0;max-width:60ch}
+    background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  select:hover{border-color:var(--line-hover)}
+  select option{background:var(--panel);color:var(--strong)}
 
-  /* ---- tabs: two independent read-only reports sharing one page and one language switch ---- */
-  .tabs{display:flex;gap:0;margin:22px 0 0;border-bottom:1px solid var(--rule)}
-  .tabs button{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:12px 4px;margin-right:28px;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer}
-  .tabs button:hover{color:var(--ink)}
-  .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
-  .tabs button .n{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:8px;background:var(--surface-2);color:var(--ink-2);font-size:10.5px}
-  .panel{padding-top:6px}
+  /* ---- documentation layout: navigation rail + reading column ---- */
+  .layout{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:272px minmax(0,1fr)}
+  .sidebar{position:sticky;top:var(--top);align-self:start;height:calc(100vh - var(--top));overflow-y:auto;padding:32px 20px 48px 24px;border-right:1px solid var(--line-soft);scrollbar-width:thin}
+  .side-label{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 8px 12px}
+  .tabs{display:flex;flex-direction:column;gap:2px;margin:0 0 32px}
+  .tabs button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;font-size:14px;font-weight:700;line-height:1.5;text-align:left;padding:8px 12px;border:0;border-radius:6px;background:none;color:var(--text);cursor:pointer}
+  .tabs button:hover{background:var(--panel);color:var(--strong)}
+  .tabs button[aria-selected="true"]{background:var(--accent-bg);color:var(--accent)}
+  .tabs .n{flex:none;min-width:24px;padding:0 7px;border-radius:999px;background:var(--raised);color:var(--muted);font-size:12px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+  .tabs button[aria-selected="true"] .n{background:var(--accent);color:var(--bg-deep)}
+  .toc{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+  .toc a{display:block;margin-left:-1px;padding:6px 10px 6px 14px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;font-size:13px;line-height:1.5}
+  .toc a:hover{color:var(--strong)}
+  .toc a.active{color:var(--accent);border-left-color:var(--accent)}
+  .toc .toc-id{display:block;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+  .toc .toc-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .toc li.sec > a{color:var(--text);font-weight:700;padding-top:10px}
+  .toc li.sec > a.active{color:var(--accent)}
+
+  .wrap{min-width:0;max-width:880px;padding:44px 56px 96px}
+  header.mast{padding:0 0 28px;border-bottom:1px solid var(--line)}
+  h1{font-size:34px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--strong);margin:0 0 14px;text-wrap:balance}
+  .standfirst{font-size:16px;line-height:1.75;color:var(--text);margin:0;max-width:68ch;text-wrap:pretty}
+  .dateline{margin:16px 0 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  .panel{padding-top:4px}
   .panel[hidden]{display:none}
-  /* Verify tab. The unlooked-at half is given the visual weight, deliberately: a card that
-     reads as finished gets skimmed, and skimming is the failure this tab exists to prevent. */
-  .card.verify > summary .tick{margin-right:8px}
-  .card.verify > summary input[type=checkbox]{width:17px;height:17px;vertical-align:-3px;cursor:pointer}
-  .needs-eyes{border-left:3px solid var(--accent,#8B80FF);padding:2px 0 2px 12px;margin:10px 0}
-  .needs-eyes p{margin:0 0 6px}
-  .drove{opacity:.72;font-size:.92em;margin:10px 0 0}
-  .drove p{margin:0 0 4px}
-  .card.verify.human-only .drove{display:none}
-  .empty{opacity:.7;font-style:italic}
+  h2{font-size:23px;line-height:1.35;font-weight:700;letter-spacing:-.005em;color:var(--strong);margin:56px 0 12px;text-wrap:balance;scroll-margin-top:calc(var(--top) + 20px)}
+  h2.panel-title{font-size:27px;margin:36px 0 20px}
+  h2+.note{margin:-2px 0 22px;color:var(--muted);font-size:14px;max-width:68ch}
+  h3{font-size:16.5px;line-height:1.5;font-weight:700;color:var(--strong);margin:0 0 8px;text-wrap:balance}
+  p{margin:0 0 14px;text-wrap:pretty}
+  .panel p{max-width:76ch}
+  strong{color:var(--strong);font-weight:700}
+  em{font-style:italic}
+  code,.mono{font-family:inherit;font-size:.92em;color:#E9ECF1;background:var(--raised);border:1px solid var(--line-soft);border-radius:4px;padding:.04em .38em;overflow-wrap:anywhere}
 
-  .banner{border:1px solid var(--new);border-left:3px solid var(--new);background:var(--surface);padding:14px 18px;margin:26px 0 34px;font-size:.98rem}
-  .banner strong{color:var(--new)}
-  .banner p{margin:0 0 8px} .banner p:last-child{margin:0}
-  .banner.esc{border-color:var(--pending)}
-  .banner.esc strong{color:var(--pending)}
-  h2{font-family:var(--f-display);font-weight:700;font-size:1.55rem;line-height:1.3;letter-spacing:-.012em;margin:52px 0 6px;text-wrap:balance}
-  h2+.note{margin:0 0 24px;color:var(--muted);font-size:.95rem;max-width:62ch}
-  h3{font-family:var(--f-display);font-weight:600;font-size:1.08rem;line-height:1.42;margin:0 0 8px}
-  p{margin:0 0 14px}
-  code,.mono{font-family:var(--f-mono);font-size:.85em;background:var(--surface-2);padding:.08em .34em;border-radius:2px}
-  .kid{border-left:3px solid var(--accent);background:var(--surface);padding:13px 18px;margin:14px 0 0;font-size:.97rem}
-  .kid .lbl{font-family:var(--f-mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent-ink);display:block;margin-bottom:5px}
-  .kid p{margin:0 0 9px} .kid p:last-child{margin:0}
-  .card{border-top:1px solid var(--rule-soft);padding:22px 0 24px}
-  .card:first-of-type{border-top:1px solid var(--rule)}
-  .card.esc{border-top-color:var(--rule-soft)}
-  /* ---- cards are <details>: closed by default, the tag row + title stay visible as the summary ---- */
-  .card>summary{display:block;cursor:pointer;list-style:none;position:relative;padding-right:26px}
+  /* ---- callouts: the read-only notices at the top of each panel ---- */
+  .banner{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:10px;padding:14px 18px;margin:0 0 28px;font-size:14.5px}
+  .banner::before{content:"Quan trọng";display:block;padding-left:24px;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--warn);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23F1C46E' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M8 1.8 14.7 13.6H1.3Z'/%3E%3Cpath d='M8 6.2v3.6M8 11.6v.1' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 50%/16px 16px}
+  :root[data-ui-lang="en"] .banner::before{content:"Important"}
+  .banner.esc{border-color:var(--accent-line);background:var(--accent-bg)}
+  .banner.esc::before{content:"Lưu ý";color:var(--accent);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237DB5FF' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.5'/%3E%3Cpath d='M8 7.2v4M8 4.8v.1'/%3E%3C/svg%3E")}
+  :root[data-ui-lang="en"] .banner.esc::before{content:"Note"}
+  .banner p{margin:0 0 8px;max-width:none}
+  .banner p:last-child{margin:0}
+
+  /* ---- entries: each card is a <details>, closed by default; the tag row and title are the summary ---- */
+  .toolbar{display:flex;justify-content:flex-end;margin:0 0 10px}
+  .ghost{font-size:12.5px;font-weight:700;color:var(--accent);background:none;border:1px solid transparent;border-radius:6px;padding:4px 10px;cursor:pointer}
+  .ghost:hover{background:var(--accent-bg);border-color:var(--accent-line)}
+  .card{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 12px;scroll-margin-top:calc(var(--top) + 20px);transition:border-color .15s ease-out}
+  .card:hover,.card[open]{border-color:var(--line-hover)}
+  .card>summary{display:block;cursor:pointer;list-style:none;position:relative;padding:16px 56px 16px 20px;border-radius:10px}
   .card>summary::-webkit-details-marker{display:none}
   .card>summary::marker{display:none;content:""}
-  .card>summary::after{content:"";position:absolute;right:2px;top:9px;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
-  .card[open]>summary::after{transform:rotate(-135deg);top:13px}
-  .card>summary:hover::after{border-color:var(--ink)}
+  .card>summary::after{content:"";position:absolute;right:24px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .2s ease-out}
+  .card[open]>summary::after{transform:rotate(-135deg);margin-top:-2px}
+  .card>summary:hover::after{border-color:var(--strong)}
+  .card[open]>summary{border-bottom:1px solid var(--line-soft);border-radius:10px 10px 0 0}
   .card>summary h3{margin:0}
-  .card-body{padding-top:14px}
-  .tagrow{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px;align-items:center}
-  .tag{font-family:var(--f-mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--rule);color:var(--muted);border-radius:2px}
-  .tag.core{color:var(--core);border-color:var(--core)}
-  .tag.pack{color:var(--pack);border-color:var(--pack)}
-  .tag.local{color:var(--local);border-color:var(--local)}
-  .tag.pending{color:var(--pending);border-color:var(--pending)}
-  .tag.answered{color:var(--local);border-color:var(--local)}
-  .id{font-family:var(--f-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .ev{font-family:var(--f-mono);font-size:12.2px;line-height:1.6;background:var(--surface);border:1px solid var(--rule-soft);border-left:2px solid var(--rule);padding:10px 14px;margin:12px 0;overflow-x:auto;white-space:pre;color:var(--ink-2)}
-  .ask{margin:13px 0 0;padding-left:15px;border-left:2px solid var(--accent)}
-  .ask .lbl{font-family:var(--f-mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent-ink);display:block;margin-bottom:3px}
-  .ask.esc{border-left-color:var(--pending)}
-  .ask.esc .lbl{color:var(--pending)}
-  .ask p{margin:0;font-size:.95rem}
-  .blocks{margin:13px 0 0;font-size:.92rem;color:var(--muted)}
-  .blocks .lbl{font-family:var(--f-mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-right:8px}
-  table{width:100%;border-collapse:collapse;font-size:.94rem}
-  th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule-soft);vertical-align:top}
-  th{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--rule);font-weight:400}
-  .scroll{overflow-x:auto}
-  .empty{font-size:.95rem;color:var(--muted);padding:28px 0;border-top:1px solid var(--rule)}
-  footer{margin-top:56px;padding-top:17px;border-top:2px solid var(--ink);font-family:var(--f-mono);font-size:11.5px;color:var(--muted);line-height:1.8}
-  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  .card>summary:hover h3{color:var(--accent)}
+  .card-body{padding:18px 20px 20px}
+  .tagrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+  .id{font-size:12.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tag{font-size:12px;line-height:1;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .tag.core{color:var(--core);border-color:var(--accent-line);background:var(--accent-bg)}
+  .tag.pack{color:var(--pack);border-color:var(--violet-line);background:var(--violet-bg)}
+  .tag.local{color:var(--local);border-color:var(--line);background:var(--raised)}
+  .tag.pending{color:var(--pending);border-color:var(--warn-line);background:var(--warn-bg)}
+  .tag.answered{color:var(--ok);border-color:var(--ok-line);background:var(--ok-bg)}
+
+  /* .ask: a labelled sub-block inside an entry — "My recommendation" (.esc), "Decision", "Why the … tier". */
+  .ask{margin:16px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--raised)}
+  .ask .lbl{display:block;margin-bottom:6px;font-size:12.5px;font-weight:700;color:var(--strong)}
+  .ask.esc{border-color:var(--accent-line);background:var(--accent-bg)}
+  .ask.esc .lbl{color:var(--accent)}
+  .ask p{margin:0;font-size:14.5px}
+  .blocks{margin:14px 0 0;font-size:14px;color:var(--muted)}
+  .blocks .lbl{font-size:12.5px;font-weight:700;color:var(--text);margin-right:8px}
+  .ev{font-family:var(--f-mono);font-size:13.5px;line-height:1.65;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0;overflow-x:auto;white-space:pre;color:#D7DCE3;scrollbar-color:var(--line) transparent}
+
+  .kid{margin:16px 0 0;padding:20px 22px;border:1px solid var(--violet-line);border-radius:10px;background:var(--violet-bg)}
+  .kid .lbl{display:block;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--violet)}
+  .kid p{margin:0 0 12px}
+  .kid p:last-child{margin:0}
+
+  /* Verify tab. The unlooked-at half is given the visual weight, deliberately: a card that
+     reads as finished gets skimmed, and skimming is the failure this tab exists to prevent. */
+  .card.verify > summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+  .card.verify > summary input[type=checkbox]{width:17px;height:17px;margin:0;vertical-align:-3px;cursor:pointer}
+  .card.verify > summary > span[data-lang]{color:var(--strong);font-weight:700}
+  .needs-eyes{margin:16px 20px 0;padding:12px 16px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg)}
+  .needs-eyes p{margin:0 0 6px}
+  .needs-eyes p:last-child{margin:0}
+  .drove{margin:12px 20px 18px;font-size:14px;color:var(--muted)}
+  .drove p{margin:0 0 4px}
+  .card.verify.human-only .drove{display:none}
+  .copybtn{font-size:12.5px;font-weight:700;padding:7px 14px;margin:4px 10px 0 0;color:var(--bg-deep);background:var(--accent);border:0;border-radius:6px;cursor:pointer}
+  .copybtn:hover{background:#9CC7FF}
+  #copy-note{background:none;border:0;padding:0;color:var(--muted)}
+  .empty{font-size:14.5px;font-style:italic;color:var(--muted);padding:24px 0;border-top:1px solid var(--line)}
+
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  th{background:var(--raised);color:var(--strong);font-weight:700;font-size:13px}
+  td:first-child{width:30%;color:var(--strong)}
+
+  footer{margin-top:72px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:1.85;color:var(--muted)}
+  footer > span{display:block;max-width:80ch}
+  footer strong{color:var(--text)}
+  footer .mono{font-size:.95em}
+
+  /* Phone and tablet: the rail becomes a sticky row of the three sections; the outline hides. */
+  @media (max-width:960px){
+    .layout{display:block}
+    .sidebar{position:sticky;top:var(--top);z-index:40;height:auto;overflow:visible;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line);background:var(--bg)}
+    .side-label,.toc-wrap{display:none}
+    .tabs{flex-direction:row;gap:4px;margin:0;overflow-x:auto;scrollbar-width:none}
+    .tabs button{width:auto;flex:1 0 auto;justify-content:center;gap:6px;font-size:12.5px;padding:7px 6px}
+    .tabs .n{min-width:20px;padding:0 6px}
+    .wrap{padding:28px 16px 72px}
+    .topbar-inner{padding:0 16px}
+    h1{font-size:28px}
+    h2{font-size:21px;scroll-margin-top:calc(var(--top) + 76px)}
+    h2.panel-title{font-size:23px;margin-top:28px}
+    .card{scroll-margin-top:calc(var(--top) + 76px)}
+    .card>summary{padding:14px 46px 14px 16px}
+    .card>summary::after{right:20px}
+    .card-body{padding:16px}
+    .needs-eyes{margin:14px 16px 0}
+    .drove{margin:12px 16px 16px}
+    .kid{padding:16px}
+    th,td{padding:10px 12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+</head>
+<body>
 
 <div class="topbar"><div class="topbar-inner">
-  <span class="who" data-lang="vi">Foreman · hòm thư góp ý</span>
-  <span class="who" data-lang="en">Foreman · suggestion box</span>
+  <a class="brand" href="#top">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="22" height="22" rx="6" fill="#7DB5FF" fill-opacity=".14" stroke="#7DB5FF" stroke-opacity=".55"/>
+      <path d="M6.5 13.5h3l1 2h3l1-2h3" stroke="#7DB5FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M7 13.5 8.6 7.5h6.8l1.6 6v3.2H7z" stroke="#7DB5FF" stroke-width="1.6" stroke-linejoin="round"/>
+    </svg>
+    <span class="who" data-lang="vi">Foreman · hòm thư góp ý</span>
+    <span class="who" data-lang="en">Foreman · suggestion box</span>
+  </a>
   <select id="lang" aria-label="Ngôn ngữ / Language">
     <option value="vi">Tiếng Việt</option>
     <option value="en">English</option>
   </select>
 </div></div>
 
-<div class="wrap">
+<div class="layout">
+
+<nav class="sidebar" aria-label="Mục lục / Contents">
+  <p class="side-label"><span data-lang="vi">Các mục</span><span data-lang="en">Sections</span></p>
+  <div class="tabs" role="tablist" aria-orientation="vertical">
+    <button role="tab" id="tab-btn-escalate" aria-controls="panel-escalate" data-tab="escalate">
+      <span><span data-lang="vi">Cần quyết</span><span data-lang="en">Escalate</span></span><span class="n" id="n-escalate">0</span>
+    </button>
+    <button role="tab" id="tab-btn-verify" aria-controls="panel-verify" data-tab="verify">
+      <span><span data-lang="vi">Cần nhìn</span><span data-lang="en">Verify</span></span><span class="n" id="n-verify">0</span>
+    </button>
+    <button role="tab" id="tab-btn-suggest" aria-controls="panel-suggest" data-tab="suggest">
+      <span><span data-lang="vi">Góp ý</span><span data-lang="en">Suggestions</span></span><span class="n" id="n-suggest">0</span>
+    </button>
+  </div>
+  <div class="toc-wrap">
+    <p class="side-label"><span data-lang="vi">Trên trang này</span><span data-lang="en">On this page</span></p>
+    <ol class="toc" id="toc"></ol>
+  </div>
+</nav>
+
+<main class="wrap" id="top">
 
 <header class="mast">
-  <p class="eyebrow" data-lang="vi">Cập nhật 16-09-2026 · nhánh loop/fix-guide-language-toggle</p>
-  <p class="eyebrow" data-lang="en">Updated 2026-09-16 · branch loop/fix-guide-language-toggle</p>
   <h1 data-lang="vi">Hòm thư góp ý</h1>
   <h1 data-lang="en">Suggestion Box</h1>
   <p class="standfirst" data-lang="vi">Sáu thẻ: bốn đã được quyết và đã làm, hai đang chờ. Mỗi thẻ nêu bằng chứng, các lựa chọn và đề xuất của tôi — không thẻ nào tự áp dụng.</p>
   <p class="standfirst" data-lang="en">Six cards: four decided and carried out, two still open. Each carries the evidence, the options and my recommendation — and none of them applies itself.</p>
+  <p class="dateline" data-lang="vi">Cập nhật 16-09-2026 · nhánh loop/fix-guide-language-toggle</p>
+  <p class="dateline" data-lang="en">Updated 2026-09-16 · branch loop/fix-guide-language-toggle</p>
 
-  <div class="tabs" role="tablist">
-    <button role="tab" id="tab-btn-escalate" aria-controls="panel-escalate" data-tab="escalate">
-      <span data-lang="vi">Cần quyết</span><span data-lang="en">Escalate</span><span class="n" id="n-escalate">0</span>
-    </button>
-    <button role="tab" id="tab-btn-verify" aria-controls="panel-verify" data-tab="verify">
-      <span data-lang="vi">Cần nhìn</span><span data-lang="en">Verify</span><span class="n" id="n-verify">0</span>
-    </button>
-    <button role="tab" id="tab-btn-suggest" aria-controls="panel-suggest" data-tab="suggest">
-      <span data-lang="vi">Góp ý</span><span data-lang="en">Suggestions</span><span class="n" id="n-suggest">0</span>
-    </button>
-  </div>
 </header>
 
 <!-- ============================================================================
@@ -156,6 +254,7 @@
      in the button markup above, and never let it drift from the real card count.
 ============================================================================ -->
 <section id="panel-escalate" class="panel" role="tabpanel" aria-labelledby="tab-btn-escalate">
+<h2 class="panel-title"><span data-lang="vi">Cần quyết</span><span data-lang="en">Escalate</span></h2>
 
 <div class="banner esc">
   <p data-lang="vi"><strong>Đây là bản sao chỉ đọc của <span class="mono">ESCALATION.md</span>.</strong> Trả lời tại <span class="mono">.harness/run/DECISIONS.md</span>, không phải ở đây — trang này chỉ để đọc cho dễ, không phải nơi engine nhận quyết định.</p>
@@ -313,6 +412,7 @@
      to. "Copy sign-off" emits exactly that markdown for pasting.
 ============================================================================ -->
 <section id="panel-verify" class="panel" role="tabpanel" aria-labelledby="tab-btn-verify" hidden>
+<h2 class="panel-title"><span data-lang="vi">Cần nhìn</span><span data-lang="en">Verify</span></h2>
 
 <div class="banner esc">
   <p data-lang="vi"><strong>Ô tick ở đây chỉ để cậu theo dõi.</strong> Chữ ký thật là <span class="mono">[x]</span> trong <span class="mono">.harness/run/DECISIONS.md</span> — trang này bị ghi đè toàn bộ mỗi lần engine queue một quyết định, nên tick ở đây sẽ mất. Bấm <em>Chép chữ ký</em> để lấy đoạn markdown dán vào.</p>
@@ -350,10 +450,15 @@
 <p class="empty" data-lang="vi">Không có tiêu chí nào đang chờ chữ ký.</p>
 <p class="empty" data-lang="en">Nothing is awaiting a signature.</p>
 -->
+<div id="verify-empty" hidden>
+<p class="empty" data-lang="vi">Không có tiêu chí nào đang chờ chữ ký.</p>
+<p class="empty" data-lang="en">Nothing is awaiting a signature.</p>
+</div>
 
 </section>
 
 <section id="panel-suggest" class="panel" role="tabpanel" aria-labelledby="tab-btn-suggest" hidden>
+<h2 class="panel-title"><span data-lang="vi">Góp ý</span><span data-lang="en">Suggestions</span></h2>
 
 <div class="banner">
   <p data-lang="vi"><strong>Chưa có gì được sửa.</strong> Đây là bản đề nghị để bạn đọc, không phải việc đã làm. Không một dòng code hay doctrine nào thay đổi theo các mục dưới đây cho tới khi bạn đồng ý từng mục một.</p>
@@ -490,6 +595,7 @@ $ set -o pipefail; false | tail -1 ; echo $?
   Nothing here has been applied.</span>
 </footer>
 
+</main>
 </div>
 
 <script>
@@ -504,8 +610,8 @@ $ set -o pipefail; false | tail -1 ; echo $?
   })();
 
   (function(){
-    // ---- tabs: default to Escalate only when it actually holds a card;
-    // an empty Escalate tab first would make the human click past nothing every run.
+    // ---- sections: default to Escalate only when it actually holds a card;
+    // an empty Escalate section first would make the human click past nothing every run.
     // Badge counts are computed here, never hand-authored, so they can never drift
     // from the cards actually on the page.
     var buttons=document.querySelectorAll('.tabs button'), TKEY='cn-suggestions-tab';
@@ -515,6 +621,12 @@ $ set -o pipefail; false | tail -1 ; echo $?
     var suggestCount=panels.suggest.querySelectorAll(':scope > details.card').length;
     document.getElementById('n-escalate').textContent=escalateCount;
     document.getElementById('n-suggest').textContent=suggestCount;
+    // Every entry gets a stable anchor from its own id (Q-002 -> #q-002), so a link survives a rerender.
+    document.querySelectorAll('details.card').forEach(function(c){
+      var idEl=c.querySelector('.id'); if(!c.id && idEl) c.id=idEl.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    });
+    var verifyEmpty=document.getElementById('verify-empty');
+    if(verifyEmpty && verifyCards.length===0) verifyEmpty.hidden=false;
 
     // --- Verify tab: a scratchpad, and an escape hatch back to the real channel ---
     // The ticks are per-browser and deliberately NOT the sign-off: this file is rewritten whole
@@ -566,16 +678,100 @@ $ set -o pipefail; false | tail -1 ; echo $?
         else { done(false); }
       });
     }
-    function select(name){
+
+    // ---- "Expand all": one control per section that holds more than one entry ----
+    Object.keys(panels).forEach(function(k){
+      var cards=panels[k].querySelectorAll(':scope > details.card');
+      if(cards.length<2) return;
+      var bar=document.createElement('div'); bar.className='toolbar';
+      var b=document.createElement('button'); b.type='button'; b.className='ghost';
+      function label(){
+        var open=Array.prototype.every.call(cards,function(c){return c.open});
+        b.innerHTML = open ? '<span data-lang="vi">Thu gọn tất cả</span><span data-lang="en">Collapse all</span>'
+                           : '<span data-lang="vi">Mở tất cả</span><span data-lang="en">Expand all</span>';
+        return open;
+      }
+      b.addEventListener('click',function(){ var open=label(); cards.forEach(function(c){c.open=!open}); label(); });
+      cards.forEach(function(c){ c.addEventListener('toggle', label); });
+      label(); bar.appendChild(b); cards[0].parentNode.insertBefore(bar, cards[0]);
+    });
+
+    // ---- "On this page": built from the section's own headings and entries, in page order ----
+    var toc=document.getElementById('toc'), observer=null;
+    function lang(){ return document.documentElement.getAttribute('data-ui-lang')==='en' ? 'en' : 'vi'; }
+    function addText(link, nodes, cls){
+      nodes.forEach(function(n){
+        var s=document.createElement('span'); s.className=cls;
+        s.setAttribute('data-lang', n.getAttribute('data-lang')); s.textContent=n.textContent.trim();
+        link.appendChild(s);
+      });
+    }
+    function go(targets, e){
+      if(e) e.preventDefault();
+      var t=targets[lang()]||targets.vi;
+      if(t.tagName==='DETAILS') t.open=true;
+      t.scrollIntoView({block:'start'});
+      if(t.id) try{ history.replaceState(null,'','#'+t.id); }catch(err){}
+    }
+    function buildToc(name){
+      toc.innerHTML='';
+      if(observer) observer.disconnect();
+      var entries=[], n=0;
+      Array.prototype.forEach.call(panels[name].children, function(node){
+        var li=document.createElement('li'), a=document.createElement('a'), targets;
+        if(node.tagName==='H2' && node.getAttribute('data-lang')==='vi'){
+          var en=node.nextElementSibling && node.nextElementSibling.tagName==='H2' ? node.nextElementSibling : null;
+          node.id=node.id||('sec-'+name+'-'+(++n)); if(en) en.id=en.id||(node.id+'-en');
+          targets={vi:node, en:en||node}; li.className='sec';
+          addText(a, en?[node,en]:[node], 'toc-title');
+        } else if(node.tagName==='DETAILS' && node.classList.contains('card')){
+          var idEl=node.querySelector('.id');
+          var idText=idEl ? idEl.textContent.trim() : '';
+          if(!node.id && idText) node.id=idText.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+          targets={vi:node, en:node};
+          if(idText){ var sid=document.createElement('span'); sid.className='toc-id'; sid.textContent=idText; a.appendChild(sid); }
+          var titles=node.querySelectorAll('summary h3[data-lang]');
+          if(!titles.length) titles=node.querySelectorAll('summary > span[data-lang]');
+          addText(a, Array.prototype.slice.call(titles), 'toc-title');
+        } else { return; }
+        a.href='#'+(targets.vi.id||'');
+        a.addEventListener('click', function(e){ go(targets, e); });
+        li.appendChild(a); toc.appendChild(li);
+        entries.push({a:a, els:[targets.vi, targets.en]});
+      });
+      // Highlight the entry nearest the top of the reading column.
+      if('IntersectionObserver' in window){
+        observer=new IntersectionObserver(function(){
+          var best=null;
+          entries.forEach(function(en){
+            var el=en.els[lang()==='en'?1:0]; var r=el.getBoundingClientRect();
+            if(r.height && r.top < window.innerHeight*0.35) best=en;
+          });
+          entries.forEach(function(en){ en.a.classList.toggle('active', en===best); });
+        },{rootMargin:'0px 0px -60% 0px', threshold:[0,1]});
+        entries.forEach(function(en){ observer.observe(en.els[0]); if(en.els[1]!==en.els[0]) observer.observe(en.els[1]); });
+      }
+    }
+
+    function select(name, fromClick){
       buttons.forEach(function(b){b.setAttribute('aria-selected', String(b.dataset.tab===name))});
       Object.keys(panels).forEach(function(k){panels[k].hidden = (k!==name)});
       try{localStorage.setItem(TKEY,name)}catch(e){}
+      buildToc(name);
+      if(fromClick && window.scrollY > document.querySelector('header.mast').offsetHeight) window.scrollTo(0,0);
     }
-    buttons.forEach(function(b){b.addEventListener('click',function(){select(b.dataset.tab)})});
+    buttons.forEach(function(b){b.addEventListener('click',function(){select(b.dataset.tab, true)})});
     var start='suggest';
     var firstOpen = escalateCount>0 ? 'escalate' : (verifyCards.length>0 ? 'verify' : 'suggest');
     try{var stored=localStorage.getItem(TKEY); if(panels[stored]) start=stored; else start=firstOpen;}
     catch(e){ start=firstOpen; }
-    select(start);
+    // A link to one entry (#q-002, #s-01) opens that entry in its own section.
+    var hashTarget = location.hash.length>1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    var hashPanel = null;
+    if(hashTarget){ Object.keys(panels).forEach(function(k){ if(panels[k].contains(hashTarget)) hashPanel=k; }); }
+    select(hashPanel||start);
+    if(hashTarget && hashPanel){ if(hashTarget.tagName==='DETAILS') hashTarget.open=true; hashTarget.scrollIntoView({block:'start'}); }
   })();
 </script>
+</body>
+</html>
