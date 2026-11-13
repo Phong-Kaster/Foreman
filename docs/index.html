@@ -310,9 +310,10 @@
         <p class="navgroup-title" data-lang="vi">Foreman dùng những gì</p>
         <p class="navgroup-title" data-lang="en">What Foreman depends on</p>
         <ul>
-          <li><a href="#dependencies" data-lang="vi">Hai danh sách</a><a href="#dependencies" data-lang="en">Two lists</a></li>
+          <li><a href="#dependencies" data-lang="vi">Ba danh sách</a><a href="#dependencies" data-lang="en">Three lists</a></li>
           <li><a href="#deps-tools" data-lang="vi">Công cụ của Foreman</a><a href="#deps-tools" data-lang="en">Foreman's own tools</a></li>
           <li><a href="#deps-libraries" data-lang="vi">Thư viện thêm vào repo</a><a href="#deps-libraries" data-lang="en">Libraries for your repo</a></li>
+          <li><a href="#deps-skills" data-lang="vi">Skill cài vào repo</a><a href="#deps-skills" data-lang="en">Skills for your repo</a></li>
         </ul>
       </div>
       <div class="navgroup">
@@ -496,6 +497,8 @@
       <div data-lang="en"><p class="reveal">That drops the <code>foreman</code> skill into <code>.claude/skills/foreman/</code> (and <code>.agents/skills/foreman/</code>) and records it in <code>skills-lock.json</code> — the same way you'd install any shared Claude Code skill. Nothing else to copy by hand.</p></div>
       <div data-lang="vi"><p class="reveal"><strong>Nó tự cập nhật.</strong> Mỗi lần bạn bắt đầu một lần chạy bằng <code>/foreman</code>, nó kiểm tra trước xem Foreman đã có bản mới chưa; nếu có, nó cập nhật các skill của chính nó (chỉ của Foreman, không bao giờ đụng skill khác của bạn) và commit bản cập nhật đó, trước khi lần chạy bắt đầu. Không có mạng, hoặc kiểm tra thất bại? Nó tiếp tục với bản bạn đang có và báo cho bạn. Nếu bạn đã sửa skill đã cài, nó bỏ qua bước cập nhật; còn với một lần chạy đang dở, commit cập nhật nằm trên nhánh của lần chạy đó và tốn một vòng của nó.</p></div>
       <div data-lang="en"><p class="reveal"><strong>It keeps itself up to date.</strong> Every time you start a run with <code>/foreman</code>, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you. If you have edited the installed skill it skips the update, and on a run already in progress the update commit lands on the run's branch and uses one of its cycles.</p></div>
+      <div data-lang="vi"><p class="reveal"><strong>Nó mang theo các skill mặc định.</strong> Trong cùng lần khởi động đó, nó cài hoặc cập nhật toàn bộ <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">skill của Matt Pocock</a> vào repo của bạn ở cấp project, để engine dùng được, và commit chúng theo cùng cách. Skill nào bạn đã sửa thì được giữ nguyên (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</p></div>
+      <div data-lang="en"><p class="reveal"><strong>It brings its default skills.</strong> On the same launch it installs, or updates, every one of <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">Matt Pocock's skills</a> into your repository at project level, so the engine can use them, and commits them the same way. A skill you have edited is left alone (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</p></div>
 
       <div class="callout reveal">
         <p data-lang="vi"><strong>Không muốn dùng installer?</strong> <code>.harness/loop/</code> là một thư mục độc lập. Copy nó vào root của bất kỳ repo nào và chạy <code>powershell .harness/loop/run.ps1</code> từ terminal. Hướng dẫn đầy đủ: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">docs/consumer-guide.md</a>.</p>
@@ -1199,6 +1202,7 @@ Iteration N   Verifier   a fresh mind re-proves every criterion            -&gt;
 
       <pre class="reveal treeblock"><code>your-repo/
 ├── .claude/skills/foreman/   ← <span data-lang="vi">skill đã cài</span><span data-lang="en">the installed skill</span>
+├── .claude/skills/&lt;name&gt;/    ← <span data-lang="vi">các skill mặc định của Foreman (của Matt Pocock), làm mới mỗi lần /foreman</span><span data-lang="en">Foreman's default skills (Matt Pocock's), refreshed on every /foreman</span>
 ├── .harness/loop/            ← <span data-lang="vi">runtime, làm mới mỗi lần /foreman</span><span data-lang="en">the runtime, refreshed on every /foreman</span>
 ├── PRD.md                    ← <span data-lang="vi">của bạn. điều bạn muốn.</span><span data-lang="en">yours. what you want.</span>
 ├── FOREMAN.html              ← <span data-lang="vi">trang duy nhất bạn đọc: việc cần bạn, mọi</span><span data-lang="en">the one page you read: what needs you, every</span>
@@ -1229,16 +1233,18 @@ Iteration N   Verifier   a fresh mind re-proves every criterion            -&gt;
       <h2 class="reveal" data-lang="vi">Foreman dùng những gì</h2>
       <h2 class="reveal" data-lang="en">What Foreman depends on</h2>
 
-      <p class="reveal" data-lang="vi">Hai danh sách không bao giờ trộn lẫn (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md" target="_blank" rel="noopener">ADR-036</a>):</p>
-      <p class="reveal" data-lang="en">Two lists that never mix (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md" target="_blank" rel="noopener">ADR-036</a>):</p>
+      <p class="reveal" data-lang="vi">Ba danh sách không bao giờ trộn lẫn (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md" target="_blank" rel="noopener">ADR-036</a>):</p>
+      <p class="reveal" data-lang="en">Three lists that never mix (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md" target="_blank" rel="noopener">ADR-036</a>):</p>
       <ul class="reveal">
         <li data-lang="vi"><strong>Công cụ của chính Foreman</strong> chạy trên máy bạn khởi động Foreman. <code>/foreman</code> kiểm tra chúng trước mỗi lần chạy, để <code>npx</code> tự tải những gì nó tải được, và <strong>hỏi bạn trước khi cài bất cứ thứ gì khác</strong> lên máy. Trong một repo Android (có <code>build.gradle.kts</code>), nó còn cập nhật Android CLI và cài skill <code>android-cli</code> vào repo để engine biết dùng công cụ này (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-047-android-cli-is-kept-current-and-its-skill-installed-in-every-android-repository.md" target="_blank" rel="noopener">ADR-047</a>).</li>
         <li data-lang="en"><strong>Foreman's own tools</strong> run on the machine you launch Foreman from. <code>/foreman</code> checks them before every launch, lets <code>npx</code> fetch the ones it can, and <strong>asks you before installing anything else</strong> on your machine. In an Android repository (one with <code>build.gradle.kts</code>) it also updates Android CLI and installs its <code>android-cli</code> skill into the repository, so the engine knows the tool (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-047-android-cli-is-kept-current-and-its-skill-installed-in-every-android-repository.md" target="_blank" rel="noopener">ADR-047</a>).</li>
         <li data-lang="vi"><strong>Thư viện cho repo của bạn</strong> được engine thêm vào bản build của <em>dự án bạn</em> lúc bắt đầu một lần chạy. Chúng chỉ dùng cho test, không bao giờ đi vào app. Những thư viện <strong>mặc định</strong> được thêm tự động, bạn không cần duyệt, trừ khi <code>PRD.md</code> hoặc <code>DOMAIN.md</code> của bạn cấm thêm dependency. Thư viện tuỳ chọn thì được đề xuất trong checklist bạn duyệt.</li>
         <li data-lang="en"><strong>Libraries for your repository</strong> are added by the engine to <em>your project's</em> build at the start of a run. They are test-only, never shipped in your app. The <strong>default</strong> ones are added automatically, with nothing for you to approve, unless your <code>PRD.md</code> or <code>DOMAIN.md</code> forbids new dependencies. An opt-in one is proposed in the checklist you approve.</li>
+        <li data-lang="vi"><strong>Skill cho repo của bạn</strong> được <code>/foreman</code> cài vào mọi repo, ở cấp project, mỗi lần khởi động, để engine và các subagent dùng được. Chúng không bao giờ là một phần bản build của bạn. Bộ mặc định là toàn bộ <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">skill của Matt Pocock</a>; <code>/foreman</code> commit những gì nó đã cài, và không bao giờ ghi đè một skill bạn đã sửa (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</li>
+        <li data-lang="en"><strong>Skills for your repository</strong> are installed by <code>/foreman</code> into every repository, at project level, on every launch, so the engine and its subagents can load them. They are never part of your build. The default set is all of <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">Matt Pocock's skills</a>; <code>/foreman</code> commits what it installed, and never overwrites a skill you edited locally (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</li>
       </ul>
-      <p class="reveal" data-lang="vi">Một file giữ cả hai danh sách: <code>.harness/loop/dependencies.json</code>.</p>
-      <p class="reveal" data-lang="en">One file holds both lists: <code>.harness/loop/dependencies.json</code>.</p>
+      <p class="reveal" data-lang="vi">Một file giữ cả ba danh sách: <code>.harness/loop/dependencies.json</code>.</p>
+      <p class="reveal" data-lang="en">One file holds all three lists: <code>.harness/loop/dependencies.json</code>.</p>
 
       <div class="subsec" id="deps-tools">
       <h3 class="reveal" data-lang="vi">Công cụ của chính Foreman</h3>
@@ -1325,6 +1331,23 @@ Iteration N   Verifier   a fresh mind re-proves every criterion            -&gt;
               <td data-lang="vi">Screenshot test chạy trên máy host của Google cho các composable @Preview. Chỉ là tuỳ chọn, cho preview tĩnh; Roborazzi là mặc định vì nó còn kiểm được màn hình sau khi tương tác.</td><td data-lang="en">Google's host-side screenshot test of @Preview composables. Opt-in only, for static previews; Roborazzi is the default because it also covers screens after interaction.</td>
               <td data-lang="vi">tuỳ chọn</td><td data-lang="en">opt-in</td>
               <td><code>AGP 9+</code></td><td><a href="https://android.googlesource.com/platform/tools/base" target="_blank" rel="noopener">android.googlesource.com/platform/tools/base</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subsec" id="deps-skills">
+      <h3 class="reveal" data-lang="vi">Skill Foreman cài vào repo của bạn</h3>
+      <h3 class="reveal" data-lang="en">Skills Foreman installs into your repository</h3>
+      </div>
+      <div class="reveal tablewrap">
+        <table>
+          <thead><tr data-lang="vi"><th>Gói skill</th><th>Để làm gì</th><th>Skill nào</th><th>Ai cài</th><th>Nguồn</th></tr><tr data-lang="en"><th>Skill package</th><th>Why</th><th>Which skills</th><th>Installed by</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Matt Pocock's skills</td>
+              <td data-lang="vi">Các skill mặc định của Foreman: những skill kỹ thuật như tdd, diagnosing-bugs, domain-modeling, codebase-design và code-review mà engine và các subagent dùng được trong mọi repo. Cài toàn bộ skill của repo đó (người dùng quyết định, 2026-11-13; ADR-049).</td><td data-lang="en">Foreman's default skills: engineering skills such as tdd, diagnosing-bugs, domain-modeling, codebase-design and code-review that the engine and its subagents can load in any consumer repository. Every skill in the repository is installed (decided by the human, 2026-11-13; ADR-049).</td>
+              <td data-lang="vi">tất cả</td><td data-lang="en">all</td>
+              <td data-lang="vi"><code>/foreman</code>, mỗi lần khởi động, ở cấp project (<code>.claude/skills/</code>)</td><td data-lang="en"><code>/foreman</code>, on every launch, at project level (<code>.claude/skills/</code>)</td>
+              <td><a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">mattpocock/skills</a></td></tr>
           </tbody>
         </table>
       </div>
