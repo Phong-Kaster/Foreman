@@ -8,6 +8,8 @@
 When you have written your files, run the command below exactly as written (Bash timeout 600000), fix
 every error in your own files, and run it again until it passes. An error in a file outside your scope is
 another Worker's: leave it and say so. It is the only command you may run, and nothing may be chained to it.
+Once the code compiles, the same command may also check the lines you added against rules this repository
+or the organisation already learned (`path:line: [entry] message`); fix those the same way (ADR-052).
 
 `powershell -NoProfile -File <repository root, absolute, forward slashes>/.harness/loop/bin/foreman-compile.ps1 -Module <module>`
 <!-- The absolute path, always: a Worker's shell can start outside the repository root, and a relative
@@ -27,9 +29,21 @@ another Worker's: leave it and say so. It is the only command you may run, and n
 
 ## DoD criteria this task cites
 
-<!-- The TEXT of each criterion, quoted from DoD.md - never a pointer to it. The Worker does not open
-     DoD.md: every token it reads is re-sent on every later call (POLICIES.md, Worker Standards). -->
-- **DoD N:** …
+<!-- The TEXT of each criterion, quoted from DoD.md - never a pointer to it - with its `Proof:` line
+     beneath it, copied verbatim. The Worker does not open DoD.md: every token it reads is re-sent on
+     every later call (POLICIES.md, Worker Standards). The Proof is what the Verifier will run, so the
+     Worker writes its tests for exactly those cases first: on the Proving Ground's Calculator run
+     (2026-11-13) a Brief without it got tests of other cases, and the Verifier opened T-004 for it.
+     Where .harness/org/ exists, the Runtime refuses a Worker dispatch that cites `DoD N` without its
+     Proof (ADR-052). -->
+- **DoD N:** <the person's sentence>
+  Proof: <the criterion's Proof line, verbatim>
+
+## Write first
+
+Write the tests for the Proof cases above first, with their exact inputs and expected results, driven
+through the entry point a user would use (the screen, the command, the public function the Proof names),
+not through a helper beneath it. Then write the code that makes them pass.
 
 ## Library documentation
 
@@ -86,7 +100,9 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 
 ## Recalled knowledge
 
-<!-- Only when .harness/org/ exists (ADR-051); omit the section otherwise. The whole output of
+<!-- Only when .harness/org/ exists (ADR-051); omit the section otherwise. Where it exists, the Runtime
+     refuses a Worker dispatch without this heading and the port's output under it, and without every
+     Constraint above, verbatim (ADR-052). The whole output of
      `python -I .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge --org
      .harness/org/entries --paths <every file of the Declared File Scope>`, with `--error-file <the failing
      output>` on a re-dispatch, pasted as it came, plus the path of any entry in PROJECT.md's Knowledge

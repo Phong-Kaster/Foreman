@@ -31,7 +31,15 @@ Hard rules:
    The Runtime refuses the rest (`DoD.md`, `PROJECT.md`, `ISSUES.md`, the plan and task files), and a
    Grep over the repository skips `.harness/`. That is deliberate (ADR-040): what you need from there is in
    your Brief. Do not look for a way around a refusal; if the Brief lacks something, report it.
-8. **You may be one slice of a larger task.** If your Brief says `Slice k of n`, your Declared File Scope is
+8. **Write the Proof's tests first.** Your Brief quotes each DoD criterion your task cites with its `Proof:`
+   line, which is what the Verifier will run. Before any production code, write the tests for those exact
+   Proof cases, with the Proof's own inputs and expected results, driven through the entry point a user
+   would use (the screen, the command, the public function the Proof names) rather than a helper beneath
+   it; then write the code that makes them pass. On the Proving Ground's Calculator run (2026-11-13) a
+   Worker tested other cases than the Proof's, the Verifier found the gap, and the task was done twice.
+   When the compile check also reports a learned rule broken (`path:line: [entry] message`) in a line
+   you added, fix it like a compile error (ADR-052).
+9. **You may be one slice of a larger task.** If your Brief says `Slice k of n`, your Declared File Scope is
    only your slice. Earlier slices' files are listed as pointers: read them if you need their interface. Later
    slices will build on yours, so name in your report anything they must know.
 

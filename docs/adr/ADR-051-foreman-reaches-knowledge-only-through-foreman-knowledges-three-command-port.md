@@ -109,6 +109,8 @@ already gave that pass.
 - **Open:** whether recall by `paths` and `errors` alone, with `tasks` left to the engine's judgment,
   catches what the 34 KB Brief caught is unmeasured; it is P7's first-attempt rate that will say.
 
+- **Extended by [ADR-052](./ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md), 2026-11-13:** the port gained a fourth command, `check`, which only the Worker's compile wrapper runs; and the first run after this ADR showed the engine skipping the Constraints and recall it describes, so a hook now refuses a Worker Brief without them.
+
 **What would change this.** The port's meaning changing under Foreman (a command renamed, its output
 reshaped) without a matching change here; Python becoming a burden on a machine Foreman must run on; or a
 measured run in which recall missed a trap the whole-file Brief would have carried.

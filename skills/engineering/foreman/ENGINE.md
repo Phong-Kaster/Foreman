@@ -261,8 +261,20 @@ For each task in the Phase, dispatch one Worker subagent with a **Worker Brief**
 - the task's **Follow** list, copied from its task file
 - the **paths** of the reference topics this task touches (`.harness/knowledge/reference/<topic>.md`), from
   `PROJECT.md`'s index — those you may filter, and the Worker reads them itself
-- the **text** of every DoD criterion the task cites, quoted — never a pointer to `DoD.md` (`POLICIES.md`, Worker Standards)
+- the **text** of every DoD criterion the task cites as `DoD N`, quoted **with its `Proof:` line verbatim** — never a pointer to `DoD.md` (`POLICIES.md`, Worker Standards). The Worker writes the Proof's cases as its tests first
 - every open item of `.harness/ISSUES.md` that names a file in its scope, quoted
+
+Lay the Brief out as `.harness/loop/templates/WORKER-BRIEF.template.md` does, never free-form. **Where
+`.harness/org/` exists, the Runtime checks it** (ADR-052): `bin/foreman-brief-guard.ps1` refuses a
+`loop-worker` dispatch whose prompt lacks any Constraint `constraints` prints (whitespace folded), a
+`## Recalled knowledge` section with the output under it, or the Proof of a criterion it cites. The refusal
+lists exactly what is missing: add it and dispatch again. Earned on the Proving Ground's Calculator run
+(2026-11-13): 8 of 12 free-form Briefs held none of the 8 Constraints, none recalled anything, T-002 went
+back from review for a Constraint its Brief lacked, and the Verifier opened T-004 because the Worker tested
+other cases than the Proof's.
+
+The port has **four commands**: `constraints`, `recall` and `add`, which you run, and `check`, which only
+the Worker's compile wrapper runs, on the lines added since `HEAD`, once its code compiles (ADR-052).
 
 That is everything a Worker gets from `.harness/`. The Runtime's read guard refuses a subagent every other
 file there — `DoD.md`, `PLAN.md`, `PROJECT.md`, `ISSUES.md`, the task files, the archive — and rewrites a
@@ -271,7 +283,7 @@ the Worker reading it: the refusal tells the Worker it is in the Brief, so put i
 
 **A task with more than 6 files of scope is dispatched in slices** (`POLICIES.md`, Worker Standards; ADR-039). Cut its Declared File Scope into slices of at most 6 files, production files before the tests that exercise them, and dispatch one fresh Worker per slice, **sequentially**. Each Brief carries the whole task, its slice as the Declared File Scope, `Slice k of n`, and pointers to the files earlier slices wrote. Slices of one task never run concurrently: a later slice reads what an earlier one wrote. Build and test once, after the last slice. A failure is attributed to the slice whose file it names; re-dispatching that slice is one attempt against the task, and the slice's files are reverted first like any Worker scope.
 
-A Worker **holds no git and no test capability**, and one compile check: `bin/foreman-compile.ps1`, which compiles its module's code and unit tests and runs nothing (ADR-044). The Brief writes the command with the repository's absolute path and the module. It edits files, compiles until clean, and reports back. Its report is a **manifest, not a payload**: the files it wrote, the behavior now working, anything it could not do, anything it learned. You read the diff from git — never from the Worker's report.
+A Worker **holds no git and no test capability**, and one compile check: `bin/foreman-compile.ps1`, which compiles its module's code and unit tests and runs nothing (ADR-044); where `.harness/org/` exists it then runs the port's `check`, and a learned rule broken in an added line fails it like a compile error (ADR-052). The Brief writes the command with the repository's absolute path and the module. It edits files, compiles until clean, and reports back. Its report is a **manifest, not a payload**: the files it wrote, the behavior now working, anything it could not do, anything it learned. You read the diff from git — never from the Worker's report.
 
 Dispatch each Worker at its assigned Model Tier, using the identifiers the Resume Block already resolved (falling back to `.harness/loop/models.json` if it does not carry them): Capable for a task classified Capable at planning time, Fast otherwise (`POLICIES.md`, Model Tier Criteria). **Pass the identifier explicitly on every dispatch.** Omitting it makes the subagent inherit the Runtime's `-Model`, which silently voids the whole tier system. You yourself act at the tier the Runtime pinned for this invocation: Fast while orchestrating, Capable when you are the Bootstrap (§5) or `STATE.md` records a DONE-candidate and you are therefore the Verifier (§11). You do not choose this and cannot change it mid-invocation — one model is fixed per invocation. The Reviewer and every bootstrap analysis role you dispatch are **always** Capable regardless of your own tier.
 
@@ -409,7 +421,7 @@ Abandonment is not failure of the run. It is how the loop keeps making progress 
 - count of queued decisions, and which tasks they block
 - abandoned and unreachable task ids
 - the verified build / test / lint commands
-- the **text** of every DoD criterion the next Phase's tasks cite, quoted, so the next Iteration can write its Briefs without opening `DoD.md` (ADR-040)
+- the **text** of every DoD criterion the next Phase's tasks cite, quoted with its `Proof:` line, so the next Iteration can write its Briefs without opening `DoD.md` (ADR-040)
 - every open item of `.harness/ISSUES.md` that names a file in the next Phase's scopes, quoted
 - the Model Tier identifiers resolved from `.harness/loop/models.json` (fast and capable), so a fresh Iteration can dispatch at a task's assigned tier without reading that file itself. Omit these and the tier label survives in the task file while nothing can resolve it: every dispatch inherits the Runtime's `-Model`, Capable-tier work silently runs below Capable, and the Reviewer is downgraded to the builder's model. Observed in the field.
 

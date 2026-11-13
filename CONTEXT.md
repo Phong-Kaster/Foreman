@@ -153,11 +153,15 @@ A Knowledge Entry describing how a recurring kind of work is done well — the s
 _Avoid_: Recipe, how-to, playbook
 
 **Knowledge Port**:
-The three commands of Foreman-Knowledge's `knowledge.py` — `constraints`, `recall`, `add` — through which Foreman reaches Knowledge, and the only way it does: Foreman never reads or writes the Knowledge Entry format itself, so the format can change without Foreman changing ([ADR-051](./docs/adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md)). `/foreman` pins it, with Organisation Knowledge, into `.harness/org/` at every launch.
+The four commands of Foreman-Knowledge's `knowledge.py` — `constraints`, `recall`, `add`, and `check`, which only the Worker's compile wrapper runs ([ADR-052](./docs/adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md)) — through which Foreman reaches Knowledge, and the only way it does: Foreman never reads or writes the Knowledge Entry format itself, so the format can change without Foreman changing ([ADR-051](./docs/adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md)). `/foreman` pins it, with Organisation Knowledge, into `.harness/org/` at every launch.
 _Avoid_: the matcher, the knowledge API
 
 **Recall**:
 Putting into a Worker Brief the summary of every Knowledge Entry whose trigger matches the task — a file of its Declared File Scope, or the error a retry failed with — instead of the whole of Knowledge. Done by the Knowledge Port's `recall`; the engine adds the entries whose kind-of-task trigger fits, which needs judgment. Constraints are never recalled: every Brief carries all of them (ADR-016).
+
+**Brief Guard**:
+The Runtime's `PreToolUse` hook (`bin/foreman-brief-guard.ps1`) that refuses a Worker dispatch whose Brief lacks any Constraint the Knowledge Port prints, a Recalled knowledge section, or the Proof of a DoD criterion it cites. Active only where `.harness/org/` holds the port; mechanical, it judges nothing ([ADR-052](./docs/adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md)).
+_Avoid_: Brief validator, Brief linter
 
 **Dreaming**:
 The out-of-band process whose only objective is curating Knowledge: it reads the transcripts of the sessions in Foreman's consumer repositories, distils Episodes into Lessons and Solutions, and merges, promotes and forgets Knowledge Entries. It never does task work and never edits code ([ADR-050](./docs/adr/ADR-050-dreaming-lives-in-foreman-knowledge-and-curates-knowledge-out-of-band.md)).
@@ -204,7 +208,7 @@ An approved image a screenshot test compares the screen against — under `<modu
 _Avoid_: Golden, snapshot (Roborazzi's and Paparazzi's own words for it)
 
 **Proof** (of a DoD criterion):
-The indented `Proof:` line under a criterion's plain sentence: everything a command or the Verifier needs to prove it — commands, files, the state it is driven from. The sentence is the person's and is what they approve; the Proof is the engine's (ADR-035). A Proof that checks less than its sentence promises is a defect.
+The indented `Proof:` line under a criterion's plain sentence: everything a command or the Verifier needs to prove it — commands, files, the state it is driven from. The sentence is the person's and is what they approve; the Proof is the engine's (ADR-035). A Proof that checks less than its sentence promises is a defect. A Worker Brief quotes the Proof of every criterion it cites, and the Worker writes that Proof's cases as its tests first (ADR-052).
 _Avoid_: Evidence (that is what running the Proof produces)
 
 **Run Report**:

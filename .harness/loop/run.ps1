@@ -421,6 +421,11 @@ function Compile-PermissionSettings {
     # instead of an "Async agent launched" the Iteration then polls for (Kanso Run 9; Kanso A/B,
     # 2026-10-20: 32 of 127 Iteration calls were waits).
     $foreground = (Join-Path $LoopDir "bin\foreman-foreground-agents.ps1") -replace '\\', '/'
+    # A Worker is dispatched only with a Brief that carries every Constraint, a Recalled knowledge
+    # section and the Proof of every DoD criterion it cites (ADR-052): on the Proving Ground's
+    # Calculator run, 2026-11-13, 0 of 12 Briefs recalled anything and 8 of 12 held no Constraint.
+    # The hook does nothing where .harness/org/ holds no port.
+    $briefGuard = (Join-Path $LoopDir "bin\foreman-brief-guard.ps1") -replace '\\', '/'
     # A subagent's Bash may run the compile check and nothing else (ADR-044): the Worker has the Bash
     # tool for that one command, and its permission rules alone would let it run more.
     $subagentShell = (Join-Path $LoopDir "bin\foreman-subagent-shell.ps1") -replace '\\', '/'
@@ -440,7 +445,10 @@ function Compile-PermissionSettings {
                 },
                 @{
                     matcher = "Agent|Task"
-                    hooks   = @(@{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$foreground`"" })
+                    hooks   = @(
+                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$foreground`"" },
+                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$briefGuard`"" }
+                    )
                 },
                 @{
                     matcher = "Bash"
