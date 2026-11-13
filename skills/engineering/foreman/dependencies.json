@@ -1,5 +1,5 @@
 {
-  "_comment": "Every third-party tool and library Foreman relies on, in two groups that never mix (ADR-036). 'foreman' is what Foreman itself runs on the machine it is launched from; the /foreman skill checks these before every launch, fetches the ones npx can fetch, and asks before installing anything else. 'consumer' is what the engine adds to a consumer repository's own build, by stack, at Bootstrap - test-only. A 'foreman' entry with 'only_when' is checked only in a repository whose root holds that file. Entries marked default are added without asking (decided by the human, 2026-10-05) unless PRD.md or DOMAIN.md forbids new dependencies; any other entry is proposed in the DoD. README.md and docs/index.html show both tables; a test keeps them in step with this file.",
+  "_comment": "Every third-party tool, library and skill package Foreman relies on, in three groups that never mix (ADR-036, ADR-049). 'foreman' is what Foreman itself runs on the machine it is launched from; the /foreman skill checks these before every launch, fetches the ones npx can fetch, and asks before installing anything else. 'consumer' is what the engine adds to a consumer repository's own build, by stack, at Bootstrap - test-only. A 'foreman' entry with 'only_when' is checked only in a repository whose root holds that file. Entries marked default are added without asking (decided by the human, 2026-10-05) unless PRD.md or DOMAIN.md forbids new dependencies; any other entry is proposed in the DoD. 'skills' is the skill packages /foreman installs into every consumer repository at project level on every launch, so the engine and its subagents can load them (ADR-049); they never touch the consumer's build. README.md and docs/index.html show all three tables; a test keeps them in step with this file.",
 
   "foreman": [
     {
@@ -84,6 +84,17 @@
       "auto": false,
       "required": false,
       "development_only": true
+    }
+  ],
+
+  "skills": [
+    {
+      "name": "Matt Pocock's skills",
+      "repo": "https://github.com/mattpocock/skills",
+      "why": "Foreman's default skills: engineering skills such as tdd, diagnosing-bugs, domain-modeling, codebase-design and code-review that the engine and its subagents can load in any consumer repository. Every skill in the repository is installed (decided by the human, 2026-11-13; ADR-049).",
+      "install": "npx -y skills@latest add mattpocock/skills --skill '*' --agent claude-code -y",
+      "skills": "all",
+      "default": true
     }
   ],
 

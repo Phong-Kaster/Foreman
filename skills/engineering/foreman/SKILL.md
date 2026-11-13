@@ -123,6 +123,34 @@ passes:
 If either command fails — offline, a timeout — say so in one line and continue. Never block a run on
 Android CLI.
 
+## 0d. Install Foreman's default skills — every launch
+
+`<SkillDir>/dependencies.json` has a third group, **`skills`**: skill packages Foreman installs into
+every consumer repository, at project level, so the engine and its subagents can load them (decided by
+the human, 2026-11-13; ADR-049). The first is Matt Pocock's skills (`mattpocock/skills`), every skill
+in it. A user-level install never reaches the engine, which runs with `--setting-sources
+project,local` (ADR-038). Skip this step for the `mode` commands of step 0, as step 0b does.
+
+For each `skills` entry:
+
+1. **Refuse to overwrite local edits.** Its `install` command silently overwrites an edited skill
+   (measured 2026-11-13). If `git status --porcelain` shows changes under `skills-lock.json` or the
+   directory of any skill whose `source` in `skills-lock.json` is the entry's package
+   (`.claude/skills/<name>`), do not install: tell the user which skills have local changes, and
+   continue with them.
+2. **Install or update:** run its `install` command
+   (`npx -y skills@latest add mattpocock/skills --skill '*' --agent claude-code -y`), with a timeout
+   of a few minutes. The same command installs a skill the package added since the last launch and
+   updates the ones already here; on a repository that is already current it changes nothing.
+3. **Decide from git**, as step 0b does: if `git status --porcelain -- skills-lock.json .claude/skills`
+   shows a change, commit exactly those paths on the current branch,
+   `chore(foreman): install Foreman's default skills`, naming the package in the body, and say so —
+   on a run in progress it counts once against its iteration budget (ADR-024). Nothing changed, or
+   `.claude/skills/` is ignored and the lock file did not change: nothing to commit.
+
+If the command fails — offline, a timeout — say so in one line and continue with the skills already
+installed. Never block a run on a default skill.
+
 ## 1. Locate the installed runtime files
 
 Check `.claude/skills/foreman/` and `.agents/skills/foreman/` (identical copies) —
