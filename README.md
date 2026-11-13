@@ -48,6 +48,7 @@ That is the whole idea. The rest of this page explains it slowly — small words
 - [What Foreman depends on](#what-foreman-depends-on)
   - [Foreman's own tools](#foremans-own-tools)
   - [Libraries Foreman adds to your repository](#libraries-foreman-adds-to-your-repository)
+  - [Skills Foreman installs into your repository](#skills-foreman-installs-into-your-repository)
 - [Status](#status)
 
 ---
@@ -113,6 +114,8 @@ npx skills@latest add Phong-Kaster/Foreman
 That drops the `foreman` skill into `.claude/skills/foreman/` (and `.agents/skills/foreman/`) and records it in `skills-lock.json` — the same way you'd install any shared Claude Code skill. Nothing else to copy by hand.
 
 **It keeps itself up to date.** Every time you start a run with `/foreman`, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you. If you have edited the installed skill it skips the update, and on a run already in progress the update commit lands on the run's branch and uses one of its cycles.
+
+**It brings its default skills.** On the same launch it installs, or updates, every one of [Matt Pocock's skills](https://github.com/mattpocock/skills) into your repository at project level, so the engine can use them, and commits them the same way. A skill you have edited is left alone ([ADR-049](./docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md)).
 
 > **Don't want the installer?** `.harness/loop/` is a self-contained folder. Copy it into any repo's root and run `powershell .harness/loop/run.ps1` from a terminal. Full instructions: [docs/consumer-guide.md](./docs/consumer-guide.md).
 
@@ -528,6 +531,8 @@ Foreman/
 ```
 your-repo/
 ├── .claude/skills/foreman/   ← the installed skill
+├── .claude/skills/<name>/    ← Foreman's default skills (Matt Pocock's), refreshed
+│                               on every /foreman
 ├── .harness/loop/                    ← the runtime, refreshed on every /foreman
 ├── PRD.md                    ← yours. what you want.
 ├── FOREMAN.html              ← the one page you read: what needs you, every
@@ -556,12 +561,13 @@ your-repo/
 
 ## What Foreman depends on
 
-Two lists that never mix ([ADR-036](./docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md)):
+Three lists that never mix ([ADR-036](./docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md)):
 
 - **Foreman's own tools** run on the machine you launch Foreman from. `/foreman` checks them before every launch, lets `npx` fetch the ones it can, and **asks you before installing anything else** on your machine. In an Android repository (one with `build.gradle.kts`) it also updates Android CLI and installs its `android-cli` skill into the repository, so the engine knows the tool ([ADR-047](./docs/adr/ADR-047-android-cli-is-kept-current-and-its-skill-installed-in-every-android-repository.md)).
 - **Libraries for your repository** are added by the engine to *your project's* build at the start of a run. They are test-only, never shipped in your app. The **default** ones are added automatically, with nothing for you to approve, unless your `PRD.md` or `DOMAIN.md` forbids new dependencies. An opt-in one is proposed in the checklist you approve.
+- **Skills for your repository** are installed by `/foreman` into every repository, at project level, on every launch, so the engine and its subagents can load them. They are never part of your build. The default set is all of [Matt Pocock's skills](https://github.com/mattpocock/skills); `/foreman` commits what it installed, and never overwrites a skill you edited locally ([ADR-049](./docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md)).
 
-One file holds both lists: [`.harness/loop/dependencies.json`](./.harness/loop/dependencies.json).
+One file holds all three lists: [`.harness/loop/dependencies.json`](./.harness/loop/dependencies.json).
 
 ### Foreman's own tools
 
@@ -586,6 +592,12 @@ One file holds both lists: [`.harness/loop/dependencies.json`](./.harness/loop/d
 | AndroidX Test | android | ActivityScenario launches the real Activity, and AndroidJUnit4 runs the test under Robolectric. | **default** | `1.7.0 / 1.3.0` | [android/android-test](https://github.com/android/android-test) |
 | Compose UI Test | android | Taps, waits for content and finds nodes in the screen under test (androidx.compose.ui:ui-test-junit4, versioned by the Compose BOM). | **default** | `Compose BOM` | [androidx/androidx](https://github.com/androidx/androidx) |
 | Compose Preview Screenshot Testing | android | Google's host-side screenshot test of @Preview composables. Opt-in only, for static previews; Roborazzi is the default because it also covers screens after interaction. | opt-in | `AGP 9+` | [android.googlesource.com/platform/tools/base](https://android.googlesource.com/platform/tools/base) |
+
+### Skills Foreman installs into your repository
+
+| Skill package | Why | Which skills | Installed by | Source |
+|---|---|---|---|---|
+| Matt Pocock's skills | Foreman's default skills: engineering skills such as tdd, diagnosing-bugs, domain-modeling, codebase-design and code-review that the engine and its subagents can load in any consumer repository. Every skill in the repository is installed (decided by the human, 2026-11-13; ADR-049). | all | `/foreman`, on every launch, at project level (`.claude/skills/`) | [mattpocock/skills](https://github.com/mattpocock/skills) |
 
 ---
 

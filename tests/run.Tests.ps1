@@ -2558,7 +2558,9 @@ Describe "Foreman declares what it installs, for itself and for the consumer, an
         $Readme | Should Match '### Libraries Foreman adds to your repository'
         $Guide | Should Match 'id="dependencies"'
         $Guide | Should Match 'href="#dependencies"'
-        foreach ($d in @($Deps.foreman) + @($Deps.consumer.android)) {
+        $Readme | Should Match '### Skills Foreman installs into your repository'
+        $Guide | Should Match 'id="deps-skills"'
+        foreach ($d in @($Deps.foreman) + @($Deps.consumer.android) + @($Deps.skills)) {
             $Readme.Contains($d.name) | Should Be $true
             $Readme.Contains($d.repo) | Should Be $true
             $Guide.Contains("href=`"$($d.repo)`"") | Should Be $true
@@ -2609,6 +2611,39 @@ Describe "/foreman keeps Android CLI current and its skill in every Android repo
         $section | Should Match 'android skills add android-cli --project=\.\s+--agent=claude-code'
         $section | Should Match 'Not `android init`'
         $section | Should Match 'Never block a run on\s+Android CLI'
+    }
+}
+
+Describe "/foreman installs Matt Pocock's skills into every consumer repository as its default skills (ADR-049)" {
+
+    # Decided by the human, 2026-11-13: every skill of mattpocock/skills, installed at project level
+    # because the engine never reads the user layer (ADR-038), on every launch. Measured that day: the
+    # installer is a no-op on a current repository and silently overwrites an edited skill. These pin
+    # the manifest and the launcher text, not the real network install.
+
+    $Deps = Get-Content (Join-Path $RepoRootDir ".harness/loop/dependencies.json") -Raw | ConvertFrom-Json
+    $Skill = Get-Content (Join-Path $RepoRootDir "skills/engineering/foreman/SKILL.md") -Raw -Encoding UTF8
+
+    It "declares the package in its own group, every skill, at project level for Claude Code" {
+        $mp = @($Deps.skills | Where-Object { $_.repo -eq 'https://github.com/mattpocock/skills' })
+        $mp.Count | Should Be 1
+        $mp[0].default | Should Be $true
+        $mp[0].skills | Should Be 'all'
+        $mp[0].install | Should Match "add mattpocock/skills --skill '\*' --agent claude-code -y"
+        $mp[0].install | Should Not Match '(^| )-g( |$)|--global'
+        # Neither one of Foreman's own tools nor a library in the consumer's build.
+        @($Deps.foreman + $Deps.consumer.android | Where-Object { $_.name -eq $mp[0].name }).Count | Should Be 0
+    }
+
+    It "runs step 0d after the tool check and before the runtime is located, guarding local edits" {
+        $zeroC = $Skill.IndexOf('## 0c.'); $zeroD = $Skill.IndexOf("## 0d. Install Foreman's default skills")
+        $one = $Skill.IndexOf('## 1. Locate the installed runtime files')
+        ($zeroC -gt 0 -and $zeroD -gt $zeroC -and $zeroD -lt $one) | Should Be $true
+        $section = $Skill.Substring($zeroD, $one - $zeroD)
+        $section | Should Match 'Refuse to overwrite local edits'
+        $section | Should Match 'git status --porcelain -- skills-lock\.json \.claude/skills'
+        $section | Should Match "chore\(foreman\): install Foreman's default skills"
+        $section | Should Match 'Never block a run on a default skill'
     }
 }
 
