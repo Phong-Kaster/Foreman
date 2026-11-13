@@ -128,6 +128,42 @@ _Avoid_: Backlog, TODO list (those hold work not yet started; this holds work kn
 Human-owned durable truth about the problem domain — rules, formulas, algorithms, business and regulatory invariants. Lives in `.harness/knowledge/DOMAIN.md`; optional, and absent rather than stubbed when a project has none. **It outranks the codebase**: the code is an *attempt* at the rule, so a difference is a defect in the code, never a reason to correct the file. Engine-immutable, enforced by runtime deny rules exactly like the Capability Ledgers — the engine may read it and propose entries through an Escalation Request, never write it.
 _Avoid_: Business logic (that's code), spec, requirements (that's the PRD, which is per-feature)
 
+**Repository Knowledge**:
+The Knowledge of one consumer repository, true only there: its build commands, its traps, how a feature in it is built. Agents working in that repository and Dreaming may write it; Domain Knowledge inside it stays human-only.
+_Avoid_: Local memory, project memory
+
+**Organisation Knowledge**:
+Every instruction to an agent that is not tied to one repository's code: the human's own rules (how code is written, how a database is designed, how an API client behaves) and what has been learned about a technology stack (an Android version's runtime permissions). Kept in its own repository, Foreman-Knowledge, read by Foreman runs only. No agent writes it; an agent or Dreaming only proposes a change with evidence, and the human makes it true by accepting it. What runs or grants a permission — a stack pack's scripts and capability snippets — stays in Foreman.
+_Avoid_: Global rules, shared memory, stack pack (that is tooling, not knowledge)
+
+**Knowledge Entry**:
+One unit of Repository or Organisation Knowledge: an Episode, a Lesson or a Solution, each saying when it applies, where it came from, and how often it has helped.
+_Avoid_: Memory, note, fact
+
+**Episode**:
+A Knowledge Entry recording what happened once: the task, what was tried, what failed, what fixed it. Looked up when the same situation comes back, never loaded ahead of time.
+_Avoid_: Incident, log entry
+
+**Lesson**:
+A Knowledge Entry stating what many Episodes add up to, phrased as the instruction it implies. A Lesson that must reach every Worker before code is written is a Constraint.
+_Avoid_: Rule (unqualified), tip
+
+**Solution**:
+A Knowledge Entry describing how a recurring kind of work is done well — the steps and the files they touch — earned not by a failure but by work that passed review and verification and that the human merged into the default branch. Forgotten once that work is reverted, the code it describes changes, or a defect is found in it.
+_Avoid_: Recipe, how-to, playbook
+
+**Dreaming**:
+The out-of-band process whose only objective is curating Knowledge: it reads the transcripts of the sessions in Foreman's consumer repositories, distils Episodes into Lessons and Solutions, and merges, promotes and forgets Knowledge Entries. It never does task work and never edits code ([ADR-050](./docs/adr/ADR-050-dreaming-lives-in-foreman-knowledge-and-curates-knowledge-out-of-band.md)).
+_Avoid_: Learning, self-improvement, memory consolidation, principal
+
+**Dreaming Pass**:
+One run of Dreaming over the sessions since the last pass. Over one repository it commits a new version of that repository's Knowledge; over the organisation it proposes changes to Organisation Knowledge for the human to accept or reject.
+_Avoid_: Dream, batch, sweep
+
+**Steering File**:
+The human-owned file that tells Dreaming what matters and what to ignore. Read first in every Dreaming Pass; never written by an agent.
+_Avoid_: Dreaming config, prompt
+
 **Ratchet**:
 The rule governing what earns a line in any durable file the engine reads: only a lesson a real failure demonstrated — a broken build, a failing test, a review finding, a denied command — and removed once the model no longer needs it. A merely-inferred lesson is noise, and because `ENGINE.md` is injected as system prompt every invocation, noise makes the lines that were earned matter less. Foreman's own product-scope ratchet is visible in its git history: a real run's failures became a policy section and a baseline capability.
 _Avoid_: Learning, self-improvement (both imply automatic promotion; promotion is a human act)

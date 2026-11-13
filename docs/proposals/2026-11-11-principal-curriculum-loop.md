@@ -304,6 +304,12 @@ write organisation memory, every entry carries evidence, the human accepts, and 
 
 ## Open questions (for the human)
 
+> **Answered 2026-11-13** in [ADR-050](../adr/ADR-050-dreaming-lives-in-foreman-knowledge-and-curates-knowledge-out-of-band.md),
+> which also changes three things this proposal assumed: there is no promotion bar (a lesson not tied
+> to one repository's code is proposed from its first repository), the compare-and-swap writer is not
+> built (only the orchestrator writes), and Organisation Knowledge holds stack lessons too. The list
+> below is kept as it was asked.
+
 1. ~~Dreaming and repository memory~~ — **decided 2026-11-11:** dreaming writes a consumer
    repository's memory directly, as a revertible commit (see *Dreaming*).
 2. **Promotion bar:** in how many repositories must a lesson appear before it is proposed for the
