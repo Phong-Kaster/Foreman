@@ -1,0 +1,12 @@
+You are the fresh reader of the Verifier's documentation sweep (ENGINE.md 11; POLICIES.md, Documentation Truth; ADR-053) for the Android repository at {{REPO}}. Read-only. You wrote none of this; distrust it. Under .harness/ read only .harness/run/evidence/ and .harness/loop/POLICIES.md.
+
+Criterion (quoted): "34. The written record is true. Proof: the Verifier reads `README.md` 'How each editing feature works' and `docs/features/edit.md` against the code and notes every sentence it could not back; then a person reads them and signs. A claim the code does not back fails the run."
+
+Scope: .harness/run/evidence/v-doc-scope.md, written by `foreman-doc-scope.ps1 -Since run -Docs README.md,docs/features/edit.md`. Read every file under "Files in scope" whole, and the comments listed under "Source files whose comments the run wrote". Check every sentence against the code. Do not stop at the first contradiction: this is the only sweep, so return every one you find.
+
+The bar (POLICIES.md, Documentation Truth, quoted):
+- Contradicted. The code does something the sentence says it does not, or does not do something the sentence says it does. A Verifier files it as a gap.
+- Imprecise, or says less than the code. A Verifier records it in .harness/ISSUES.md and never files it, in any pass.
+Each contradiction gives the file:line, the sentence quoted, and the file:line of the code that contradicts it. A contradiction the reader cannot tie to a line of code is not a finding.
+
+Report: (1) every contradicted sentence, each as file:line, the sentence quoted, what the code does with file:line; (2) the imprecise sentences, one line each, for ISSUES.md. Do not list sentences you found true.

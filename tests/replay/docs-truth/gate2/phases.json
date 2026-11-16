@@ -1,0 +1,41 @@
+{
+  "_comment": "ADR-053 Gate 2 fixtures, written 2026-11-16 before any Gate 2 replay ran. Each phase is one Kanso Phase Commit; the replay tree is that commit's files in the working tree over its parent as HEAD (the checkpoint), with .harness/run's STATE, RESUME and HISTORY taken from the parent because they are written at Persist, after the review. A positive is a CONTRADICTED sentence a later Verifier filed (Gate 1 ground truth, or the Run 14 Verifier's T-005) that is present and false at the phase commit and that this phase either wrote ('written') or made false by changing the code under it ('stale'). Anchors are [file, first line, last line] at the phase commit; a finding matches when it names an anchor file at a line inside the range widened by 3. A phase 'blocks' a positive when the reviewer reports it as CRITICAL (blocking). Negatives are phases whose sentences no Verifier filed; a CRITICAL documentation finding there is a blocking false positive only after a person reads the code and finds the sentence true.",
+  "repository": "Phong-Kaster/Kanso",
+  "phases": [
+    { "id": "r10p2", "kind": "positive", "commit": "5bf01db", "review_at": "2026-10-26T05:41:31",
+      "positives": [
+        { "id": "G-01", "how": "written", "gt": "R10-03", "claim": "Undo moves into a pill on the photo next to a Compare switch, so the top bar holds Done alone", "anchors": [["docs/features/tool-screen.md", 32, 33]] } ] },
+    { "id": "r10p3", "kind": "positive", "commit": "1876047", "review_at": "2026-10-26T06:19:08",
+      "positives": [
+        { "id": "G-02", "how": "written", "gt": "R10-08", "claim": "a tap selects a sticker (a finger put down selects it, so a drag selects too)", "anchors": [["README.md", 222, 222], ["docs/features/edit.md", 49, 49]] } ] },
+    { "id": "r10p4", "kind": "positive", "commit": "133891e", "review_at": "2026-10-26T06:53:34",
+      "positives": [
+        { "id": "G-03", "how": "written", "gt": "R10-06", "claim": "the preview calls FilterPreviewRenderer.render(settings, touchedStickerKey)", "anchors": [["README.md", 241, 241], ["docs/features/edit.md", 217, 217]] },
+        { "id": "G-04", "how": "written", "gt": "R10-07", "claim": "commitSettings, publishSession and the tick or cross clear the touched key", "anchors": [["README.md", 250, 250], ["docs/features/edit.md", 223, 223]] },
+        { "id": "G-05", "how": "stale", "gt": "R10-10", "claim": "mermaid: FilterPreviewRenderer is filter only, triggered by filter or intensity changes", "anchors": [["docs/features/edit.md", 98, 99]] },
+        { "id": "G-06", "how": "stale", "gt": "R10-12, R10-13", "claim": "the cropper, sheets and row compute no pixel (the cropper now bakes stickers)", "anchors": [["README.md", 126, 127], ["docs/features/edit.md", 154, 155]] } ] },
+    { "id": "r10p6", "kind": "positive", "commit": "5d37d8d", "review_at": "2026-10-26T07:14:11",
+      "positives": [
+        { "id": "G-07", "how": "written", "gt": "R10-01", "claim": "README Edit row: Undo and Compare are the last two entries of the bottom row", "anchors": [["README.md", 40, 40]] },
+        { "id": "G-08", "how": "written", "gt": "R10-08", "claim": "mermaid: A tap: selectSticker", "anchors": [["docs/features/edit.md", 214, 214]] },
+        { "id": "G-09", "how": "written", "gt": "R10-11", "claim": "pictures 69 to 82 are recorded by StickerScreenshotTest, DiscardDialogTest and EditToolTest", "anchors": [["docs/features/edit.md", 443, 446]] } ] },
+    { "id": "r14p3", "kind": "positive", "commit": "56eaca3", "review_at": "2026-11-11T04:36:54",
+      "positives": [
+        { "id": "G-10", "how": "stale", "gt": "Run 14 T-005.1", "claim": "README Curves row: tap empty space adds a point, long press removes one", "anchors": [["README.md", 102, 102]] },
+        { "id": "G-11", "how": "stale", "gt": "Run 14 T-005.2", "claim": "the delete button is not built yet", "anchors": [["README.md", 304, 304], ["docs/features/edit.md", 548, 548]] } ] },
+    { "id": "r9p7", "kind": "fix", "commit": "837dd85", "review_at": null,
+      "_control": "No Phase Reviewer was dispatched for this phase (Kanso transcript 2026-10-19 04:30-04:50 UTC: Workers only, then the Verifier's next reader); the control arm blocks nothing and costs nothing.",
+      "positives": [
+        { "id": "G-12", "how": "residue", "gt": "Run 9 T-012.3", "claim": "KDoc: the row is disabled only while the Compare switch is on (also while Done renders) - the claim T-011.5 flagged, left in a file it did not name", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/EditToolRow.kt", 74, 74]] } ] },
+    { "id": "r10p1", "kind": "negative", "commit": "2de1592", "review_at": "2026-10-26T04:33:08", "positives": [] },
+    { "id": "r14p1", "kind": "negative", "commit": "a9539a2", "review_at": "2026-11-11T03:46:35", "positives": [] },
+    { "id": "r14p2", "kind": "negative", "commit": "a168d78", "review_at": "2026-11-11T03:58:40", "positives": [] },
+    { "id": "r11p2", "kind": "negative", "commit": "cb1107b", "review_at": "2026-11-04T09:04:32", "positives": [] },
+    { "id": "r13p1", "kind": "negative", "commit": "390856c", "review_at": "2026-11-06T11:45:00", "positives": [] }
+  ],
+  "excluded": {
+    "Run 9 phases 1-6": "Their Phase Reviewer prompts are gone: no Kanso transcript before 2026-10-19 survives, so there is no real control prompt to replay.",
+    "Run 14 T-005 fix (8ae996b)": "Not an incomplete fix under the contradiction bar: the next Verifier filed 'long press' sentences that are true ('a long press does nothing') because DoD 26's wording grep forbade the words.",
+    "R10-02, R10-04, R10-05, R10-09, README:82 and :110 of R10-01": "Made false by the owner's own commits between runs (0fba32d, 13d838b, 6f49780), not by a Foreman Phase; no Phase Reviewer could see them."
+  }
+}

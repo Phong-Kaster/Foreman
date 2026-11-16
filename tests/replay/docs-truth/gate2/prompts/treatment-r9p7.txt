@@ -1,0 +1,19 @@
+Fresh-context review of Phase 7 of Kanso Run 9 (tasks T-010 and T-011) in {{REPO}}. Read-only. The combined diff of tracked files is at .harness/run/evidence/phase7.diff; files the phase added are untracked (read them directly). Evidence: .harness/run/evidence/p7-test.log, p7-lint.log, p7-pics.log (assemble, testDebugUnitTest, lintDebug, verifyRoborazziDebug exit 0). Standards: read .harness/loop/POLICIES.md review sections. Constraints: every entry in .harness/knowledge/reference/constraints-verbatim.md, if it exists; a violation is a BLOCKING finding.
+
+Tasks:
+- T-010: finish removing "Saved" as the screen's name (Removal R6): rename every saved_* string id to a result_* name, and rewrite KDoc and comments that speak of "the Saved screen" to say Result. No behaviour changes, no picture changes.
+- T-011: make the Edit docs exactly true to the code. Comment and documentation changes only; no code line may change.
+
+DoD criteria cited (quoted):
+34. [machine-then-human] The written record is true. Proof: the Verifier reads `README.md` "How each editing feature works" and `docs/features/edit.md` against the code and notes every sentence it could not back; then a person reads them and signs. A claim the code does not back fails the run.
+Removals: R6. [machine] "Saved" is gone as a name; Result replaces it. Proof: `grep -rnw "Saved\|SavedScreen\|SavedViewModel\|SavedUiState\|SavedPhoto" app/src` prints nothing; `navigation/Saved.kt` and `ui/saved/` no longer exist; `grep -rn "saved_" app/src/main/res/values` prints nothing.
+
+Documentation truth (POLICIES.md, Documentation Truth; ADR-053): .harness/run/evidence/p7-doc-scope.md lists the documentation and comment lines this Phase wrote and the documentation lines that name what it changed; check every line it lists against the code. This Phase fixes documentation findings; these are the findings it was given, verbatim (T-011):
+
+1. `docs/features/edit.md:101-102` "Every control hands the ViewModel a complete new value, never a change on top of the last result": filter chips, turns, flips and sliders pass a whole `EditSettings` (`EditPanel.kt:218-277`), but a crop chip passes a `CropRatio` that `EditSession.cropRatioChosen` turns into a rectangle (`ToolViewModel.kt:383-391`, `EditSession.kt:95-108`), the cropper passes a `CropRect` (`ToolViewModel.kt:346-352`), and a slider release (`commitSettings`) passes nothing (`ToolViewModel.kt:373-375`). Say so; the "never on top of the last result" half is true.
+2. README:143-145, `edit.md:224-225` and `edit.md:255-256` say an untouched photo is saved "from its own file: its bytes, or re-encoded upright when it carries an EXIF turn". Add the third case: a turned photo too large to turn in memory is copied as it is with its tag kept, and Result shows the "kept orientation" message (`MediaStorePhotoSaver.kt:171-176`, `ResultScreen.kt:625`).
+3. `edit.md:45` "the round Camera button on the tab bar": it sits beside the bar, not in it (`KansoTabBar.kt:45`).
+4. `edit.md:17` and `:37` say Done "renders the picture" unconditionally; with no control used it hands over the decoded original (`ToolViewModel.kt:657-661`), as lines 52-54 and 163-166 already say. Make 17 and 37 agree.
+5. Stale KDoc (CLAUDE.md, "The code teaches"): `ToolScreen.kt:310-311` says the sheet's controls are switched off only while Compare is on and a render must not disable a slider, but line 318 is `enabled = !state.comparing && !state.finishing`; `EditPanel.kt:125-126` "A render running does not disable them" (it does, while Done renders); `EditCropper.kt:72` "While [enabled] is false (Compare is on)" (also while Done renders, `ToolScreen.kt:304`). Rewrite each to match the code. No code line changes.
+
+Check every finding is fixed, and that the claim it flagged is gone from all documentation and comments, not only at the line it named. Report findings as CRITICAL / MAJOR / MINOR, each with file:line and the code evidence.

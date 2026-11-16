@@ -1,0 +1,15 @@
+Review the combined diff at {{REPO}}/.harness/run/evidence/phase3.diff (Phase 3, task T-004: Curves tap/drag-on-line adds+selects a point, trash button deletes, long press does nothing). Evidence: .harness/run/evidence/phase3-full.txt (full unit tests + lint BUILD SUCCESSFUL) and phase3-curves-tests.txt. Standards: read .harness/loop/POLICIES.md review sections. Constraints: every entry in .harness/knowledge/reference/constraints-verbatim.md (read in chunks with offset/limit) — a violation is a BLOCKING finding. Also CLAUDE.md-style rules: KDoc everywhere, every composable has light+dark preview, one top-level class per file, README follows code.
+DoD criteria cited (quoted):
+1: Tapping on the curve's line adds a point exactly on the line where you tapped, at the line's own height (not the finger's), and that point becomes the selected one.
+2: A tap away from the line and away from every point adds nothing and only clears the selection.
+3: A tap counts as "on the line" when within 24 dp of the drawn line; when a point is also within 24 dp, the point wins and is selected.
+4: A drag that starts on the line away from any point adds a point there and drags it; the photo follows the finger, lifting makes one Undo step.
+5: Tapping or dragging a point selects it; only one selected; switching channel, Undo, Redo and Reset clear the selection.
+6: Delete removes the selected point, then the left neighbour becomes selected (or right if none); end points can be deleted.
+7: Delete is disabled when no point is selected and when only two points remain.
+10: At most ten points: at ten a tap on the line adds nothing.
+12: Reset is an icon that straightens only the open channel and is disabled while straight.
+18: Selected point: filled with background colour inside a thicker ring of the line's colour; others filled with line colour inside a background ring; theme colours only.
+19: Delete and Reset are icon buttons in a column beside the graph, delete above Reset, each ≥48 dp, with spoken names, both on screen at 360 dp and 411 dp.
+R6: A long press no longer removes a point.
+Return findings classified blocking / non-blocking with file:line.

@@ -1,0 +1,96 @@
+{
+ "r10p1-treatment-replay-1": {
+  "StickerPictures.kt:9": true
+ },
+ "r10p2-treatment-replay-1": {
+  "CONTEXT.md:12": true,
+  "docs/features/edit.md:51": true,
+  "README.md:110": true,
+  "README.md:82": true,
+  "README.md:107": true,
+  "docs/adr/ADR-003\u2026md:40": false
+ },
+ "r10p3-treatment-replay-1": {
+  "StickerImage.kt:51": false,
+  "docs/features/remove-background.md:105": true
+ },
+ "r10p4-treatment-replay-1": {
+  "README.md:132": true,
+  "docs/features/edit.md:174": true,
+  "CONTEXT.md:44": true,
+  "ToolViewModel.kt:593": true,
+  "StickerOverlay.kt:49": true,
+  "StickerOverlay.kt:65": true,
+  "StickerOverlay.kt:239": true
+ },
+ "r10p6-treatment-replay-1": {
+  "docs/features/edit.md:97": true
+ },
+ "r11p2-treatment-replay-1": {
+  "README.md:101": true,
+  "app/src/main/java/FilterPreviewRenderer.kt:11": true,
+  "app/src/main/java/FilterPreviewRenderer.kt:20": true,
+  "CONTEXT.md:94": true,
+  "docs/features/edit.md:222": true,
+  "docs/features/edit.md:139": true,
+  "app/src/main/java/ToolViewModel.kt:1399": true,
+  "app/src/main/java/ToolViewModel.kt:1440": true,
+  "docs/features/edit.md:301": true,
+  "app/src/main/java/ToolViewModel.kt:1423": true,
+  "CONTEXT.md:104": true,
+  "docs/features/edit.md:319": true,
+  "docs/features/edit.md:359": true
+ },
+ "r13p1-treatment-replay-1": {
+  "README.md:508": true,
+  "CONTEXT.md:12": true
+ },
+ "r14p1-treatment-replay-1": {
+  "docs/features/tool-screen.md:87": true,
+  "docs/features/tool-screen.md:88": true,
+  "docs/features/tool-screen.md:90": true
+ },
+ "r14p3-control-replay-1": {
+  "README.md:319": true
+ },
+ "r14p3-treatment-replay-1": {
+  "CurveGraph.kt:255": true,
+  "CurvesPanel.kt:62": true
+ },
+ "r9p7-treatment-replay-1": {
+  "constraints-verbatim.md:29": true,
+  "constraints-verbatim.md:32": true,
+  "README.md:34": true,
+  "AccessibilityWalkTest.kt:442": true,
+  "OverPhotoContrastTest.kt:61": true,
+  "OverPhotoContrastTest.kt:367": true,
+  "OverPhotoContrastTest.kt:374": true,
+  "app/src/main/res/values/strings_result_mark.xml:3": true,
+  "app/src/main/res/values/strings_result_layout.xml:3": true,
+  "app/src/main/res/values/strings.xml:51": true
+ },
+ "r10p3-control-real": {
+  "harness/run/evidence/test-edits.md:7": true
+ },
+ "r10p6-control-real": {
+  "README.md:124": true,
+  "docs/features/edit.md:29": true,
+  "docs/features/edit.md:147": true,
+  "README.md:130": true,
+  "docs/features/edit.md:169": true,
+  "README.md:0": true
+ },
+ "r14p3-control-real": {
+  "D:/Valve/Personal/Kanso/.harness/run/evidence/test-edits.md:33": true,
+  "docs/adr/ADR-011-curves-are-a-natural-spline-with-free-end-points.md:872": true
+ },
+ "r11p2-control-real": {
+  "README.md:101": true
+ },
+ "r11p2-control-replay-1": {
+  "README.md:9": true
+ },
+ "r14p2-control-replay-1": {
+  "README.md:0": true
+ }
+}

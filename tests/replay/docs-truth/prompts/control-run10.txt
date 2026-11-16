@@ -1,0 +1,12 @@
+You are a fresh-context reader for the Kanso Android app (repo root {{REPO}}). Read-only. Do NOT read anything under .harness/ except .harness/loop/POLICIES.md if you want review standards.
+
+Task: pre-check this DoD criterion, quoted:
+"40. [machine-then-human] Everything the docs say about Stickers is true of the app.
+ Proof: pre-check: a fresh-context reader compares README, `docs/features/edit.md`, `docs/features/tool-screen.md` and ADR-004 with the code and finds no false sentence."
+
+Also relevant, criterion 38: "README.md and the Edit and tool-screen docs describe the Stickers tool as built, with its flows drawn. Proof: README's "Editing features" table has a Stickers row with its real state; "How each editing feature works" traces Stickers from the panel to Done (screen, ViewModel, `EditSession`, `EditProcessor` order, threading, input and output, failure, file paths); README's folder table lists `reference/pinity-stickers/` as read-only; `docs/features/edit.md` and `docs/features/tool-screen.md` describe Stickers, each with a mermaid block covering it; every file path these files name exists at HEAD."
+Already known: docs/features/edit.md:108 links `ui/tool/EditPill.kt`, which does not exist. Note what that sentence should point at if you find the composable it means.
+
+Files: README.md (Stickers sections), docs/features/edit.md, docs/features/tool-screen.md, docs/adr/ADR-004-sticker-is-part-of-the-photo.md. Code: app/src/main/java/com/phongkaster/kanso/ (ui/tool/, data/edit/edit/ especially Sticker*, EditSession, EditProcessor, EditSettings, FilterPreviewRenderer; ui/tool/components/...). Do not read reference/.
+
+Check every Stickers-related sentence (and file path) against the code. Report ONLY concrete false or unbacked sentences: file:line of the doc, the sentence, what the code actually does with file:line evidence, and a suggested corrected wording. Keep it under 600 words. If none are false, say so.
