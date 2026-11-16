@@ -49,6 +49,10 @@ Foreman-Knowledge — the human's own rules **and** what was learned about a tec
 "Android 13+ needs `POST_NOTIFICATIONS` at runtime". An instruction true only in one repository stays
 in its `.harness/knowledge/`. One Steering File, `DREAMING.md`, in Foreman-Knowledge.
 
+> **Superseded in part by [ADR-054](./ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md), 2026-11-16:** a repository pass no longer commits to the
+> default branch. Foreman starts it at the end of every run, and it proposes its changes as a pull request
+> of its own, apart from the run's code. The paragraph below is kept as it was decided.
+
 **How a repository pass lands.** `/dream` commits one commit to the consumer's default branch,
 touching only `.harness/knowledge/`, with the pass report in its body, **and pushes it**. It refuses
 to start when the working tree is dirty, when a Foreman run is active, or when the default branch is

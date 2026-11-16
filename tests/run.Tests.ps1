@@ -59,10 +59,13 @@ function Set-FakeClaudeQueue {
 }
 
 function Invoke-RunPs1 {
-    param([string]$TestRepo, [string[]]$ExtraArgs = @())
+    # -NoDream unless a test asks for Dreaming: this machine may have the real dream skill installed,
+    # and every other test scripts the engine's invocations one by one (ADR-054).
+    param([string]$TestRepo, [string[]]$ExtraArgs = @(), [switch]$WithDream)
     Push-Location $TestRepo
     try {
-        $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $RunPs1, "-ClaudeCommand", $FakeClaude, "-QuietEngine") + $ExtraArgs
+        $dream = if ($WithDream) { @() } else { @("-NoDream") }
+        $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $RunPs1, "-ClaudeCommand", $FakeClaude, "-QuietEngine") + $dream + $ExtraArgs
         & powershell @args | Out-Null
         return $LASTEXITCODE
     } finally {
@@ -4043,5 +4046,56 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
         $spec = Get-Content (Join-Path $RepoRootDir ".harness/loop/ENGINE.md") -Raw -Encoding UTF8
         $spec | Should Match 'four commands'
         $spec | Should Match 'foreman-brief-guard\.ps1'
+    }
+}
+
+Describe "run.ps1 dreaming at the end of a run (ADR-054)" {
+
+    It "starts /dream after DONE and logs the pull request it opened, keeping exit 0" {
+        $repo = New-TestRepo
+        try {
+            $skill = Join-Path $repo "dream-SKILL.md"
+            Set-Content -Path $skill -Value "fake skill"
+            $env:FAKE_CLAUDE_ARGLOG = Join-Path $repo "args.log"
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|goal met", "DREAM:Pull request: https://github.com/o/app/pull/9")
+            $code = Invoke-RunPs1 -TestRepo $repo -WithDream -ExtraArgs @("-DreamSkill", $skill)
+            $code | Should Be 0
+            $calls = @(Get-Content $env:FAKE_CLAUDE_ARGLOG)
+            $calls.Count | Should Be 2
+            $calls[1] | Should Match "-p /dream"
+            $calls[1] | Should Match "--allowedTools"
+            $calls[1] | Should Not Match "setting-sources"
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match "dreaming: pull request https://github.com/o/app/pull/9"
+        } finally { Remove-TestRepo $repo }
+    }
+
+    It "keeps the run's exit code when dreaming fails, and never dreams on ESCALATE" {
+        $repo = New-TestRepo
+        try {
+            $skill = Join-Path $repo "dream-SKILL.md"
+            Set-Content -Path $skill -Value "fake skill"
+            $env:FAKE_CLAUDE_ARGLOG = Join-Path $repo "args.log"
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|goal met", "CRASH")
+            Invoke-RunPs1 -TestRepo $repo -WithDream -ExtraArgs @("-DreamSkill", $skill) | Should Be 0
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match "dreaming: no pull request"
+            Remove-Item $env:FAKE_CLAUDE_ARGLOG
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("ESCALATE|which colour?")
+            Invoke-RunPs1 -TestRepo $repo -WithDream -ExtraArgs @("-DreamSkill", $skill, "-NoOpenEscalation") | Should Be 3
+            @(Get-Content $env:FAKE_CLAUDE_ARGLOG).Count | Should Be 1
+        } finally { Remove-TestRepo $repo }
+    }
+
+    It "skips dreaming, invoking nothing, when the dream skill is not installed" {
+        $repo = New-TestRepo
+        try {
+            $env:FAKE_CLAUDE_ARGLOG = Join-Path $repo "args.log"
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|goal met")
+            Invoke-RunPs1 -TestRepo $repo -WithDream -ExtraArgs @("-DreamSkill", (Join-Path $repo "missing.md")) | Should Be 0
+            @(Get-Content $env:FAKE_CLAUDE_ARGLOG).Count | Should Be 1
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match "dreaming: skipped"
+        } finally { Remove-TestRepo $repo }
     }
 }

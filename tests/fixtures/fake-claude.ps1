@@ -42,6 +42,9 @@
                                   result, as an engine whose background shell hung would
       REPLACE:<path>:<old>=><new>|<directive> -> replaces the text <old> with <new> in <path>, then
                                   behaves as <directive>
+      DREAM:<text>             -> a Dreaming Pass (ADR-054): emits one result whose text is <text>
+                                  (e.g. "Pull request: https://github.com/o/r/pull/9") and writes no
+                                  status, as `claude -p /dream` does
 
     An empty or missing queue writes nothing (a crash), so an unconfigured test fails loudly
     rather than silently looping.
@@ -149,6 +152,12 @@ function Write-Status {
 
 # ---------- non-reporting directives ----------
 if ($directive -eq "CRASH") { exit 0 }
+
+if ($directive -like "DREAM:*") {
+    $res = @{ type = "result"; subtype = "success"; is_error = $false; num_turns = 1; result = $directive.Substring(6) }
+    Write-Output ($res | ConvertTo-Json -Depth 4 -Compress)
+    exit 0
+}
 
 if ($directive -like "SLEEP:*") {
     Start-Sleep -Seconds ([int]($directive.Substring(6)))

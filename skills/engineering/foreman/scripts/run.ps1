@@ -76,7 +76,14 @@ param(
     [switch]$DangerouslySkipPermissions,
     # Render FOREMAN.html - the one page a person reads (ADR-034) - open it, and stop. Invokes no
     # engine, takes no lock and leaves the Run Mode alone, so it is safe beside a live run.
-    [switch]$Page
+    [switch]$Page,
+    # Dreaming at the end of a run (ADR-054): after DONE or DONE_PARTIAL the Runtime starts `/dream`,
+    # which proposes what the run taught as a pull request of its own. Off with -NoDream; skipped when
+    # the dream skill is not installed at -DreamSkill.
+    [switch]$NoDream,
+    [string]$DreamSkill = (Join-Path $HOME ".claude\skills\dream\SKILL.md"),
+    [string]$DreamModel = "opus",
+    [int]$MaxDreamMinutes = 45
 )
 
 $ErrorActionPreference = "Stop"
@@ -1150,6 +1157,75 @@ function Stop-Run([int]$code, [string]$outcome, [string]$reason) {
     exit $code
 }
 
+# ---------- Dreaming at the end of a run (ADR-054) ----------
+# A run that reached DONE or DONE_PARTIAL has sessions worth learning from, and the person is about to
+# review its pull request anyway. `/dream` reads them and proposes the lessons as a SECOND pull request,
+# knowledge apart from code, so the next run is briefed with them once that one is merged. Before this,
+# a pass ran only when a person remembered to type /dream, and a run whose lessons were never dreamed
+# repeated them (Foreman-Proving-Ground, 2026-11-16).
+#
+# It never decides how the run ended and never fails it: the exit code is the engine's. It runs with
+# every setting source, because the dream skill is installed for the user, not the repository, and with
+# only the tools a pass uses. It may take minutes; it is bounded by -MaxDreamMinutes.
+$DreamTools = "Read,Write,Edit,Glob,Grep,Agent,Task,Bash(python *),Bash(python3 *),Bash(py *),Bash(git *),Bash(gh *),Bash(cd *),Bash(ls *),Bash(cat *)"
+function Invoke-Dreaming {
+    if ($NoDream) { return }
+    try { Invoke-DreamingPass } catch {
+        Write-Host "Dreaming failed ($_). The run is unaffected; run /dream by hand later." -ForegroundColor Yellow
+        Write-RunLog "dreaming: failed: $_"
+    }
+}
+function Invoke-DreamingPass {
+    if (-not (Test-Path $DreamSkill)) {
+        Write-Host "Dreaming is not installed ($DreamSkill), so this run's lessons were not proposed. See Foreman-Knowledge's README." -ForegroundColor DarkGray
+        Write-RunLog "dreaming: skipped, no skill at $DreamSkill"
+        return
+    }
+    $leaf = Split-Path $RepoRoot -Leaf
+    $out = Join-Path $env:TEMP "loop-run-$leaf.dream.jsonl"
+    $err = Join-Path $env:TEMP "loop-run-$leaf.dream.err"
+    $stdin = Join-Path $env:TEMP "loop-run-$leaf.dream.stdin"
+    Set-Content -Path $stdin -Value "" -NoNewline
+    Write-Host "Dreaming: learning from this run's sessions. Its lessons go to a separate pull request for you to review (up to $MaxDreamMinutes min)." -ForegroundColor Cyan
+    Write-RunLog "=== Dreaming === $(Get-Date -Format o)"
+    $launch = Resolve-EngineLaunch -EngineArgs @("-p", "/dream", "--model", $DreamModel, "--output-format", "stream-json", "--verbose", "--allowedTools", $DreamTools)
+    $env:PYTHONIOENCODING = "utf-8"
+    $started = Get-Date
+    try {
+        $proc = Start-Process -FilePath $launch.Exe -ArgumentList $launch.ArgString -WorkingDirectory $RepoRoot -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -RedirectStandardInput $stdin
+        if (-not $proc.WaitForExit($MaxDreamMinutes * 60 * 1000)) {
+            try { & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null } catch {}
+            Write-Host "Dreaming did not finish within $MaxDreamMinutes min and was stopped. The run is unaffected; run /dream by hand later." -ForegroundColor Yellow
+            Write-RunLog "dreaming: stopped after $MaxDreamMinutes min"
+            return
+        }
+    } catch {
+        Write-Host "Dreaming could not start ($_). The run is unaffected; run /dream by hand later." -ForegroundColor Yellow
+        Write-RunLog "dreaming: could not start: $_"
+        return
+    }
+    $text = ""
+    if (Test-Path $out) {
+        foreach ($line in (Get-Content $out -Encoding UTF8)) {
+            if ($line -notmatch '"type"\s*:\s*"result"') { continue }
+            try { $record = $line | ConvertFrom-Json; if ($record.result) { $text = [string]$record.result } } catch {}
+        }
+        if (-not $text) { $text = (Get-Content $out -Raw -Encoding UTF8) }
+    }
+    if ($null -eq $text) { $text = "" }
+    $link = [regex]::Match([string]$text, 'https://github\.com/[^\s)>\]]+/pull/\d+')
+    $took = Format-Elapsed $started
+    if ($link.Success) {
+        Write-Host "Dreaming proposed this run's lessons: $($link.Value) (took $took). Merge it after the run's own pull request." -ForegroundColor Green
+        Write-RunLog "dreaming: pull request $($link.Value) ($took)"
+    } else {
+        $last = (([string]$text).Trim() -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1)
+        if (-not $last) { $last = "no output; see $err" }
+        Write-Host "Dreaming opened no pull request ($took): $last" -ForegroundColor DarkGray
+        Write-RunLog "dreaming: no pull request ($took): $last"
+    }
+}
+
 # A run artifact as it stood last: on disk, or - once the Cleanup Commit has removed .harness/run/ -
 # from the parent of the commit that deleted it. Returns "" when the file never existed.
 function Read-RunArtifact([string]$relativePath) {
@@ -2039,8 +2115,8 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     try { $pagePath = Write-ForemanPage -Outcome $status.Word -Reason $status.Reason } catch { Write-RunLog "foreman page could not be rendered: $_" }
 
     switch ($status.Word) {
-        "DONE"     { Write-Host "Goal verified complete. Review and merge the Loop Branch." -ForegroundColor Green; Stop-Run 0 "DONE" $status.Reason }
-        "DONE_PARTIAL" { Write-Host "Run finished without every criterion met. See the This run tab of FOREMAN.html for what was decided, done, and left." -ForegroundColor Yellow; Stop-Run 7 "DONE_PARTIAL" $status.Reason }
+        "DONE"     { Write-Host "Goal verified complete. Review and merge the Loop Branch." -ForegroundColor Green; Invoke-Dreaming; Stop-Run 0 "DONE" $status.Reason }
+        "DONE_PARTIAL" { Write-Host "Run finished without every criterion met. See the This run tab of FOREMAN.html for what was decided, done, and left." -ForegroundColor Yellow; Invoke-Dreaming; Stop-Run 7 "DONE_PARTIAL" $status.Reason }
         "ESCALATE" {
             Write-Host "Human decision required. See the Needs you tab of FOREMAN.html - answer the queued decisions, then re-run." -ForegroundColor Magenta
             Open-ForemanPage $pagePath "a decision is waiting on you"
