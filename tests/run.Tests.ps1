@@ -4099,3 +4099,119 @@ Describe "run.ps1 dreaming at the end of a run (ADR-054)" {
         } finally { Remove-TestRepo $repo }
     }
 }
+
+Describe "A Worker does not hand in lines that break a learned rule (ADR-055)" {
+
+    $HandinGuard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-handin-guard.ps1"
+    $Utf8 = New-Object System.Text.UTF8Encoding $false
+
+    function New-HandinRepo([switch]$WithoutPort) {
+        $r = Join-Path ([System.IO.Path]::GetTempPath()) ("handin-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path (Join-Path $r ".harness/loop/bin") -Force | Out-Null
+        Copy-Item $HandinGuard (Join-Path $r ".harness/loop/bin/") -Force
+        if (-not $WithoutPort) {
+            New-Item -ItemType Directory -Path (Join-Path $r ".harness/org/skills/dream/scripts") -Force | Out-Null
+            Set-Content -Path (Join-Path $r ".harness/org/skills/dream/scripts/knowledge.py") -Value "# port"
+        }
+        return $r
+    }
+    # A python on PATH that answers `knowledge.py check` with the given lines and exit code.
+    function New-CheckShim([string[]]$lines, [int]$exitCode) {
+        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ("hshim-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir "check.txt"), (($lines -join "`r`n") + "`r`n"), $Utf8)
+        Set-Content -Path (Join-Path $dir "python.cmd") -Encoding ascii -Value @(
+            "@echo off", "echo %*>>""%~dp0calls.txt""", "type ""%~dp0check.txt""", "exit /b $exitCode")
+        return $dir
+    }
+    # The Worker's own transcript, as Claude Code writes it: one tool_use per Write or Edit.
+    function New-Transcript([string]$repo, [string[]]$files) {
+        $path = Join-Path $repo "agent.jsonl"
+        $records = foreach ($f in $files) {
+            @{ type = "assistant"; message = @{ content = @(@{ type = "tool_use"; name = "Edit"; input = @{ file_path = (Join-Path $repo $f) } }) } } | ConvertTo-Json -Depth 8 -Compress
+        }
+        [System.IO.File]::WriteAllLines($path, [string[]]$records, $Utf8)
+        return $path
+    }
+    function Invoke-Handin([string]$repo, [string]$shim, [string]$agent, [string]$transcript, [string]$id) {
+        $hook = @{ hook_event_name = "SubagentStop"; agent_type = $agent; agent_id = $id; agent_transcript_path = $transcript; stop_hook_active = $false }
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = "powershell.exe"
+        $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"" + (Join-Path $repo ".harness/loop/bin/foreman-handin-guard.ps1") + "`""
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = $Utf8
+        $psi.EnvironmentVariables["PATH"] = "$shim;" + $env:PATH
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $stdout = $p.StandardOutput.ReadToEndAsync(); $null = $p.StandardError.ReadToEndAsync()
+        $bytes = $Utf8.GetBytes(($hook | ConvertTo-Json -Compress))
+        $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()
+        $p.WaitForExit()
+        return [pscustomobject]@{ Exit = $p.ExitCode; Out = $stdout.Result }
+    }
+
+    $Violations = @(
+        'app/src/main/java/x/MusicFragment.kt:134: [no-hardcoded-user-facing-text] user-facing text "Pause" is written in Kotlin',
+        'app/src/main/java/x/Other.kt:9: [kotlin-no-trailing-lambda] trailing lambda after `Row`',
+        '2 violation(s) in lines you added: fix them, then run the compile check again.')
+
+    It "sends a Worker back with the violations in the files it wrote, and not another Worker's" {
+        $repo = New-HandinRepo; $shim = New-CheckShim $Violations 1
+        $id = "w" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+        try {
+            $t = New-Transcript $repo @("app\src\main\java\x\MusicFragment.kt")
+            $r = Invoke-Handin $repo $shim "loop-worker" $t $id
+            $r.Exit | Should Be 0
+            $decision = $r.Out | ConvertFrom-Json
+            $decision.decision | Should Be "block"
+            $decision.reason | Should Match 'MusicFragment\.kt:134'
+            $decision.reason | Should Not Match 'Other\.kt'
+            $decision.reason | Should Match 'refusal 1 of 3'
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item (Join-Path $env:TEMP "foreman-handin-$id.count") -ErrorAction SilentlyContinue }
+    }
+
+    It "lets the stop through when only other files break a rule, after three refusals, for any other agent, and without the port" {
+        $repo = New-HandinRepo; $bare = New-HandinRepo -WithoutPort; $shim = New-CheckShim $Violations 1
+        $id = "w" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+        try {
+            $clean = New-Transcript $repo @("app/src/main/java/x/Clean.kt")
+            (Invoke-Handin $repo $shim "loop-worker" $clean $id).Out | Should BeNullOrEmpty
+            $mine = New-Transcript $repo @("app/src/main/java/x/MusicFragment.kt")
+            foreach ($n in 1..3) { ((Invoke-Handin $repo $shim "loop-worker" $mine $id).Out | ConvertFrom-Json).decision | Should Be "block" }
+            (Invoke-Handin $repo $shim "loop-worker" $mine $id).Out | Should BeNullOrEmpty
+            (Invoke-Handin $repo $shim "loop-reviewer" $mine "r$id").Out | Should BeNullOrEmpty
+            (Invoke-Handin $bare $shim "loop-worker" (New-Transcript $bare @("app/src/main/java/x/MusicFragment.kt")) "b$id").Out | Should BeNullOrEmpty
+        } finally {
+            Remove-Item $repo, $bare, $shim -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $env:TEMP "foreman-handin-*$id.count") -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "lets the stop through when the check passes" {
+        $repo = New-HandinRepo; $shim = New-CheckShim @() 0
+        try {
+            $t = New-Transcript $repo @("app/src/main/java/x/MusicFragment.kt")
+            (Invoke-Handin $repo $shim "loop-worker" $t ("w" + [guid]::NewGuid().ToString("N").Substring(0, 8))).Out | Should BeNullOrEmpty
+            (Get-Content (Join-Path $shim "calls.txt") -Raw).Trim() | Should Be "-I .harness/org/skills/dream/scripts/knowledge.py check .harness/knowledge --org .harness/org/entries --repo ."
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "is wired as the SubagentStop hook in both Run Modes, with forward slashes" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+                $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                $command = @($settings.hooks.SubagentStop)[0].hooks[0].command
+                $command | Should Match 'bin/foreman-handin-guard\.ps1'
+                $command.Contains('\') | Should Be $false
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+}
