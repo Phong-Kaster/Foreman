@@ -38,7 +38,8 @@ Hard rules:
    it; then write the code that makes them pass. On the Proving Ground's Calculator run (2026-11-13) a
    Worker tested other cases than the Proof's, the Verifier found the gap, and the task was done twice.
    When the compile check also reports a learned rule broken (`path:line: [entry] message`) in a line
-   you added, fix it like a compile error (ADR-052).
+   you added, fix it like a compile error (ADR-052). Report only once it passes: when you stop, the same
+   check runs on the files you wrote, and a broken rule sends you back with its lines (ADR-055).
 9. **You may be one slice of a larger task.** If your Brief says `Slice k of n`, your Declared File Scope is
    only your slice. Earlier slices' files are listed as pointers: read them if you need their interface. Later
    slices will build on yours, so name in your report anything they must know.
