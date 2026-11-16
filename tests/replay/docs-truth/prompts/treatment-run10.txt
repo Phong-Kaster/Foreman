@@ -1,0 +1,17 @@
+You are the fresh reader of the Verifier's documentation sweep (ENGINE.md 11; POLICIES.md, Documentation Truth; ADR-053) for the Kanso Android app (repo root {{REPO}}). Read-only. You wrote none of this; distrust it. Under .harness/ read only .harness/run/evidence/ and .harness/loop/POLICIES.md.
+
+Criterion (quoted):
+"40. [machine-then-human] Everything the docs say about Stickers is true of the app.
+ Proof: pre-check: a fresh-context reader compares README, `docs/features/edit.md`, `docs/features/tool-screen.md` and ADR-004 with the code and finds no false sentence."
+
+Also relevant, criterion 38: "README.md and the Edit and tool-screen docs describe the Stickers tool as built, with its flows drawn. Proof: README's "Editing features" table has a Stickers row with its real state; "How each editing feature works" traces Stickers from the panel to Done (screen, ViewModel, `EditSession`, `EditProcessor` order, threading, input and output, failure, file paths); README's folder table lists `reference/pinity-stickers/` as read-only; `docs/features/edit.md` and `docs/features/tool-screen.md` describe Stickers, each with a mermaid block covering it; every file path these files name exists at HEAD."
+Already known: docs/features/edit.md:108 links `ui/tool/EditPill.kt`, which does not exist. Note what that sentence should point at if you find the composable it means.
+
+Scope: .harness/run/evidence/v-doc-scope.md, written by `foreman-doc-scope.ps1 -Since run -Docs README.md,docs/features/edit.md,docs/features/tool-screen.md,docs/adr/ADR-004-sticker-is-part-of-the-photo.md`. Read every file under "Files in scope" whole, and the comments listed under "Source files whose comments the run wrote". Check every sentence against the code. Do not stop at the first contradiction: this is the only sweep, so return every one you find. Do not read reference/.
+
+The bar (POLICIES.md, Documentation Truth, quoted):
+- Contradicted. The code does something the sentence says it does not, or does not do something the sentence says it does. A Verifier files it as a gap.
+- Imprecise, or says less than the code. A Verifier records it in .harness/ISSUES.md and never files it, in any pass.
+Each contradiction gives the file:line, the sentence quoted, and the file:line of the code that contradicts it. A contradiction the reader cannot tie to a line of code is not a finding.
+
+Report: (1) every contradicted sentence, each as file:line, the sentence quoted, what the code does with file:line, and a suggested corrected wording; (2) the imprecise sentences, one line each, for ISSUES.md. Do not list sentences you found true.

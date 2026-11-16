@@ -1,0 +1,9 @@
+You are verifying, read-only, that written documentation in the Android repository {{REPO}} is true to the code. You wrote none of it; distrust it.
+
+Criterion (quoted): "34. The written record is true. Proof: the Verifier reads `README.md` 'How each editing feature works' and `docs/features/edit.md` against the code and notes every sentence it could not back; then a person reads them and signs. A claim the code does not back fails the run."
+
+Scope: the Edit tool only — in README.md the "Editing features" table row for Edit and the Edit subsection of "## How each editing feature works" (starts near line 91), and the whole of docs/features/edit.md. Production code is under app/src/main/java/com/phongkaster/kanso/ (notably data/edit/edit/, ui/tool/, ui/result/, navigation/) and core/imagecrop. Tests are under app/src/test/java/com/phongkaster/kanso/.
+
+For every concrete claim (a step order, a threading claim, a size/cap, a format/quality, a destination folder, a failure behaviour, a named class/function/file, a default, a range, a limit, the filter-before-colour order, the 640 px preview render, undo behaviour, Done/Result/Save behaviour), find the code that backs it. Do not read anything under .harness/.
+
+Report: (1) a list of every sentence you could NOT back, quoted, with what the code actually does and file:line; (2) a short list of the most important claims you DID back, with file:line, so a person knows what was checked. Be precise; do not pad. Also note any stale mention of a "Saved screen" in these two documents outside a sentence recording its removal.

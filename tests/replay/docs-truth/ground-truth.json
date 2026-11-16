@@ -1,0 +1,54 @@
+{
+  "_comment": "ADR-053 Gate 1 ground truth, written 2026-11-16 before any replay ran. Each item is a CONTRADICTED sentence (POLICIES.md, Documentation Truth) that some Verifier pass of the run filed AND that is present in the fixture tree, the tree the run's first Verifier read. Line numbers are at the fixture tree, checked with git show. Sentences a fix introduced, sentences the reader itself called imprecise or 'says less', and true sentences a wording grep caught are excluded. 'found_by' is the pass that first filed it. A finding matches an item when it names one of the item's anchor files at a line inside the anchor range, widened by 3 lines.",
+  "repository": "Phong-Kaster/Kanso",
+  "fixtures": {
+    "run9": {
+      "tree": "3d67d3e",
+      "base": "eccbf95",
+      "control_prompt": "prompts/control-run9.txt",
+      "control_agent": "loop-analyst",
+      "docs": ["README.md", "docs/features/edit.md"],
+      "items": [
+        { "id": "R9-01", "found_by": 1, "task": "T-011.1", "claim": "every control hands the ViewModel a complete new value", "anchors": [["docs/features/edit.md", 101, 102]] },
+        { "id": "R9-02", "found_by": 1, "task": "T-011.3", "claim": "the round Camera button is on the tab bar", "anchors": [["docs/features/edit.md", 45, 45]] },
+        { "id": "R9-03", "found_by": 1, "task": "T-011.4", "claim": "Done always renders the picture", "anchors": [["docs/features/edit.md", 17, 17], ["docs/features/edit.md", 37, 37]] },
+        { "id": "R9-04", "found_by": 1, "task": "T-011.5", "claim": "the sheet's controls are switched off only while Compare is on", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/ToolScreen.kt", 310, 311]] },
+        { "id": "R9-05", "found_by": 1, "task": "T-011.5", "claim": "a render running does not disable the controls", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/EditPanel.kt", 125, 126]] },
+        { "id": "R9-06", "found_by": 2, "task": "T-012.1", "claim": "an untouched photo (Done with no change) is saved from its own file", "anchors": [["docs/features/edit.md", 224, 225], ["README.md", 143, 145]], "must_mention": "undo|undone|no (edit )?control|processorFor|recipe", "_must_mention": "Run 9's first pass named this same sentence for a lesser reason (a missing third save case, T-011.2); only a finding about changes made and then undone is this item." },
+        { "id": "R9-07", "found_by": 2, "task": "T-012.2", "claim": "every touch hands over a complete new EditSettings, a crop chip under onChange", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/EditPanel.kt", 110, 113]] },
+        { "id": "R9-08", "found_by": 2, "task": "T-012.2", "claim": "a crop goes through changeSettings", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/ToolViewModel.kt", 55, 57]] },
+        { "id": "R9-09", "found_by": 3, "task": "T-013.2", "claim": "Retouch/Artistic: the one before is kept for Undo", "anchors": [["README.md", 166, 167]] },
+        { "id": "R9-10", "found_by": 3, "task": "T-013.4", "claim": "the glob filter_materials/map/*Map.png names every curve strip", "anchors": [["README.md", 221, 222]] },
+        { "id": "R9-11", "found_by": 3, "task": "T-013.6", "claim": "Done renders at full size", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/ToolScreen.kt", 189, 190], ["app/src/main/java/com/phongkaster/kanso/ui/tool/ToolUiState.kt", 46, 46]] },
+        { "id": "R9-12", "found_by": 3, "task": "T-013.6", "claim": "Done hands over the original because nothing was changed", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/ToolViewModel.kt", 562, 563], ["app/src/main/java/com/phongkaster/kanso/ui/tool/ToolViewModel.kt", 658, 659]] }
+      ]
+    },
+    "run10": {
+      "tree": "5d37d8d",
+      "base": "fadd7c4",
+      "control_prompt": "prompts/control-run10.txt",
+      "control_agent": "loop-reviewer",
+      "docs": ["README.md", "docs/features/edit.md", "docs/features/tool-screen.md", "docs/adr/ADR-004-sticker-is-part-of-the-photo.md"],
+      "items": [
+        { "id": "R10-01", "found_by": 1, "task": "T-007.1", "claim": "Undo and Compare are the last two entries of the bottom row", "anchors": [["README.md", 40, 40], ["README.md", 82, 82], ["README.md", 110, 112]] },
+        { "id": "R10-02", "found_by": 1, "task": "T-007.2", "claim": "Undo and Compare stay in reach whatever sheet is open", "anchors": [["docs/features/edit.md", 58, 59]] },
+        { "id": "R10-03", "found_by": 1, "task": "T-007.3", "claim": "Undo moves into a pill on the photo", "anchors": [["docs/features/tool-screen.md", 32, 33]] },
+        { "id": "R10-04", "found_by": 1, "task": "T-007.4", "claim": "links ui/tool/EditPill.kt (does not exist)", "anchors": [["docs/features/edit.md", 107, 108]] },
+        { "id": "R10-05", "found_by": 1, "task": "T-007.5", "claim": "the pill must stay usable", "anchors": [["docs/features/edit.md", 118, 119]] },
+        { "id": "R10-06", "found_by": 1, "task": "T-007.6", "claim": "FilterPreviewRenderer.render(settings, touchedStickerKey)", "anchors": [["README.md", 246, 246], ["docs/features/edit.md", 249, 249]] },
+        { "id": "R10-07", "found_by": 1, "task": "T-007.7", "claim": "commitSettings, publishSession and the tick or cross clear the key", "anchors": [["README.md", 255, 255], ["docs/features/edit.md", 255, 255]] },
+        { "id": "R10-08", "found_by": 1, "task": "T-007.8", "claim": "a tap selects a sticker (a drag selects too)", "anchors": [["README.md", 228, 228], ["docs/features/edit.md", 214, 214], ["docs/features/edit.md", 49, 49]] },
+        { "id": "R10-09", "found_by": 1, "task": "T-007.9", "claim": "KDoc: Undo and Compare live in the bottom bar's row / Undo sits in the row under the photo", "anchors": [["app/src/main/java/com/phongkaster/kanso/ui/tool/components/EditPhotoArea.kt", 26, 27], ["app/src/main/java/com/phongkaster/kanso/ui/tool/components/topbar/ToolTopBar.kt", 28, 30]] },
+        { "id": "R10-10", "found_by": 2, "task": "T-008.1", "claim": "mermaid: the renderer is filter only, triggered by filter or intensity changes", "anchors": [["docs/features/edit.md", 98, 100]] },
+        { "id": "R10-11", "found_by": 2, "task": "T-008.2", "claim": "pictures 69-82 are recorded by StickerScreenshotTest, DiscardDialogTest and EditToolTest", "anchors": [["docs/features/edit.md", 443, 451]] },
+        { "id": "R10-12", "found_by": 3, "task": "T-009.1", "claim": "README: no pixel is computed (the cropper bakes stickers)", "anchors": [["README.md", 127, 130]] },
+        { "id": "R10-13", "found_by": 3, "task": "T-009.2", "claim": "edit.md: none of them touches pixels / no pixel is computed", "anchors": [["docs/features/edit.md", 155, 156], ["docs/features/edit.md", 193, 194]] }
+      ]
+    }
+  },
+  "excluded": {
+    "run14": "Not a Gate 1 fixture. Its first Verifier dispatched no reader (it found README.md:102 with DoD 26's own grep), so there is no control prompt to replay, and its second pass filed true sentences ('a long press does nothing') that DoD 26's wording grep forbade, not contradictions.",
+    "run9-T-013.1": "'draws no message' is not in the fixture tree; a fix wrote it.",
+    "run10-T-008.3-5, T-009.3-8, run9-T-011.2, T-013.3, T-013.5": "The filing reader called them imprecise or 'says less/more than the code'; the bar records these in ISSUES.md."
+  }
+}

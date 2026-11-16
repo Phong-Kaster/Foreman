@@ -1,0 +1,12 @@
+Review the Phase 1 diff at {{REPO}}\.harness\run\evidence\phase1.diff (Android/Compose app Kanso). Standards: read {{REPO}}\.harness\loop\POLICIES.md review section(s) yourself. Constraints to check the diff against, every entry: {{REPO}}\.harness\knowledge\reference\constraints-verbatim.md (a violation is blocking). Topic: .harness\knowledge\reference\run14-facts.md.
+
+Task T-001: remove the Lightness channel from Curves everywhere. Acceptance: CurveChannel.entries is exactly RGB, RED, GREEN, BLUE; no Lightness chip; EditCurves.apply is the colour table loop only; Lightness tests/pictures 99/100 gone (the two PNGs are deleted in the tree, not shown in the diff); HSL's own lightness untouched; docs (README.md, docs/features/edit.md, docs/adr/ADR-009) describe the code as it is; the string `edit_curves_channel_lightness` removed.
+DoD criteria cited, quoted: 
+- R1: There is no Lightness channel in Curves. Proof: `CurveChannel.entries` is exactly RGB, RED, GREEN, BLUE; grep `LIGHTNESS` in `data/CurveChannel.kt`, `cp/` finds nothing.
+- R2: Curves hold no Lightness curve. Proof: grep `lightness` (any case) in `data/CurveAdjustments.kt` finds nothing.
+- R3: The photo gets no Lightness pass from Curves. Proof: `data/EditCurves.kt` has no `applyLightness`, `hslToRgb` or `pack`; `CurveParityTest` has no Lightness test.
+- R5: The two Lightness pictures and their tests are gone. Proof: no `99_edit_curves_lightness*` or `100_edit_curves_lightness*` in `app/src/test/screenshots/`; no `edit_curves_lightness_s_curve_` in `ToolScreenshotTest.kt`.
+- DoD 13: Curves still run on the phone's processor after HSL, and the saved photo matches the preview.
+- DoD 14: RGB, HSL and the Colour group work exactly as after Run 13 (their tests unedited and green).
+Evidence: .harness\run\evidence\phase1-build.txt (full run: 1111 tests, 6 StickerScreenshotTest OOM failures that pass alone; lint ok) and phase1-sticker-rerun.txt (green).
+You may read repository source files named in the diff. Report findings as blocking / non-blocking with file:line; be brief.

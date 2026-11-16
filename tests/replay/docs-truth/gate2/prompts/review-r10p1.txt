@@ -1,0 +1,16 @@
+Fresh-context review of Phase 1 (task T-001 "Done draws stickers first, and sticker actions undo") of Run 10 in {{REPO}}.
+
+Diff: {{REPO}}/.harness/run/evidence/phase1.diff (production in app/src/main/.../data/edit/edit/, tests, README.md, docs/features/edit.md). Evidence: .harness/run/evidence/test-phase1.log (build and tests passed; 10 StickerSessionTest and 8 EditProcessorStickerTest, 0 failures) and lint-phase1.log (passed). Review standards: read .harness/loop/POLICIES.md (review sections). Constraints: read .harness/knowledge/reference/constraints-verbatim.md and check the diff against EVERY entry; a violation is a blocking finding. Also CLAUDE.md rules (one class per file incl. tests, KDoc on everything, README follows code).
+
+Task: stickers model (`Sticker`, `EditSettings.stickers`/`canAddSticker`/MAX_STICKERS=20), EditSession actions (add/delete/duplicate/flip each one undo entry; add/duplicate refused at 20; gestures coalesce via preview/commit), `StickerPictures` fun interface, EditProcessor draws stickers first after the crop cut (order stickers, crop, turns, flips, filter, sliders), same output size, 1:1 checkerboard exact, no stickers => identical output.
+
+DoD criteria cited (quoted): 
+12: Undo takes back sticker actions one at a time...an add, a delete, a duplicate, a flip, and one whole drag, pinch or handle pull each count as one action; selecting is not an action. 
+13 (session half): at most 20 stickers; a 21st add or duplicate adds nothing. 
+15: A sticker is part of the photo: a crop can cut it off, and turning or flipping the photo turns or flips the sticker with it. 
+16: Filters and colour sliders colour the stickers too. 
+18 (processor half): Done puts stickers into the saved picture at the same resolution as the rest of the saved photo, from the sticker pictures themselves; output size equal; 1-px checkerboard 1:1 pixel for pixel (±1). 
+21 (data half): EditSettings and the sticker value type hold no selection field.
+Removals section: none (no removals this run).
+
+Report findings classed blocking / non-blocking with file:line. Focus on correctness bugs (rotation about centre, crop offset, alpha blending, bitmap recycling/memory on a 32-bit phone), test strength (could the tests pass with a wrong implementation?), and constraint violations.
