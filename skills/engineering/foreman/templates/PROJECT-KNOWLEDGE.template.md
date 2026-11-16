@@ -5,6 +5,11 @@
 >
 > This file is the only mechanism by which run *n+1* starts smarter than run *n*. Everything in it is
 > split by one question: **if a Worker ignored this, would the result be wrong?**
+>
+> This is the **hand-written** form a new repository starts with. Once a Dreaming Pass has moved the
+> Knowledge into entries (`lessons/`, `episodes/`, `solutions/`; ADR-050), this file is **generated** from
+> them and nobody edits it, the engine included: a Constraint is then filed as a draft entry through
+> Foreman-Knowledge's `knowledge.py add` (ADR-051).
 
 ## Constraints
 

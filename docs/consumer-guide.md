@@ -151,6 +151,12 @@ Practically:
 - Don't create an empty one. No domain rules means no file — a stub is clutter that every iteration reads.
 - Don't put general stack knowledge here ("Android 13 changed notification permissions"). That is not truth about *your* project, nothing in your repo can verify it, and it goes stale with nothing to correct it — see [ADR-019](./adr/ADR-019-knowledge-stratification-and-ratchet.md).
 
+### Foreman-Knowledge, if you use it
+
+Foreman can also read **Organisation Knowledge** — your own rules and stack lessons that hold in every repository — from a clone of Foreman-Knowledge ([ADR-050](./adr/ADR-050-dreaming-lives-in-foreman-knowledge-and-curates-knowledge-out-of-band.md)). The first time `/foreman` runs it asks for the clone's path and remembers it in `~/.foreman/config.json` (`knowledge_path`). On every launch it fetches the clone, pins the commit at `origin/main` — only what you merged — and copies its entries, schema and scripts into `.harness/org/`, which git ignores and the engine cannot write. The run's page names the commit.
+
+From then on each Worker Brief carries every Constraint plus the entries whose triggers match the files the task will touch, or the error it failed with, through Foreman-Knowledge's `knowledge.py` and nothing else ([ADR-051](./adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md)). This needs Python 3; `/foreman` checks for it and asks before installing it. Once a Dreaming Pass has moved your repository's Knowledge into entries (`.harness/knowledge/lessons/`, `episodes/`, `solutions/`), `PROJECT.md` is **generated** — do not edit it by hand; change an entry, or let `/dream` do it — and a run started without `.harness/org/` refuses to start, because nothing else can read those entries. With it, the Runtime also refuses to start a Worker whose Brief lacks a Constraint, the recalled entries, or the `Proof:` of a criterion it cites, and a Worker's compile check fails on a line it added that breaks a learned rule with a check, such as a trailing lambda ([ADR-052](./adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md)). Without Foreman-Knowledge, everything works as described above.
+
 ## 5. While the loop runs
 
 Nothing is required from you. There are exactly six ways a run ends, and `run.ps1` exits with a distinct code for each — the codes are the contract for scripted or CI invocation:
@@ -207,7 +213,7 @@ git merge loop/<prd-slug>
 
 The three-dot form is deliberate: it diffs the branch against the point it diverged from, so unrelated commits landing on your default branch meanwhile don't pollute the review.
 
-**What the run knew was still wrong** is recorded as **Constraints** in `.harness/knowledge/PROJECT.md` — defects the engine found and did not fix, because they were out of scope, because a review finding was filed rather than resolved, or because you deferred them. A Constraint is carried verbatim into every Worker Brief and checked against every diff, so a later run does not reproduce the defect. Each is written as an instruction (*"never do X here, because Y"*) and cites `file:line`. Prune one once it is resolved — a stale Constraint misleads worse than a missing one.
+**What the run knew was still wrong** is recorded as **Constraints** in `.harness/knowledge/PROJECT.md` (or, once your Knowledge is kept as entries, as Constraint entries filed through `knowledge.py add`, which regenerates `PROJECT.md`) — defects the engine found and did not fix, because they were out of scope, because a review finding was filed rather than resolved, or because you deferred them. A Constraint is carried verbatim into every Worker Brief and checked against every diff, so a later run does not reproduce the defect. Each is written as an instruction (*"never do X here, because Y"*) and cites `file:line`. Prune one once it is resolved — a stale Constraint misleads worse than a missing one.
 
 Separately, `.harness/ISSUES.md` is the **Issues Report**: regenerated every iteration for you, not for the engine, listing what is stuck — abandoned tasks, queued decisions, and `human` criteria still unsigned. It survives the Cleanup Commit so a stopped run is legible when you come back to it.
 

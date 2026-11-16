@@ -38,15 +38,54 @@ Trim $ARGUMENTS and check, in this order:
   - `--hours <n>` → remember an hour budget (a positive number) for `-MaxHours`;
   - `--iterations <n>` → remember an iteration budget (a positive whole number) for `-MaxIterations`.
 
-  Stop at the first token that is none of these, and continue to step 0b. The remainder is the input for step 3 —
+  Stop at the first token that is none of these, and continue to step 0a. The remainder is the input for step 3 —
   requirement text or a path, exactly as if the flags were not there. A budget flag without a valid
   number is an error: stop and tell the user which flag was malformed.
-- **Anything else** → no flags. Continue to step 0b. The runtime keeps a run-in-progress's mode, and
+- **Anything else** → no flags. Continue to step 0a. The runtime keeps a run-in-progress's mode, and
   starts a new run Collaborative.
 
 An Autonomous run never stops to ask after the DoD approval, so its budgets are the only thing that
 ends it early. When a new run is launched with `--auto` and no `--hours`, tell the user the run is
 bounded only by the default 50 iterations, and that `--hours <n>` adds a wall-clock limit.
+
+## 0a. Pin Foreman-Knowledge into .harness/org/ — every launch, before anything else
+
+A run reaches Knowledge only through Foreman-Knowledge (`Phong-Kaster/Foreman-Knowledge`): its
+Organisation Knowledge entries, the entry schema, and `knowledge.py`, the port every Brief's Constraints
+and recalled entries come from and every new entry is filed through (ADR-050, ADR-051). This step runs
+before anything else, so a question about it comes before any code is written. Skip it for the `mode`
+commands of step 0, as step 0b does.
+
+1. **Find it.** Read `knowledge_path` from `~/.foreman/config.json`. If the file or the key is missing,
+   or `git -C <path> rev-parse --is-inside-work-tree` fails there, ask the user for the path of their
+   Foreman-Knowledge clone. Check the answer the same way, and write it back to `~/.foreman/config.json`
+   as `knowledge_path` (forward slashes, other keys kept). If the user has none, continue without it
+   for this launch and say the run keeps its Knowledge by hand, as before — unless
+   `.harness/knowledge/lessons/`, `episodes/` or `solutions/` exists: that repository's Knowledge is kept
+   as entries and only the port can read it, so the runtime would refuse to start. Say so and stop.
+2. **Python.** Run the `Python 3` entry's `check` from `<SkillDir>/dependencies.json` (`<SkillDir>` as step
+   1 finds it). If it fails, show its `install` command and run it only if the user says yes; without
+   Python, continue as without Foreman-Knowledge (the same exception applies).
+3. **Fetch and pin.** `git -C <path> fetch --quiet origin main`, then `git -C <path> rev-parse origin/main`
+   is the commit this run uses. If the fetch fails (offline), use the `origin/main` already fetched and
+   say so in one line. Never use the clone's working tree or its current branch: only what the human
+   merged into `main` is Organisation Knowledge.
+4. **Materialize.** If that commit has no `skills/dream/scripts/knowledge.py`
+   (`git -C <path> cat-file -e <sha>:skills/dream/scripts/knowledge.py` fails), it predates the port:
+   delete `.harness/org/`, say so, and continue as without it. Otherwise replace `.harness/org/` wholesale
+   with that commit's `entries/`, `schema/` and `skills/dream/scripts/`:
+
+   ```bash
+   rm -rf .harness/org && mkdir -p .harness/org
+   git -C "<path>" archive <sha> entries schema skills/dream/scripts | tar -x -C .harness/org
+   echo <sha> > .harness/org/COMMIT
+   ```
+
+   Then make sure `/.harness/org/` is a line of the file `git rev-parse --git-path info/exclude` names
+   (append it if not), so the copy never enters a commit. The engine is denied writing it.
+5. **Report** the commit in one line (`Foreman-Knowledge @ <sha, 12 characters>`). The runtime prints the
+   same line at start and shows it on the This run tab of `FOREMAN.html`, from `.harness/org/COMMIT`, so
+   the report says which Knowledge the run used. A run resumed by a later launch uses that launch's commit.
 
 ## 0b. Bring Foreman's skills up to date — every launch
 
@@ -165,7 +204,8 @@ Copy `<SkillDir>/ENGINE.md`, `POLICIES.md`, `models.json`, `dependencies.json`, 
 `scripts/run.ps1` (as `.harness/loop/run.ps1`) into `.harness/loop/` at the repository root, overwriting existing
 copies there.
 Never touch `.harness/run/`, `.harness/knowledge/`, or `PRD.md` — those are per-repo runtime state, not part of
-the distributable, and must survive across skill updates untouched.
+the distributable, and must survive across skill updates untouched. `.harness/org/` is step 0a's, not
+part of the distributable either.
 
 ## 3. Resolve the PRD input
 
@@ -331,6 +371,7 @@ path, then summarize it in the conversation from the ledgers it was built from �
 open files to find out what happened:
 
 - the outcome and the reason line;
+- the Foreman-Knowledge commit the run used (`.harness/org/COMMIT`, or none);
 - every assumption in `.harness/run/ASSUMPTIONS.md` (id, the question, what was taken), Tier-3 ones
   first, since each marks DoD criteria that can never make the run `DONE`;
 - every entry in `.harness/run/RECOVERY.md` — what was deleted, snapshotted or pushed, and that each

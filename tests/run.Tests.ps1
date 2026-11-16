@@ -1766,11 +1766,12 @@ Describe "The /foreman skill brings Foreman's skills up to date before every lau
         $Skill | Should Match 'Skip this step for the `mode`'
     }
 
-    It "is reached from step 0 before the runtime is synced" {
+    It "is reached from step 0, after Foreman-Knowledge is pinned (ADR-051), before the runtime is synced" {
+        $zeroA = $Skill.IndexOf('## 0a.')
         $zeroB = $Skill.IndexOf('## 0b.')
         $one = $Skill.IndexOf('## 1. Locate the installed runtime files')
-        ($zeroB -gt 0 -and $zeroB -lt $one) | Should Be $true
-        $Skill | Should Match 'Continue to step 0b'
+        ($zeroA -gt 0 -and $zeroA -lt $zeroB -and $zeroB -lt $one) | Should Be $true
+        $Skill | Should Match 'Continue to step 0a'
     }
 }
 
@@ -3585,5 +3586,462 @@ Describe "run.ps1 sends each Stage only the ENGINE.md sections it uses (ADR-046)
             foreach ($kept in ($AlwaysKept + @($BootstrapBody, $VerifierBody, $RequestsBody))) { $spec.Contains($kept) | Should Be $true }
             $spec.Contains($AutonomousBody) | Should Be $false
         } finally { Remove-TestRepo -TestRepo $repo }
+    }
+}
+
+Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" {
+
+    # Decided by the human, 2026-11-13: Foreman calls knowledge.py's three commands and never reads or
+    # writes the entry format itself. Measured the same day on a copy: `knowledge.py add` on a
+    # hand-written PROJECT.md regenerated it from the one new entry and dropped every earlier
+    # Constraint, so PROJECT.md is denied only where the Knowledge is kept as entries, and a repository
+    # that has entries but no port does not start.
+    $Baseline = Get-Content (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") -Raw | ConvertFrom-Json
+    $Deps = Get-Content (Join-Path $RepoRootDir ".harness/loop/dependencies.json") -Raw | ConvertFrom-Json
+    $Skill = Get-Content (Join-Path $RepoRootDir "skills/engineering/foreman/SKILL.md") -Raw -Encoding UTF8
+    $Spec = Get-Content (Join-Path $RepoRootDir ".harness/loop/ENGINE.md") -Raw -Encoding UTF8
+    $Port = "python -I .harness/org/skills/dream/scripts/knowledge.py"
+
+    function New-KnowledgeRepo([switch]$Entries, [switch]$WithPort) {
+        $repo = New-TestRepo
+        New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+        Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+        New-Item -ItemType Directory -Path (Join-Path $repo ".harness/knowledge") -Force | Out-Null
+        Set-Content -Path (Join-Path $repo ".harness/knowledge/PROJECT.md") -Value "# PROJECT KNOWLEDGE"
+        if ($Entries) { New-Item -ItemType Directory -Path (Join-Path $repo ".harness/knowledge/lessons") -Force | Out-Null }
+        if ($WithPort) {
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/org/skills/dream/scripts") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/org/skills/dream/scripts/knowledge.py") -Value "# port"
+            Set-Content -Path (Join-Path $repo ".harness/org/COMMIT") -Value "5db827a1b2c3d4e5f60718293a4b5c6d7e8f9012"
+        }
+        return $repo
+    }
+
+    function Get-CompiledSettings([string]$repo, [string]$mode) {
+        $argLog = Join-Path $repo "args.txt"
+        $env:FAKE_CLAUDE_ARGLOG = $argLog
+        Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+        $code = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode)
+        Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+        if (-not (Test-Path $argLog)) { return [pscustomobject]@{ Code = $code; Settings = $null } }
+        $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+        return [pscustomobject]@{ Code = $code; Settings = (Get-Content $settingsPath -Raw | ConvertFrom-Json) }
+    }
+
+    $AlwaysDenied = @("Edit(.harness/org/**)", "Write(.harness/org/**)",
+        "Edit(.harness/knowledge/lessons/**)", "Write(.harness/knowledge/lessons/**)",
+        "Edit(.harness/knowledge/episodes/**)", "Write(.harness/knowledge/episodes/**)",
+        "Edit(.harness/knowledge/solutions/**)", "Write(.harness/knowledge/solutions/**)")
+
+    It "grants the engine the three commands, each bound to this repository's Knowledge, and nothing else of the port" {
+        $rules = @($Baseline.entries | ForEach-Object { $_.allow } | Where-Object { "$_" -match 'knowledge\.py' })
+        $rules.Count | Should Be 3
+        ($rules -contains "Bash($Port constraints .harness/knowledge*)") | Should Be $true
+        ($rules -contains "Bash($Port recall .harness/knowledge *)") | Should Be $true
+        ($rules -contains "Bash($Port add .harness/knowledge *)") | Should Be $true
+        @($rules | Where-Object { "$_".Contains('\') }).Count | Should Be 0
+        # Autonomous mode allows every Bash command, and its Deny List must not take the port away.
+        @($Baseline.autonomous.deny | Where-Object { "$_" -match 'python|knowledge' }).Count | Should Be 0
+    }
+
+    It "gives a Worker no new command: the subagent shell guard refuses it the port" {
+        $shell = Join-Path $RepoRootDir ".harness/loop/bin/foreman-subagent-shell.ps1"
+        foreach ($c in @("$Port constraints .harness/knowledge", "$Port add .harness/knowledge .harness/run/drafts/x.md")) {
+            $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Bash"; tool_input = @{ command = $c }; cwd = "D:/consumer"; agent_type = "loop-worker" }
+            $errFile = [System.IO.Path]::GetTempFileName()
+            $null = ($hook | ConvertTo-Json -Depth 5 -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File $shell 2> $errFile
+            $LASTEXITCODE | Should Be 2
+            Remove-Item $errFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "denies writing .harness/org/ and the entry folders in both Run Modes, but leaves a hand-written PROJECT.md to the engine" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-KnowledgeRepo
+            try {
+                $r = Get-CompiledSettings $repo $mode
+                $r.Settings | Should Not BeNullOrEmpty
+                foreach ($rule in $AlwaysDenied) { ($r.Settings.permissions.deny -contains $rule) | Should Be $true }
+                ($r.Settings.permissions.deny -contains "Write(.harness/knowledge/PROJECT.md)") | Should Be $false
+                ($r.Settings.permissions.deny -contains "Edit(.harness/knowledge/PROJECT.md)") | Should Be $false
+            } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "denies PROJECT.md once the Knowledge is kept as entries and the port is there, in both Run Modes" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-KnowledgeRepo -Entries -WithPort
+            try {
+                $r = Get-CompiledSettings $repo $mode
+                $r.Settings | Should Not BeNullOrEmpty
+                ($r.Settings.permissions.deny -contains "Edit(.harness/knowledge/PROJECT.md)") | Should Be $true
+                ($r.Settings.permissions.deny -contains "Write(.harness/knowledge/PROJECT.md)") | Should Be $true
+                foreach ($rule in $AlwaysDenied) { ($r.Settings.permissions.deny -contains $rule) | Should Be $true }
+                if ($mode -eq "Collaborative") {
+                    @($r.Settings.permissions.allow | Where-Object { "$_" -match 'knowledge\.py' }).Count | Should Be 3
+                }
+            } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "refuses to start a repository whose Knowledge is kept as entries when .harness/org/ has no port" {
+        $repo = New-KnowledgeRepo -Entries
+        try {
+            $r = Get-CompiledSettings $repo "Collaborative"
+            $r.Code | Should Be 4
+            $r.Settings | Should BeNullOrEmpty
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match 'Launch through /foreman'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "lets a Worker and a Reviewer open recalled entries, never the port, the schema or PROJECT.md" {
+        $guard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-read-guard.ps1"
+        function Test-Read([string]$agent, [string]$path) {
+            $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Read"; tool_input = @{ file_path = "D:/consumer/$path" }; cwd = "D:/consumer"; agent_type = $agent }
+            $errFile = [System.IO.Path]::GetTempFileName()
+            $null = ($hook | ConvertTo-Json -Depth 5 -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File $guard 2> $errFile
+            $code = $LASTEXITCODE
+            Remove-Item $errFile -Force -ErrorAction SilentlyContinue
+            return $code
+        }
+        foreach ($p in @(".harness/knowledge/lessons/enum-when.md", ".harness/knowledge/episodes/e.md",
+                         ".harness/knowledge/solutions/s.md", ".harness/org/entries/code-style/kotlin-no-trailing-lambda.md")) {
+            Test-Read "loop-worker" $p | Should Be 0
+            Test-Read "loop-reviewer" $p | Should Be 0
+        }
+        foreach ($p in @(".harness/org/skills/dream/scripts/knowledge.py", ".harness/org/schema/knowledge-entry.md",
+                         ".harness/knowledge/PROJECT.md", ".harness/knowledge/dreaming/2026-11-13.md")) {
+            Test-Read "loop-worker" $p | Should Be 2
+        }
+    }
+
+    It "names the Foreman-Knowledge commit the run used, at start and on the This run tab" {
+        $repo = New-KnowledgeRepo -WithPort
+        try {
+            Copy-PageTemplate $repo
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-Page", "-NoOpenEscalation") | Should Be 0
+            (Get-Content (Join-Path $repo "FOREMAN.html") -Raw -Encoding UTF8) | Should Match '<dd>5db827a1b2c3</dd>'
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            (Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw) | Should Match 'Knowledge: Foreman-Knowledge @ 5db827a1b2c3d4e5f60718293a4b5c6d7e8f9012'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "declares Python 3 as one of Foreman's own tools, checked for version 3.7 or later, installed only on a yes" {
+        $py = @($Deps.foreman | Where-Object { $_.name -eq 'Python 3' })
+        $py.Count | Should Be 1
+        $py[0].check | Should Match '^python -c '
+        $py[0].check | Should Match 'version_info < \(3, 7\)'
+        $py[0].auto | Should Be $false
+        $py[0].install | Should Match 'winget install'
+    }
+
+    It "has /foreman pin Foreman-Knowledge into .harness/org/ first, from origin/main, excluded from git" {
+        $zeroA = $Skill.IndexOf('## 0a. Pin Foreman-Knowledge'); $zeroB = $Skill.IndexOf("## 0b. Bring Foreman's skills up to date")
+        ($zeroA -gt 0 -and $zeroA -lt $zeroB) | Should Be $true
+        $section = $Skill.Substring($zeroA, $zeroB - $zeroA)
+        $section | Should Match '~/\.foreman/config\.json'
+        $section | Should Match '`knowledge_path`'
+        $section | Should Match 'ask the user for the path'
+        $section | Should Match 'rev-parse origin/main'
+        $section | Should Match 'archive <sha> entries schema skills/dream/scripts'
+        $section | Should Match '\.harness/org/COMMIT'
+        $section | Should Match 'info/exclude'
+        $Skill | Should Match 'continue to step 0a'
+    }
+
+    It "has the engine take Constraints, recall and new entries from the port, and keep today's behaviour without it" {
+        $Spec | Should Match ([regex]::Escape("$Port constraints .harness/knowledge"))
+        $Spec | Should Match ([regex]::Escape(".harness/org/entries --paths"))
+        $Spec | Should Match ([regex]::Escape("$Port add .harness/knowledge <draft>"))
+        $Spec | Should Match 'otherwise every\s+Constraint in `\.harness/knowledge/PROJECT\.md`'
+        $Spec | Should Match '--error-file'
+    }
+}
+
+Describe "A Worker is dispatched only with a complete Brief, and its compile step runs the learned checks (ADR-052)" {
+
+    # Foreman-Proving-Ground, Calculator run, 2026-11-13: 0 of 12 Worker Briefs had a Recalled knowledge
+    # section, 8 of 12 held none of the repository's 8 Constraints, T-002 went back from review for a
+    # rule its Brief did not carry, and the Verifier opened T-004 because the Worker's tests asserted
+    # other cases than the criterion's Proof. CalculatorKeypad.kt reached review with 5 trailing lambdas.
+    $BriefGuard = Join-Path $RepoRootDir ".harness/loop/bin/foreman-brief-guard.ps1"
+    $CompileScript = Join-Path $RepoRootDir ".harness/loop/bin/foreman-compile.ps1"
+    $Utf8 = New-Object System.Text.UTF8Encoding $false
+    $Dash = [string][char]0x2014; $Minus = [string][char]0x2212; $Times = [string][char]0xD7
+
+    # The port's real output, served by a stand-in for python, so the suite needs no Python.
+    $Constraints = @(
+        "- **Never** pass a lambda after the closing parenthesis; name it inside them $Dash evidence: ``CalculatorKeypad.kt``",
+        "- Every function and class carries KDoc with ``@author Phong-Kaster``, because review sends back",
+        "  any declaration that lacks it.") -join "`n"
+    $Dod = @(
+        "# Definition of Done",
+        "<!-- 1. [machine] An example in the template's comment.",
+        "     Proof: never cited, never required -->",
+        "## Acceptance Criteria",
+        "### Behaviour",
+        "3. [machine] Adding and subtracting give the right answer, including negative answers.",
+        "   Proof: ``CalculatorEngineTest`` presses ``1.5 + 2.25 =`` and reads ``3.75``, and ``2 $Minus 5 =``",
+        "   and reads ``-3``, through ``CalculatorEngine.press``.",
+        "",
+        "4. [machine] Answers never end in a trailing zero.",
+        "   Proof: ``6 $Times 2 =`` shows ``12``.",
+        "## Removals",
+        "R1. [machine] The demo Home screen is gone.",
+        "    Proof: ``HomeFragment`` appears nowhere under app/src",
+        "## Verification Evidence Required",
+        "| 3 | machine | Proof: not a criterion's | n/a |") -join "`n"
+
+    function New-PythonShim([string[]]$checkOut = @(), [int]$checkExit = 0) {
+        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ("pyshim-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir "constraints.txt"), $Constraints + "`n", $Utf8)
+        [System.IO.File]::WriteAllText((Join-Path $dir "check.txt"), (($checkOut -join "`r`n") + "`r`n"), $Utf8)
+        Set-Content -Path (Join-Path $dir "check-exit.txt") -Value "$checkExit" -Encoding ascii
+        Set-Content -Path (Join-Path $dir "python.cmd") -Encoding ascii -Value @(
+            "@echo off",
+            "echo %*>>""%~dp0calls.txt""",
+            "if ""%3""==""check"" goto check",
+            "type ""%~dp0constraints.txt""",
+            "exit /b 0",
+            ":check",
+            "type ""%~dp0check.txt""",
+            "set /p CODE=<""%~dp0check-exit.txt""",
+            "exit /b %CODE%")
+        return $dir
+    }
+
+    function New-PortRepo([switch]$WithPort, [switch]$WithDod) {
+        $r = Join-Path ([System.IO.Path]::GetTempPath()) ("brief-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path (Join-Path $r ".harness/loop/bin") -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $r ".harness/knowledge") -Force | Out-Null
+        Copy-Item $BriefGuard (Join-Path $r ".harness/loop/bin/") -Force
+        Copy-Item $CompileScript (Join-Path $r ".harness/loop/bin/") -Force
+        if ($WithPort) {
+            New-Item -ItemType Directory -Path (Join-Path $r ".harness/org/skills/dream/scripts") -Force | Out-Null
+            Set-Content -Path (Join-Path $r ".harness/org/skills/dream/scripts/knowledge.py") -Value "# port"
+        }
+        if ($WithDod) {
+            New-Item -ItemType Directory -Path (Join-Path $r ".harness/run") -Force | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $r ".harness/run/DoD.md"), $Dod, $Utf8)
+        }
+        return $r
+    }
+
+    function Invoke-BriefGuard([string]$repo, [string]$shim, [string]$agent, [string]$prompt, [string]$tool = "Agent") {
+        $hook = @{ hook_event_name = "PreToolUse"; tool_name = $tool; cwd = $repo
+                   tool_input = @{ description = "T-002"; prompt = $prompt; subagent_type = $agent } }
+        # The hook input goes in as UTF-8 bytes and stderr comes back raw, as Claude Code sends and reads
+        # them: a PowerShell pipe would re-encode the dashes and wrap stderr at the console's width.
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = "powershell.exe"
+        $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"" + (Join-Path $repo ".harness/loop/bin/foreman-brief-guard.ps1") + "`""
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        $psi.StandardErrorEncoding = $Utf8; $psi.StandardOutputEncoding = $Utf8
+        $psi.EnvironmentVariables["PATH"] = "$shim;" + $env:PATH
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $stdout = $p.StandardOutput.ReadToEndAsync(); $stderr = $p.StandardError.ReadToEndAsync()
+        $bytes = $Utf8.GetBytes(($hook | ConvertTo-Json -Depth 5 -Compress))
+        $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()
+        $p.WaitForExit()
+        return [pscustomobject]@{ Exit = $p.ExitCode; Err = $stderr.Result }
+    }
+
+    # A Brief the way WORKER-BRIEF.template.md lays it out, with the port's output pasted and the Proof
+    # quoted, its lines wrapped differently from DoD.md: whitespace is folded before comparing.
+    function New-Brief([switch]$NoSecondConstraint, [switch]$NoRecalled, [switch]$EmptyRecalled, [switch]$NoProof, [string]$Cites = "DoD 3") {
+        $b = @("# WORKER BRIEF - T-002", "", "## Your task", "", "Make the engine add and subtract decimals.", "",
+               "## DoD criteria this task cites", "", "- **${Cites}:** Adding and subtracting give the right answer.")
+        if (-not $NoProof) {
+            $b += "  Proof: ``CalculatorEngineTest`` presses ``1.5 + 2.25 =`` and reads ``3.75``,"
+            $b += "  and ``2 $Minus 5 =`` and reads ``-3``, through ``CalculatorEngine.press``."
+        }
+        $b += @("", "## Constraints (binding, copied verbatim)", "",
+                "- **Never** pass a lambda after the closing parenthesis; name it inside them $Dash evidence: ``CalculatorKeypad.kt``")
+        if (-not $NoSecondConstraint) {
+            $b += "- Every function and class carries KDoc with ``@author Phong-Kaster``, because review sends back any declaration that lacks it."
+        }
+        if (-not $NoRecalled) {
+            $b += @("", "## Recalled knowledge", "")
+            if (-not $EmptyRecalled) { $b += "- ``.harness/org/entries/code-style/kotlin-no-trailing-lambda.md`` $Dash lesson $Dash No trailing lambdas (matched: path app/src/main/java/x/CalculatorKeypad.kt)" }
+        }
+        $b += @("", "## Report back", "", "A manifest, not a payload.")
+        return ($b -join "`n")
+    }
+
+    It "lets a complete Worker Brief through" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
+        try {
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief)
+            $r.Err | Should BeNullOrEmpty
+            $r.Exit | Should Be 0
+            (Get-Content (Join-Path $shim "calls.txt") -Raw) | Should Match '^-I \.harness/org/skills/dream/scripts/knowledge\.py constraints \.harness/knowledge'
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses a Brief missing a Constraint, and names the one missing" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
+        try {
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoSecondConstraint)
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'Constraints: 1 of 2 are not in the Brief verbatim'
+            $r.Err | Should Match '\(2\) Every function and class carries KDoc'
+            $r.Err | Should Not Match '\(1\) \*\*Never\*\*'
+            $r.Err | Should Match 'knowledge\.py constraints \.harness/knowledge'
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses a Brief with no Recalled knowledge section, or an empty one" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
+        try {
+            foreach ($brief in @((New-Brief -NoRecalled), (New-Brief -EmptyRecalled))) {
+                $r = Invoke-BriefGuard $repo $shim "loop-worker" $brief
+                $r.Exit | Should Be 2
+                $r.Err | Should Match 'Recalled knowledge: the Brief has no "## Recalled knowledge" section, or it is empty'
+                $r.Err | Should Match 'knowledge\.py recall \.harness/knowledge --org \.harness/org/entries --paths'
+                $r.Err | Should Not Match 'Constraints:'
+            }
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses a Brief that cites a criterion without quoting its Proof, and quotes the Proof it needs" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
+        try {
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoProof)
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'DoD 3: the Brief cites it but does not quote its Proof'
+            $r.Err.Contains("and reads ``-3``, through ``CalculatorEngine.press``.") | Should Be $true
+            # A range cites every criterion in it; DoD 4's Proof is not in the Brief, DoD 3's is.
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -Cites "DoD 3-4")
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'DoD 4: the Brief cites it'
+            $r.Err | Should Not Match 'DoD 3: the Brief cites it'
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" ((New-Brief) + "`nAlso keep DoD R1 in mind.")
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'DoD R1: the Brief cites it'
+            $r.Err | Should Match 'HomeFragment'
+            # A criterion only the template's comment holds, and one DoD.md does not have, require nothing.
+            (Invoke-BriefGuard $repo $shim "loop-worker" ((New-Brief) + "`nSee DoD 1 and DoD 99.")).Exit | Should Be 0
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "names every gap at once" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
+        try {
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoSecondConstraint -NoRecalled -NoProof)
+            $r.Exit | Should Be 2
+            $r.Err | Should Match '1\. Constraints:'
+            $r.Err | Should Match '2\. Recalled knowledge:'
+            $r.Err | Should Match '3\. DoD 3:'
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "ignores every dispatch that is not a Worker's, and every other tool" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
+        try {
+            foreach ($agent in @("loop-reviewer", "loop-analyst", "general-purpose", "")) {
+                (Invoke-BriefGuard $repo $shim $agent "Review T-002. DoD 3.").Exit | Should Be 0
+            }
+            (Invoke-BriefGuard $repo $shim "loop-worker" "anything" "Read").Exit | Should Be 0
+            (Test-Path (Join-Path $shim "calls.txt")) | Should Be $false
+            # Task is the Agent tool's older name, and is checked the same way.
+            (Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoRecalled) "Task").Exit | Should Be 2
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "does nothing where .harness/org/ holds no port" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithDod
+        try {
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" "Write the calculator. DoD 3."
+            $r.Exit | Should Be 0
+            $r.Err | Should BeNullOrEmpty
+            (Test-Path (Join-Path $shim "calls.txt")) | Should Be $false
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "is wired after the foreground hook on Agent|Task in both Run Modes, with forward slashes" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+                $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                $entry = @($settings.hooks.PreToolUse | Where-Object { $_.matcher -eq "Agent|Task" })
+                $entry.Count | Should Be 1
+                $commands = @($entry[0].hooks | ForEach-Object { $_.command })
+                $commands.Count | Should Be 2
+                $commands[1] | Should Match 'bin/foreman-brief-guard\.ps1'
+                $commands[1].Contains('\') | Should Be $false
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    function Invoke-CompileWithShim([string]$repo, [string]$shim) {
+        $oldPath = $env:PATH
+        Push-Location $repo
+        try {
+            $env:PATH = "$shim;$oldPath"
+            $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-compile.ps1") -Module app 2>&1
+            return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = ($out -join "`n") }
+        } finally { $env:PATH = $oldPath; Pop-Location }
+    }
+    function Set-FakeGradle([string]$repo, [int]$exitCode) {
+        Set-Content -Path (Join-Path $repo "gradlew.bat") -Encoding ascii -Value @("@echo off", "echo BUILD SUCCESSFUL in 2s", "exit /b $exitCode")
+    }
+
+    It "runs the port's check after a passing compile, and a broken learned rule fails the step with its lines" {
+        $shim = New-PythonShim -checkOut @(
+            "app/src/main/java/x/CalculatorKeypad.kt:41: [kotlin-no-trailing-lambda] a lambda after the closing parenthesis",
+            "1 violation(s) in lines you added: fix them, then run the compile check again.") -checkExit 1
+        $repo = New-PortRepo -WithPort
+        try {
+            Set-FakeGradle $repo 0
+            $r = Invoke-CompileWithShim $repo $shim
+            $r.Exit | Should Be 1
+            $r.Out | Should Match 'CalculatorKeypad\.kt:41: \[kotlin-no-trailing-lambda\]'
+            $r.Out | Should Match 'knowledge check FAILED \(exit 1\)'
+            $r.Out | Should Not Match 'compile check passed'
+            (Get-Content (Join-Path $shim "calls.txt") -Raw).Trim() | Should Be "-I .harness/org/skills/dream/scripts/knowledge.py check .harness/knowledge --org .harness/org/entries --repo ."
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "passes when the check passes, and runs no check after a failed compile or without the port" {
+        $shim = New-PythonShim -checkExit 0
+        $repo = New-PortRepo -WithPort
+        $bare = New-PortRepo
+        try {
+            Set-FakeGradle $repo 0
+            $r = Invoke-CompileWithShim $repo $shim
+            $r.Exit | Should Be 0
+            $r.Out | Should Match 'compile check passed'
+            @(Get-Content (Join-Path $shim "calls.txt")).Count | Should Be 1
+            Set-FakeGradle $repo 1
+            $r = Invoke-CompileWithShim $repo $shim
+            $r.Exit | Should Be 1
+            $r.Out | Should Match 'compile check FAILED'
+            @(Get-Content (Join-Path $shim "calls.txt")).Count | Should Be 1
+            Set-FakeGradle $bare 0
+            (Invoke-CompileWithShim $bare $shim).Exit | Should Be 0
+            @(Get-Content (Join-Path $shim "calls.txt")).Count | Should Be 1
+        } finally { Remove-Item $repo, $bare, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "has the Brief quote each Proof and the Worker write the Proof's cases first, and the engine name the port's four commands" {
+        $template = Get-Content (Join-Path $RepoRootDir ".harness/loop/templates/WORKER-BRIEF.template.md") -Raw -Encoding UTF8
+        $template | Should Match '(?m)^  Proof: '
+        $worker = Get-Content (Join-Path $RepoRootDir ".harness/loop/agents/loop-worker.md") -Raw -Encoding UTF8
+        $worker | Should Match 'Proof'
+        $worker | Should Match 'tests? (for|of) those exact'
+        $spec = Get-Content (Join-Path $RepoRootDir ".harness/loop/ENGINE.md") -Raw -Encoding UTF8
+        $spec | Should Match 'four commands'
+        $spec | Should Match 'foreman-brief-guard\.ps1'
     }
 }

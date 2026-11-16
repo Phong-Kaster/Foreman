@@ -111,11 +111,11 @@ Rules for `STATUS.md`:
 If `.harness/run/` does not exist, this invocation is the Bootstrap. Do not implement anything. Instead:
 
 1. Read `PRD.md`. If it is missing: `FAILED`.
-2. Inspect the repository: build system, language, structure, existing conventions, `CLAUDE.md`, READMEs, CI config. These are sources — never edit them. **Classify it** as a **template** — a scaffold whose features are demonstrations (typically one initial commit, "skeleton", "template" or "sample" in its names or docs, placeholder content) — or a **product**, whose features real users rely on. Record the class and its evidence in `.harness/knowledge/PROJECT.md`; it decides the Removals below.
+2. Inspect the repository: build system, language, structure, existing conventions, `CLAUDE.md`, READMEs, CI config. These are sources — never edit them. **Classify it** as a **template** — a scaffold whose features are demonstrations (typically one initial commit, "skeleton", "template" or "sample" in its names or docs, placeholder content) — or a **product**, whose features real users rely on. Record the class and its evidence in `.harness/knowledge/PROJECT.md` (in a `reference/` topic where `PROJECT.md` is generated, §6.10); it decides the Removals below.
 
-   **Then read `.harness/loop/dependencies.json`'s `consumer` entries for the repository's stack.** In an Android app, Roborazzi is the default UI check (ADR-036; read `.harness/loop/packs/android/roborazzi.md`). If the build lacks the `default` entries, adding them is the first task of the first Phase, without asking: the human made them Foreman's standing toolchain (2026-10-05), so they are not an approval item at the DoD gate. Record them in `PROJECT.md`. Only a `PRD.md` or `DOMAIN.md` that forbids new dependencies overrides this, and an entry that is not `default` is proposed in the DoD like any other change. Every screen a criterion names gets a Roborazzi test that drives it to the state the criterion names. You judge its first image yourself, then commit it as the baseline, and `verifyRoborazzi<Variant>` joins the test commands of every Iteration. Earned by Calendar-Note `loop/music-player-v3`, where 12 screen criteria could be driven only at the Verifier gate, on an emulator, because the phone was in use, and the 2026-10-05 spike on the same app, which caught an injected contrast defect on the JVM in 21 s.
+   **Then read `.harness/loop/dependencies.json`'s `consumer` entries for the repository's stack.** In an Android app, Roborazzi is the default UI check (ADR-036; read `.harness/loop/packs/android/roborazzi.md`). If the build lacks the `default` entries, adding them is the first task of the first Phase, without asking: the human made them Foreman's standing toolchain (2026-10-05), so they are not an approval item at the DoD gate. Record them where the class goes. Only a `PRD.md` or `DOMAIN.md` that forbids new dependencies overrides this, and an entry that is not `default` is proposed in the DoD like any other change. Every screen a criterion names gets a Roborazzi test that drives it to the state the criterion names. You judge its first image yourself, then commit it as the baseline, and `verifyRoborazzi<Variant>` joins the test commands of every Iteration. Earned by Calendar-Note `loop/music-player-v3`, where 12 screen criteria could be driven only at the Verifier gate, on an emulator, because the phone was in use, and the 2026-10-05 spike on the same app, which caught an injected contrast defect on the JVM in 21 s.
 3. **Fan out for analysis, converge to a single author.** For any PRD beyond a couple of tasks, dispatch parallel analysis subagents — one surveying conventions and structure, one proposing DoD criteria, one proposing a task decomposition, one independently critiquing that decomposition (missing tasks, wrong dependencies, tasks not shaped as observable behavior) **and the DoD's Verification Classes** (a criterion classed `machine` that only a person could judge, or a user-facing capability with no `human` criterion at all), and one **conflict analysis** mapping each candidate task to the files it would touch **and proposing a Model Tier per task** (ADR-013, criteria in `POLICIES.md`). The critique role also sanity-checks tier assignments, not only the decomposition — a task misclassified as Fast by the role that proposed it would defeat the point of arm's-length judgment. All fan-out analysis roles dispatch as the read-only **analyst** role defined in `.harness/loop/agents/` (it has no write, edit or shell access, because it proposes and you alone author), and all of them run at the **Capable** tier, being review/planning work. They propose. **You alone write** `DoD.md`, `PLAN.md` and the task files. Never let two contexts author the plan: neither would see the whole, so neither could establish the dependency graph that everything else depends on.
-4. If `.harness/knowledge/` does not exist, create `.harness/knowledge/PROJECT.md` from the template: Constraints, verified build/test/lint commands (run them to verify where capabilities allow), and the Reference index. Architecture conventions and environmental facts go in topic files under `.harness/knowledge/reference/` (`POLICIES.md`, Knowledge Layout).
+4. If `.harness/knowledge/` does not exist, create `.harness/knowledge/PROJECT.md` from the template: Constraints, verified build/test/lint commands (run them to verify where capabilities allow), and the Reference index. Architecture conventions and environmental facts go in topic files under `.harness/knowledge/reference/` (`POLICIES.md`, Knowledge Layout). A new repository's Knowledge starts hand-written even when `.harness/org/` exists: never create `lessons/`, `episodes/` or `solutions/` yourself. Its first Dreaming Pass moves it into entries (ADR-050); from then on `PROJECT.md` is generated and §6.10 says how you record.
 5. Create the Loop Branch: `loop/<prd-slug>` from current HEAD.
 6. Generate `.harness/run/` from `.harness/loop/templates/`:
    - `DoD.md` — testable acceptance criteria derived from the PRD. This is the exam the whole run will be
@@ -199,7 +199,8 @@ This file is read exactly once, right here, at the start of the Iteration — ne
 Read `.harness/run/RESUME.md` first: it names the current Stage, the next Phase's tasks with their Declared File Scopes, the queued-decision count, abandoned task ids, the verified build/test commands, and the **resolved Model Tier identifiers** you dispatch with. Then read only what it does not cover:
 
 - the task files **of the current Phase only** — never completed tasks, never future ones
-- `.harness/knowledge/PROJECT.md`: its Constraints and its Reference **index**. Open a topic under
+- `.harness/knowledge/PROJECT.md`: its Constraints, its Reference **index** and, when it is generated, its
+  Knowledge index. Open a topic under
   `.harness/knowledge/reference/` only when a task of this Phase touches it (ADR-040)
 - `DoD.md` **only if** you are the Verifier (§11). Otherwise `RESUME.md` quotes the criteria this Phase
   cites; if one is missing there, find it in `DoD.md` with Grep by its number — never read the file whole
@@ -209,7 +210,8 @@ Do **not** read `HISTORY.md`, `AMENDMENTS.md`, the capability ledgers, or anythi
 
 **Before you dispatch anything, check the knowledge layout** (`POLICIES.md`, Knowledge Layout; ADR-040).
 If `PROJECT.md` still holds Reference text rather than an index, or a topic file sits directly under
-`.harness/knowledge/` (anything but `PROJECT.md`, `DOMAIN.md` and `capabilities.json`), move
+`.harness/knowledge/` (anything but `PROJECT.md`, `DOMAIN.md`, `capabilities.json` and what Dreaming keeps
+there: `repository.md`, `dreaming.json`, and the `lessons/`, `episodes/`, `solutions/`, `dreaming/` folders), move
 it into `.harness/knowledge/reference/` now, in this Iteration's checkpoint; an `ISSUES.md` there moves to
 `.harness/ISSUES.md` instead. A subagent cannot read it
 where it is: the read guard allows it only `reference/` and `DOMAIN.md`.
@@ -243,15 +245,36 @@ For each task in the Phase, dispatch one Worker subagent with a **Worker Brief**
 - its **Declared File Scope** — the files it may write, and the instruction that writing outside it is a violation
 - the **status** of other tasks (complete / in progress / abandoned) — never their content, never their implementation reasoning
 - **pointers** to interfaces earlier Phases created ("task 2 created `SettingsRepository` in `data/SettingsRepository.kt`; read it if you need it") rather than the code itself
-- **every Constraint from `.harness/knowledge/PROJECT.md`, verbatim** (ADR-016). Not filtered, not
+- **every Constraint, verbatim** (ADR-016): when `.harness/org/` exists, the whole output of
+  `python -I .harness/org/skills/dream/scripts/knowledge.py constraints .harness/knowledge`; otherwise every
+  Constraint in `.harness/knowledge/PROJECT.md`. Not filtered, not
   summarised, not judged relevant — you do not get to decide which traps a Worker needs. That judgement
   is exactly what shipped a delete icon rendered invisible against its own background, one commit after
   the trap had been written down correctly.
+- when `.harness/org/` exists, the **recalled knowledge**: the whole output of `python -I
+  .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge --org .harness/org/entries --paths
+  <every file of its Declared File Scope>`, with `--error-file <the failing output under .harness/run/evidence/>`
+  on a re-dispatch, plus the path of any entry in `PROJECT.md`'s Knowledge index whose `tasks` names this
+  kind of work. The Worker opens an entry only when it applies. Earned on Kanso (ADR-051): the same
+  `'when' expression must be exhaustive` failure came back after HSL, CURVES and LIGHTNESS, each Worker
+  meeting it fresh, while its 34 KB `PROJECT.md` reached every Brief whole
 - the task's **Follow** list, copied from its task file
 - the **paths** of the reference topics this task touches (`.harness/knowledge/reference/<topic>.md`), from
   `PROJECT.md`'s index — those you may filter, and the Worker reads them itself
-- the **text** of every DoD criterion the task cites, quoted — never a pointer to `DoD.md` (`POLICIES.md`, Worker Standards)
+- the **text** of every DoD criterion the task cites as `DoD N`, quoted **with its `Proof:` line verbatim** — never a pointer to `DoD.md` (`POLICIES.md`, Worker Standards). The Worker writes the Proof's cases as its tests first
 - every open item of `.harness/ISSUES.md` that names a file in its scope, quoted
+
+Lay the Brief out as `.harness/loop/templates/WORKER-BRIEF.template.md` does, never free-form. **Where
+`.harness/org/` exists, the Runtime checks it** (ADR-052): `bin/foreman-brief-guard.ps1` refuses a
+`loop-worker` dispatch whose prompt lacks any Constraint `constraints` prints (whitespace folded), a
+`## Recalled knowledge` section with the output under it, or the Proof of a criterion it cites. The refusal
+lists exactly what is missing: add it and dispatch again. Earned on the Proving Ground's Calculator run
+(2026-11-13): 8 of 12 free-form Briefs held none of the 8 Constraints, none recalled anything, T-002 went
+back from review for a Constraint its Brief lacked, and the Verifier opened T-004 because the Worker tested
+other cases than the Proof's.
+
+The port has **four commands**: `constraints`, `recall` and `add`, which you run, and `check`, which only
+the Worker's compile wrapper runs, on the lines added since `HEAD`, once its code compiles (ADR-052).
 
 That is everything a Worker gets from `.harness/`. The Runtime's read guard refuses a subagent every other
 file there — `DoD.md`, `PLAN.md`, `PROJECT.md`, `ISSUES.md`, the task files, the archive — and rewrites a
@@ -260,7 +283,7 @@ the Worker reading it: the refusal tells the Worker it is in the Brief, so put i
 
 **A task with more than 6 files of scope is dispatched in slices** (`POLICIES.md`, Worker Standards; ADR-039). Cut its Declared File Scope into slices of at most 6 files, production files before the tests that exercise them, and dispatch one fresh Worker per slice, **sequentially**. Each Brief carries the whole task, its slice as the Declared File Scope, `Slice k of n`, and pointers to the files earlier slices wrote. Slices of one task never run concurrently: a later slice reads what an earlier one wrote. Build and test once, after the last slice. A failure is attributed to the slice whose file it names; re-dispatching that slice is one attempt against the task, and the slice's files are reverted first like any Worker scope.
 
-A Worker **holds no git and no test capability**, and one compile check: `bin/foreman-compile.ps1`, which compiles its module's code and unit tests and runs nothing (ADR-044). The Brief writes the command with the repository's absolute path and the module. It edits files, compiles until clean, and reports back. Its report is a **manifest, not a payload**: the files it wrote, the behavior now working, anything it could not do, anything it learned. You read the diff from git — never from the Worker's report.
+A Worker **holds no git and no test capability**, and one compile check: `bin/foreman-compile.ps1`, which compiles its module's code and unit tests and runs nothing (ADR-044); where `.harness/org/` exists it then runs the port's `check`, and a learned rule broken in an added line fails it like a compile error (ADR-052). The Brief writes the command with the repository's absolute path and the module. It edits files, compiles until clean, and reports back. Its report is a **manifest, not a payload**: the files it wrote, the behavior now working, anything it could not do, anything it learned. You read the diff from git — never from the Worker's report.
 
 Dispatch each Worker at its assigned Model Tier, using the identifiers the Resume Block already resolved (falling back to `.harness/loop/models.json` if it does not carry them): Capable for a task classified Capable at planning time, Fast otherwise (`POLICIES.md`, Model Tier Criteria). **Pass the identifier explicitly on every dispatch.** Omitting it makes the subagent inherit the Runtime's `-Model`, which silently voids the whole tier system. You yourself act at the tier the Runtime pinned for this invocation: Fast while orchestrating, Capable when you are the Bootstrap (§5) or `STATE.md` records a DONE-candidate and you are therefore the Verifier (§11). You do not choose this and cannot change it mid-invocation — one model is fixed per invocation. The Reviewer and every bootstrap analysis role you dispatch are **always** Capable regardless of your own tier.
 
@@ -288,7 +311,7 @@ A failure that names no Worker's file — a dependency resolution error, or an i
 
 ## 6.8 Fresh-Context Review
 
-Give the reviewer the **Constraints** list from `.harness/knowledge/PROJECT.md` and require it to check
+Give the reviewer the **Constraints**, the same text every Brief carries (§6.5), and require it to check
 the combined diff against every entry. A Constraint violation is a **blocking** finding, not an opinion:
 it is the one review category comparing against a written rule rather than exercising taste.
 
@@ -307,7 +330,14 @@ Update, in one atomic checkpoint commit (code + `.harness/run/` + `.harness/know
 - `RESUME.md` — regenerated for the next Iteration, including the resolved Model Tier identifiers
 - `HISTORY.md` — one entry for this Iteration
 - `PLAN.md` and `AMENDMENTS.md` if amended
-- `.harness/knowledge/` for operational discoveries: a Constraint in `PROJECT.md`, anything else in its `reference/` topic, with the index kept current
+- `.harness/knowledge/` for operational discoveries: a Constraint in `PROJECT.md`, anything else in its `reference/` topic, with the index kept current.
+  **Where `lessons/`, `episodes/` or `solutions/` exists there, `PROJECT.md` is generated and denied to you**
+  (ADR-051): write a Constraint, Lesson or Episode as a draft in the shape `.harness/org/schema/knowledge-entry.md`
+  gives (`tier: repository`, `author: engine`) under `.harness/run/drafts/`, and file it with
+  `python -I .harness/org/skills/dream/scripts/knowledge.py add .harness/knowledge <draft>`; on `REFUSED`, fix
+  the draft and file it again. Never write an entry, `PROJECT.md` or `.harness/org/` by hand, and never
+  Organisation Knowledge: `/dream org` proposes that. Reference topics are written as before. Earned by
+  Kanso's hand-kept `PROJECT.md`: 34 KB, holding duplicate Constraints that nothing merged (ADR-050)
 - `.harness/ISSUES.md` — updated (§10)
 
 Commit message: first line `loop(phase-<n>): <what a human would call this>` — a plain summary, not a task id list. Body: what each Worker did, evidence for build/test/lint, and amendments made. Successful evidence lives here; `git log` is the execution history.
@@ -358,7 +388,7 @@ Every discovery — build failure, test failure, review finding, hidden dependen
 - **Knowledge update** (operational truth → a topic under `.harness/knowledge/reference/`, listed in
   `PROJECT.md`'s index; `POLICIES.md`, Knowledge Layout). If the discovery is a
   **trap** — something a future Worker could do that would be *wrong* rather than merely untidy — record
-  it as a **Constraint** in that file, with its evidence, **in this same checkpoint**. Not next Phase:
+  it as a **Constraint** (§6.10 says where), with its evidence, **in this same checkpoint**. Not next Phase:
   the run that produced this rule had a one-commit window between writing the trap down and violating it.
 - **Retry** (only when the probability of success has increased — new information, new approach; never identical retries)
 - **Queued decision** (Tier 2/3, missing information, capability needed)
@@ -391,7 +421,7 @@ Abandonment is not failure of the run. It is how the loop keeps making progress 
 - count of queued decisions, and which tasks they block
 - abandoned and unreachable task ids
 - the verified build / test / lint commands
-- the **text** of every DoD criterion the next Phase's tasks cite, quoted, so the next Iteration can write its Briefs without opening `DoD.md` (ADR-040)
+- the **text** of every DoD criterion the next Phase's tasks cite, quoted with its `Proof:` line, so the next Iteration can write its Briefs without opening `DoD.md` (ADR-040)
 - every open item of `.harness/ISSUES.md` that names a file in the next Phase's scopes, quoted
 - the Model Tier identifiers resolved from `.harness/loop/models.json` (fast and capable), so a fresh Iteration can dispatch at a task's assigned tier without reading that file itself. Omit these and the tier label survives in the task file while nothing can resolve it: every dispatch inherits the Runtime's `-Model`, Capable-tier work silently runs below Capable, and the Reviewer is downgraded to the builder's model. Observed in the field.
 

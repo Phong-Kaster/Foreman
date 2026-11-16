@@ -18,8 +18,10 @@
 - **Unreachable:** none <!-- task ids, and the abandonment blocking each -->
 - **Verified commands:** build: `...` | test: `...` | lint: `...`
 - **Criteria the next Phase cites (quoted from DoD.md):**
-  <!-- The TEXT, so the next Iteration writes its Briefs without opening DoD.md (ADR-040). -->
+  <!-- The TEXT and its Proof line, so the next Iteration writes its Briefs without opening DoD.md
+       (ADR-040); a Worker Brief that cites a criterion without its Proof is refused (ADR-052). -->
   - **DoD N:** …
+    Proof: …
 - **Open issues touching the next Phase's files (quoted from ISSUES.md):** none
   <!-- One line each, with its id. Only items naming a file in a next-Phase scope. -->
 - **Reference topics the next Phase touches:** `reference/<topic>.md`

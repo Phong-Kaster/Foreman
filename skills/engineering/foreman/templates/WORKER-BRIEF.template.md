@@ -8,6 +8,8 @@
 When you have written your files, run the command below exactly as written (Bash timeout 600000), fix
 every error in your own files, and run it again until it passes. An error in a file outside your scope is
 another Worker's: leave it and say so. It is the only command you may run, and nothing may be chained to it.
+Once the code compiles, the same command may also check the lines you added against rules this repository
+or the organisation already learned (`path:line: [entry] message`); fix those the same way (ADR-052).
 
 `powershell -NoProfile -File <repository root, absolute, forward slashes>/.harness/loop/bin/foreman-compile.ps1 -Module <module>`
 <!-- The absolute path, always: a Worker's shell can start outside the repository root, and a relative
@@ -27,9 +29,21 @@ another Worker's: leave it and say so. It is the only command you may run, and n
 
 ## DoD criteria this task cites
 
-<!-- The TEXT of each criterion, quoted from DoD.md - never a pointer to it. The Worker does not open
-     DoD.md: every token it reads is re-sent on every later call (POLICIES.md, Worker Standards). -->
-- **DoD N:** …
+<!-- The TEXT of each criterion, quoted from DoD.md - never a pointer to it - with its `Proof:` line
+     beneath it, copied verbatim. The Worker does not open DoD.md: every token it reads is re-sent on
+     every later call (POLICIES.md, Worker Standards). The Proof is what the Verifier will run, so the
+     Worker writes its tests for exactly those cases first: on the Proving Ground's Calculator run
+     (2026-11-13) a Brief without it got tests of other cases, and the Verifier opened T-004 for it.
+     Where .harness/org/ exists, the Runtime refuses a Worker dispatch that cites `DoD N` without its
+     Proof (ADR-052). -->
+- **DoD N:** <the person's sentence>
+  Proof: <the criterion's Proof line, verbatim>
+
+## Write first
+
+Write the tests for the Proof cases above first, with their exact inputs and expected results, driven
+through the entry point a user would use (the screen, the command, the public function the Proof names),
+not through a helper beneath it. Then write the code that makes them pass.
 
 ## Library documentation
 
@@ -73,14 +87,30 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 <!-- Interfaces earlier Phases created. A pointer, not the code: read the file if you need it. -->
 - T-00y created `SettingsRepository` in `data/SettingsRepository.kt` - read it if you need it.
 
-## Constraints (binding, copied verbatim from knowledge/PROJECT.md)
+## Constraints (binding, copied verbatim)
 
-<!-- EVERY Constraint, always, unfiltered (ADR-016). The Iteration does not choose which traps a
+<!-- EVERY Constraint, always, unfiltered (ADR-016): the whole output of `python -I
+     .harness/org/skills/dream/scripts/knowledge.py constraints .harness/knowledge` when .harness/org/
+     exists (ADR-051), otherwise every Constraint in knowledge/PROJECT.md. The Iteration does not choose which traps a
      Worker needs -- that judgement is what shipped an invisible delete icon one commit after the
      trap was written down. If a Constraint conflicts with a literal reading of the acceptance
      criteria, the Constraint wins and the Worker says so in its report. -->
 
 - **Never** ... because ... — evidence: `path/to/File.kt:NN`
+
+## Recalled knowledge
+
+<!-- Only when .harness/org/ exists (ADR-051); omit the section otherwise. Where it exists, the Runtime
+     refuses a Worker dispatch without this heading and the port's output under it, and without every
+     Constraint above, verbatim (ADR-052). The whole output of
+     `python -I .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge --org
+     .harness/org/entries --paths <every file of the Declared File Scope>`, with `--error-file <the failing
+     output>` on a re-dispatch, pasted as it came, plus the path of any entry in PROJECT.md's Knowledge
+     index whose `tasks` names this kind of work. Each line is one entry's summary: open the entry only
+     when it applies to what you are about to write. Repository entries live in .harness/knowledge/,
+     the organisation's in .harness/org/entries/; both are read-only to you. A repository's own CLAUDE.md
+     wins over an organisation entry that contradicts it - say so in your report. -->
+- `.harness/knowledge/lessons/<id>.md` — lesson — <summary> (matched: path <file>)
 
 ## Reference topics
 
@@ -96,8 +126,9 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 
 ## What you cannot read
 
-The Runtime's read guard refuses you every file under `.harness/` except the reference topics above and
-`.harness/knowledge/DOMAIN.md`, and a Grep over the repository skips `.harness/` (ADR-040). Everything
+The Runtime's read guard refuses you every file under `.harness/` except the reference topics above,
+the recalled entries, and `.harness/knowledge/DOMAIN.md`, and a Grep over the repository skips `.harness/`
+(ADR-040, ADR-051). Everything
 you need from there is in this Brief. If something is missing, say so in your report.
 
 ## Report back
