@@ -362,6 +362,14 @@ saying so.
 Remind the user that merging is always their manual step — neither this skill nor the engine ever
 merges. The engine pushes only the Loop Branch, and only when this repository granted push (ADR-011).
 
+**Then the Dreaming pull request (ADR-054).** After `DONE` or `DONE_PARTIAL` the runtime keeps running
+for a few minutes: it starts `/dream`, which proposes what the run taught as a pull request of its own.
+Wait for the runtime process to exit, then read the last `dreaming:` line of the log from step 4:
+`dreaming: pull request <link>`, `dreaming: no pull request (…)`, `dreaming: skipped, no skill …`,
+`dreaming: stopped after …` or `dreaming: failed: …`. Give the user the link, and say to merge
+the run's own pull request first and this one after, because the next run is briefed only with what is
+merged. A pass that opened nothing or failed changes nothing about the run; offer `/dream` by hand.
+
 ## 7b. The This run tab (Autonomous runs)
 
 Every run ends with `FOREMAN.html` at the repository root, rendered by the runtime from the engine's

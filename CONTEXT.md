@@ -168,7 +168,7 @@ The out-of-band process whose only objective is curating Knowledge: it reads the
 _Avoid_: Learning, self-improvement, memory consolidation, principal
 
 **Dreaming Pass**:
-One run of Dreaming over the sessions since the last pass. Over one repository it commits a new version of that repository's Knowledge; over the organisation it proposes changes to Organisation Knowledge for the human to accept or reject.
+One run of Dreaming over the sessions since the last pass. Over one repository it proposes a new version of that repository's Knowledge as a pull request of its own, apart from the code, and Foreman starts one at the end of every run ([ADR-054](./docs/adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md)); over the organisation it proposes changes to Organisation Knowledge. Either way the human makes it true by merging.
 _Avoid_: Dream, batch, sweep
 
 **Steering File**:

@@ -213,7 +213,7 @@ Seven ways a run ends. Only the first two need anything from you:
 |---|---|---|
 | `ESCALATE` (3) | A decision above its authority: approve the checklist, resolve an ambiguous requirement, grant a permission, or approve an architecture change. | Answer the question. That's it — the skill records your answer and restarts it. |
 | `FAILED` (4) | Execution itself is broken: build tool missing, disk full, repo corrupted. Not "the task was hard". | Fix the environment, then start it again. It resumes from the last commit. |
-| `DONE` (0) | A fresh verifier re-proved every item a command can check, and every item a person must check is signed. | Review and merge (below). |
+| `DONE` (0) | A fresh verifier re-proved every item a command can check, and every item a person must check is signed. | Review and merge (below), then the Dreaming pull request. |
 | `DONE_PARTIAL` (7) | Autonomous mode only. Nothing left it can do and everything provable is re-proved, but something blocks "done": a task it gave up on, a check only a person can do, or a decision that changed what the requirement means. | Read the **This run** tab of `FOREMAN.html`. Overturn a decision or tick off a check by answering in chat, then continue. |
 | Watchdog (2) | The AI died without reporting, 3 times in a row. In Autonomous mode it doesn't stop; it waits longer and tries again. | Usually a transient CLI or network problem. Start it again. |
 | Budget (5) | Hit the 50-cycle ceiling, or the `--hours` limit. | Not a verdict on the work — a deterministic stop. Check `.harness/run/STATE.md` to see where it got to, then continue with a larger budget (`/foreman --iterations <n>`): the cycle count carries across restarts, the `--hours` clock starts again. |
@@ -234,6 +234,15 @@ git log -1 loop/<prd-slug>              # the completion summary: criteria -> ev
 git diff main...loop/<prd-slug>        # everything it changed, as one review
 git merge loop/<prd-slug>               # your call, your hands
 ```
+
+**A second pull request: what the run taught.** If you use Foreman-Knowledge's `/dream` skill, a run that
+ends `DONE` or `DONE_PARTIAL` starts a Dreaming Pass before it exits. It reads the run's sessions and opens
+a separate pull request that changes only `.harness/knowledge/`: each new, changed or retired lesson with
+why it is proposed, the rule as a Worker will read it, when a Worker is reminded of it, and whether a
+script checks it, plus the run's first-attempt rate and why tasks needed another attempt. A change to a rule
+you wrote is shown first, with its difference. Merge the run's pull request first, then this one: the next
+run is briefed with what you merged. Delete a file on its branch to refuse one lesson; close it to refuse
+all. It never changes how the run ended, and `-NoDream` turns it off ([ADR-054](./docs/adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md)).
 
 - **Next feature:** `/foreman <the next requirement>` in the same repo. A new branch and new scratch notes get created, but `.harness/knowledge/` carries over — the build commands and environment quirks it learned the hard way are paid for once, not once per feature.
 - **Abandoning a run:** delete `.harness/run/` and delete the branch. Nothing else to clean up. The engine never touched your default branch; the only commit `/foreman` itself may add there is its own skill-update commit.

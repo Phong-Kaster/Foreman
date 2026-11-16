@@ -676,8 +676,8 @@ iteration tier: fast -&gt; sonnet
             <tr><td><code>DONE</code> (0)</td>
               <td data-lang="vi">Một verifier hoàn toàn mới đã chứng minh lại mọi mục mà một lệnh kiểm tra được, và mọi mục cần một người kiểm tra đều đã được ký xác nhận.</td>
               <td data-lang="en">A fresh verifier re-proved every item a command can check, and every item a person must check is signed.</td>
-              <td data-lang="vi">Review và merge (xem bên dưới).</td>
-              <td data-lang="en">Review and merge (below).</td></tr>
+              <td data-lang="vi">Review và merge (xem bên dưới), rồi tới pull request của Dreaming.</td>
+              <td data-lang="en">Review and merge (below), then the Dreaming pull request.</td></tr>
             <tr><td><code>DONE_PARTIAL</code> (7)</td>
               <td data-lang="vi">Chỉ ở chế độ Tự động. Không còn việc gì nó làm được và mọi thứ chứng minh được đã được chứng minh lại, nhưng có thứ chặn "xong": một task nó đã bỏ, một bước chỉ người mới kiểm tra được, hoặc một quyết định làm đổi ý nghĩa của yêu cầu.</td>
               <td data-lang="en">Autonomous mode only. Nothing left it can do and everything provable is re-proved, but something blocks "done": a task it gave up on, a check only a person can do, or a decision that changed what the requirement means.</td>
@@ -726,6 +726,9 @@ git diff main...loop/&lt;prd-slug&gt;        # everything it changed, as one rev
 git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pre>
         <button class="copybtn" data-copy-target="code-review" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
       </div>
+
+      <div data-lang="vi"><p class="reveal"><strong>PR thứ hai: những gì run đã học.</strong> Nếu bạn dùng skill <code>/dream</code> của Foreman-Knowledge, một run kết thúc bằng <code>DONE</code> hoặc <code>DONE_PARTIAL</code> sẽ chạy một Dreaming Pass trước khi thoát. Nó đọc các phiên của run và mở một pull request riêng chỉ thay đổi <code>.harness/knowledge/</code>: mỗi bài học mới, được sửa hoặc bị bỏ, kèm lý do đề xuất, quy tắc đúng như Worker sẽ đọc, khi nào Worker được nhắc, và có script kiểm tra hay không; cùng tỉ lệ đúng ngay lần đầu của run và lý do các task phải làm lại. Thay đổi một luật do bạn viết được đưa lên đầu, kèm phần khác biệt. Hãy merge PR của run trước, rồi tới PR này: run sau được nhắc theo những gì bạn đã merge. Xoá một file trên nhánh đó để từ chối một bài học; close PR để từ chối tất cả. Nó không bao giờ đổi cách run kết thúc, và <code>-NoDream</code> tắt nó đi (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md" target="_blank" rel="noopener">ADR-054</a>).</p></div>
+      <div data-lang="en"><p class="reveal"><strong>A second pull request: what the run taught.</strong> If you use Foreman-Knowledge's <code>/dream</code> skill, a run that ends <code>DONE</code> or <code>DONE_PARTIAL</code> starts a Dreaming Pass before it exits. It reads the run's sessions and opens a separate pull request that changes only <code>.harness/knowledge/</code>: each new, changed or retired lesson with why it is proposed, the rule as a Worker will read it, when a Worker is reminded of it, and whether a script checks it, plus the run's first-attempt rate and why tasks needed another attempt. A change to a rule you wrote is shown first, with its difference. Merge the run's pull request first, then this one: the next run is briefed with what you merged. Delete a file on its branch to refuse one lesson; close it to refuse all. It never changes how the run ended, and <code>-NoDream</code> turns it off (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md" target="_blank" rel="noopener">ADR-054</a>).</p></div>
 
       <div data-lang="vi">
         <ul>
