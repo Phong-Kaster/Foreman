@@ -54,3 +54,35 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 12. The engine's first Survey listed `.harness/run` and `.harness/knowledge` before they existed; the
     Android guard refused an adb command the engine tried first; a sleep chained with a read of a
     background task's output was blocked. The Brief could name the allowed alternatives up front.
+
+## From the supervising session, P1 (2026-11-18, `loop/p1`, 35 iterations, DONE_PARTIAL)
+
+13. **The quota wait used an older reading, not the latest.** At 11:24 the runtime stopped on "five_hour at
+    99%" and set a 1 h 36 min wait, but the last `rate_limit_event` in the raw log (same session) already read
+    `seven_day 0.85, five_hour 0`, and a `claude -p` probe confirmed five_hour 0%. The owner had the run
+    restarted by hand. The quota guard should act on the newest event's `unifiedWindows`, not the event that
+    first crossed the ceiling (ADR-027's lesson, one step further).
+14. **An account switch is invisible to the runtime.** After the owner's `/login` mid-run, readings jumped
+    between two states (seven_day 84% vs 93%, five_hour 100% resetting 19:00 vs 58% resetting 16:40). A wait
+    computed on one account's window kept the run idle while the new account had room. A cheap probe before a
+    long wait (or on each wake) would catch it.
+15. **The 90-minute iteration cap killed the Verifier's phone walk.** Iteration 29 drove the 59 P1 rows one at a
+    time on the A13 and was killed at 19:41 mid-walk; iteration 30 recovered and committed the partial walk.
+    The cap fits a build iteration, not a device walk. The phase PRDs now ask for batches (rule 12); the engine
+    could split a long walk itself, or the Verifier could get its own budget.
+16. **The Verifier found what host tests could not.** Dragging Ratio froze the app (ANR, 58.9 s main-thread
+    stall) while every unit and screenshot test passed. It took three fix tasks and two more phone walks.
+    Worth keeping: the Verifier's phone walk earned its cost here.
+17. **Fix tasks have no per-feature attempt count.** The Ratio freeze got T-020, T-021, T-022 (each with its
+    own 0/3 counter) after two Verifier rounds; nothing capped attempts on the feature. The owner's rule
+    (2026-11-18): three attempts per feature, then move on. The supervisor enforces it from outside for now.
+18. **A tool left open on the phone.** The Verifier left the system photo picker open on the A13 (the wrapper
+    may not touch another app) and listed it for a person to close. A `HOME` key at the end of a walk would do.
+
+## From Dreaming, P1 (store `dream/2026-11-18`, `a6fda07`, "For Foreman")
+
+19. The same three guards refused repeatedly, as in P0: subagent shell (~32 times), Brief (~26), read (~22).
+20. The Reviewer has no shell, so it cannot run the gate it is judging.
+21. HTTP 429 from the API is not handled by the engine itself.
+22. Recall briefed an ads-related entry into a warp task (irrelevant match).
+23. Environment gaps on Windows: `bash` in lower case, no ripgrep, heredocs failing.
