@@ -123,3 +123,13 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     refuses to act and the Android guard blocks other adb commands; no documented way to read that screen.
 34. Dream analyst runs with Bash/PowerShell blocked and the store as working folder, so it cannot read code
     outside the store; the analyst prompt path was not found on the first try.
+
+## From Dreaming, P2 pass 2 (store `dream/2026-11-18-213904`, "For Foreman")
+
+35. Brief guard refused about 17 first Briefs (constraints or DoD proofs not pasted verbatim), fourth time.
+36. Workers chained commands onto the compile script about 19 times.
+37. Read guard refused whole reads of diffs and long files about 13 times.
+38. The compile check misses `= runBlocking { … }` (a trailing lambda) and its hint suggests the wrong parameter
+    name (`block`).
+39. Incremental compile clashed once when parallel slices shared one build folder.
+40. A Bash call that pasted a whole task file failed (command too long).
