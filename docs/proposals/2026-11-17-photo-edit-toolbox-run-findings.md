@@ -90,3 +90,36 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     work folder under `.git/dream-org/<stamp>/`, where Claude Code's Write tool refuses to write. On P1 the
     pass moved the folder to `~/.foreman/dream/org-20261118T143820/` and `land` ran from there (PR #18). Fix:
     have `prepare` write under `~/.foreman/dream/`, where the skill already says the work folder belongs.
+
+## Supervisor, P2 (`loop/p2`, 2026-11-18 21:46 to 2026-11-19 04:31, DONE_PARTIAL, 25 iterations)
+
+25. **A clean partial run.** No task abandoned, no escalation after the DoD, no crash, no quota stop at 99%. It
+    stopped partial only on two things the engine is not allowed to do: re-record stale screenshot references
+    (14, the tab bars grew) and judge looks on the phone. The 14 stale pictures were listed once per task
+    (A-002, A-004, A-007, A-009, A-010) instead of once: a run whose every new tab changes the same sheet's
+    pictures should batch the re-record request.
+26. **Dreaming lags a phase behind when a phase has more than 20 sessions.** The P2 pass (store `b40f04d`)
+    stopped at its 20-session cap on P1's last sessions (watermark 2026-11-18T14:37Z) and left P2's 27 sessions
+    for later passes; its report still read as "the P2 dream". The supervisor runs passes until the watermark
+    passes the run's end. A pass could say which run's sessions it covered, and how many are left.
+27. **The supervisor's Meitu captures had a members' trial in them** (not an engine fault, recorded for the
+    supervisor's own tooling): Body Form Auto and every Body Refine capture show Meitu's pink trial banner.
+    A capture script should refuse a screen with the pink banner or badge instead of saving it.
+
+## From Dreaming, P2 pass 1 (store `dream/2026-11-18-213331`, `b40f04d`, "For Foreman")
+
+28. Brief guard refused about 13 times because constraints or DoD proofs were not pasted verbatim: third phase
+    running (P0, P1, P2). The Brief builder should insert the constraint list and DoD proofs itself.
+29. Recall missed the right lesson: `tune-reshape-against-host-render-not-fixture` was absent from the Briefs of
+    T-015, T-016, T-017 (all host-render tuning, all to a third attempt); `reshape-grep-before-read` absent from
+    six sessions that hit exactly that error.
+30. Organisation rules `kdoc-author-on-every-declaration` and `kotlin-no-trailing-lambda` were in the Briefs and
+    still broken; the compile check reads added lines only, so a rewritten KDoc missing `@author` reached the
+    Reviewer (T-022). Check every KDoc block a diff touches.
+31. Shell guard: Workers appended commands to `foreman-compile.ps1` about 6 times (as in P0, P1).
+32. Read guard: Workers still read whole files over ~500 lines; the Brief could give file sizes in the
+    Declared File Scope.
+33. Device: when the app opens the system photo picker (`com.google.android.photopicker`), `foreman-device`
+    refuses to act and the Android guard blocks other adb commands; no documented way to read that screen.
+34. Dream analyst runs with Bash/PowerShell blocked and the store as working folder, so it cannot read code
+    outside the store; the analyst prompt path was not found on the first try.
