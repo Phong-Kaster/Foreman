@@ -133,3 +133,13 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     name (`block`).
 39. Incremental compile clashed once when parallel slices shared one build folder.
 40. A Bash call that pasted a whole task file failed (command too long).
+
+## From Dreaming, P2 pass 3 (store `dream/2026-11-18-214524`, `636ff3b`, "For Foreman")
+
+41. Brief guard refused 3 more times for DoD proofs not quoted verbatim (same as items 28 and 35): the dispatch
+    step should quote the proof itself.
+42. Read guard blocked whole reads of 454-663-line files: give line counts and an offset/limit or Grep hint.
+43. The Android guard blocked an adb form outside the allowed ones, and a foreground `sleep` was blocked: list
+    the allowed adb forms, and tell the engine to wait with Monitor.
+44. **Three passes to cover one phase.** P2 needed passes at 20, 20 and 5 sessions (items 26); the supervisor
+    checked `dreaming.json`'s watermark against the run's end time after each pass.
