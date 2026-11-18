@@ -86,3 +86,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 21. HTTP 429 from the API is not handled by the engine itself.
 22. Recall briefed an ads-related entry into a warp task (irrelevant match).
 23. Environment gaps on Windows: `bash` in lower case, no ripgrep, heredocs failing.
+24. **`/dream org` still cannot write `decisions.json` headless** (P0 and P1). `dream_org.py prepare` puts the
+    work folder under `.git/dream-org/<stamp>/`, where Claude Code's Write tool refuses to write. On P1 the
+    pass moved the folder to `~/.foreman/dream/org-20261118T143820/` and `land` ran from there (PR #18). Fix:
+    have `prepare` write under `~/.foreman/dream/`, where the skill already says the work folder belongs.
