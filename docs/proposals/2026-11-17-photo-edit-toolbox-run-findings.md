@@ -143,3 +143,49 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     the allowed adb forms, and tell the engine to wait with Monitor.
 44. **Three passes to cover one phase.** P2 needed passes at 20, 20 and 5 sessions (items 26); the supervisor
     checked `dreaming.json`'s watermark against the run's end time after each pass.
+
+## Supervisor, P3 (`loop/p3`, 2026-11-19 05:15 to 21:13, DONE_PARTIAL, 18 iterations + 1 restart)
+
+45. **The planner chains every task in a line to order them, so one abandoned task strands the rest.** P3's plan
+    read T-010 → T-011 → T-012 → T-013; when T-010 (Acne) was abandoned after three attempts, Concealer, Face
+    blemishes, the Blemish tab and the A13 timing line were all marked unreachable, though none needed Acne's spot
+    finder (only the inpainting, which had passed its own tests). A dependency should name code a task uses, not
+    the order it runs in. The owner moved the three rows to P4 and added rule 13 to P4-P9 PRDs.
+46. **Three attempts inside one iteration.** T-010 burned all three attempts in iteration 13 (one Worker, 11
+    hand-tuning rounds by the orchestrator, two more Workers), so the task was abandoned without a fresh
+    iteration's view of it. The orchestrator also edited source constants itself "for speed".
+47. **The 90-minute cap cut three iterations while a ~21-minute full test suite ran**, twice of them on T-014:
+    iteration 15 started a second full suite while its own first one still held `classes.jar` and waited 13 min
+    for the daemon; iteration 16 ran suite (45 min) + host-render gates (~25 min) and was killed one gate short.
+    Iteration 17 then committed in 47 s from the evidence on disk. Run the full suite once per iteration and let
+    a recovered iteration trust a complete evidence file.
+48. **Machine-wide process kills (safety).** To free its build lock, iteration 16 ran `./gradlew --stop` (stops
+    every daemon of that Gradle version, any project) and `Stop-Process` on every process whose command line
+    matched `measure.py|Gradle Test Executor|HostRender`, not only its own tree. No other project was hit this
+    time (the other projects' Gradle 8.13 daemons survived), but the pattern can kill another project's tests:
+    same class as ADR-033.
+49. **Quota ceiling acted on an older reading across an account switch** (second time, first on 2026-11-18
+    11:24). At 19:21 the runtime tripped on `five_hour 95%` from the previous account's last event and set a 39-min
+    wait; every later event (the current account) read five_hour 7-13%. The supervisor killed the idle runtime by
+    PID and relaunched. The ceiling check should use the latest event only.
+50. **Host tests cannot see a phone's heap.** Every Skin render passed on the JVM and did nothing on the A13 (192
+    MB heap, out of memory); only the Verifier's phone walk found it, after 13 tasks were done. A Verifier walk of
+    one row per new step earlier in the phase (or a heap-capped host test) would have found it at T-002.
+51. After a restart the run log printed "Iteration 6" though iteration 7 had already started before the stop:
+    the counter is checkpoints + 1, so a killed iteration's number is reused in the log and TELEMETRY.
+
+## From Dreaming, P3 pass 1 (store `dream/2026-11-19`, `71b5ee1`, "For Foreman"; pass 2 wrote nothing)
+
+52. Brief guard refused about 15 Briefs (DoD proofs not quoted verbatim, Constraint 12 not verbatim): third
+    phase in a row (items 28, 35, 41). The Brief builder should paste each cited Proof and the Constraints itself.
+53. **Recall drops matching entries.** `blur-radius-floor-collapses-at-preview-size` matched `SkinTexturePaint.kt`
+    by path but reached no T-008 Brief; two more entries missed a T-014 Worker and T-002 slice 1. The dream marked
+    three P3 retries "not_delivered" and three "ignored" (lesson in the Brief, still violated). Check for a cap on
+    recalled entries or slices recalling from a narrower file list.
+54. Workers chained commands after `foreman-compile.ps1` about 16 times (items 36); let the guard print the one
+    allowed command.
+55. Read guard on long files and on `.harness/run/evidence` a Brief pointed at (items 37, 42).
+56. Waiting on the full suite: no sanctioned wait (Monitor/sleep unavailable), an EOFException when the test JVM
+    died, the Android guard refused `dumpsys meminfo` while diagnosing the A13 memory failure, heredocs failed with
+    "unexpected EOF" three times. Give the engine a sanctioned suite run + wait, a heap setting for the core test
+    worker, and an adb form for memory.
