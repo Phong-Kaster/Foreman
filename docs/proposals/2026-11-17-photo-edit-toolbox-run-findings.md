@@ -189,3 +189,21 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     died, the Android guard refused `dumpsys meminfo` while diagnosing the A13 memory failure, heredocs failed with
     "unexpected EOF" three times. Give the engine a sanctioned suite run + wait, a heap setting for the core test
     worker, and an adb form for memory.
+
+## Supervisor, P8 and R1 (2026-11-19 21:36 to 2026-11-20 15:33)
+
+57. **ESCALATE then iteration 2 in the same log.** After P8's and R1's DoD escalation the runtime exited as expected;
+    the next "Iteration 2" line came from the relaunch. Fine, but the log does not say which process wrote a line, so
+    a watcher keyed on a PID cannot tell a relaunch from a run that kept going.
+58. **The Verifier found real phone defects every time** (P8: R8 missing rule for MediaPipe 1.2.3 so no minified app
+    could build, Remove mosaic erasing with the last stamp, Mosaic listed under Effect; R1: nothing). Worth keeping
+    the batch-per-iteration walk (rule 12).
+59. **A fourth task for the same feature was filed by the engine twice** (Vignette T-011d after T-011/b/c; Mosaic core
+    T-002/b/c reached three). The supervisor had to judge whether a new defect restarts the count; the engine should
+    record per-feature attempt counts in STATE.md so rule 11 is mechanical.
+60. **Recovered iterations re-ran the whole suite** before committing (P8 iteration 4, R1): a recovery that finds a
+    complete evidence file for the exact tree could commit without re-running (cf. P3 iteration 17, 47 s).
+61. **Process kills improved:** in R1 the engine killed only its own orphaned Gradle client and worker by PID after
+    checking ownership (contrast item 48, P3's machine-wide pattern kill).
+62. Dreaming: pass 2 died silently on the five-hour limit (no output, no branch); the supervisor only noticed because
+    the watermark did not move. A dream pass should exit non-zero and print the quota reason.
