@@ -225,3 +225,20 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     that writes test evidence; lock `foreman-compile.ps1` per module (two agents compiling one module corrupted the
     Kotlin incremental cache); name the sanctioned logcat and wait forms in the engine prompt (6 refusals); a read
     guard refusal should give the line count and suggest Grep; a sanctioned way to recover a hung Gradle test daemon.
+
+## Supervisor, PAD (2026-11-25 11:12 to 21:41)
+
+67. **The five-hour ceiling tripped on a stale reading again** (12:56): "five_hour at 99%" and a wait to 14:20, while
+    the last `rate_limit_event` read five_hour 0.20, seven_day 0.90 (rateLimitType seven_day). Killed by PID while
+    idle and relaunched (13:54); same class as items from 2026-11-18 and 2026-11-19.
+68. **The 30-minute test guard ended a legitimate full host render twice** (base worker 9160 at 12:07, "BUILD FAILED
+    in 30m 23s"; head worker 24172 at 17:51). The DoD's match comparison (DoD 22) needs that render, which takes 35-50
+    minutes on this machine; the supervisor ran both renders outside the guard (identical results). A guard needs a
+    per-task allowance or the run needs to know the render's length before starting it.
+69. **The Verifier's phone walk could not see the store build's two defects.** It drives only the debuggable build,
+    which reads the models from the bundled artifact; the minified store build crashed at launch (WorkManager/Room
+    from asset-delivery under R8) and the object segmenter refused the pack model. Both were found only by the
+    supervisor's local-testing install. A DoD that splits "debug walk by the engine" from "release check by a person"
+    should make the person's check a blocker before DONE_PARTIAL is called a pass.
+70. **Low memory killed the supervisor's background watchers four times** (Claude Code's idle reaping), while
+    the run's Gradle tests and a parallel render used most of 32 GB. Watching by asking was the fallback.
