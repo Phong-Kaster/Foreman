@@ -207,3 +207,21 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     checking ownership (contrast item 48, P3's machine-wide pattern kill).
 62. Dreaming: pass 2 died silently on the five-hour limit (no output, no branch); the supervisor only noticed because
     the watermark did not move. A dream pass should exit non-zero and print the quota reason.
+
+## Supervisor and Dreaming, P8b (2026-11-20 16:xx to 2026-11-25 10:12)
+
+63. **A paused run resumed cleanly after five days.** Killed by PID mid-iteration 11 (the Verifier, 2026-11-20 19:45),
+    relaunched 2026-11-25 with no `-PrdPath`: "resuming at iteration 12 - 11 already checkpointed", the Verifier
+    debris was recovered, DONE_PARTIAL 44 minutes later. The relaunch needed no state from the supervisor.
+64. **The engine kept the slower of two attempts.** T-004's attempt 3 (warm-up at the real input size) made the first
+    object tap 15.3 s against attempt 2's 10.1 s, and the run ended on attempt 3; the PRD said to keep the fastest.
+    The supervisor reverted it by hand at the close. A task whose criterion is a measurement should end on the best
+    measured attempt, not the last one.
+65. **A machine-then-human criterion closed while the Verifier itself judged it a likely fail** (DoD 5: a vertical
+    edge in the cloud, grey blobs at the shoes). DONE_PARTIAL is right, but the Run Report should rank such a
+    criterion above the ones that only wait for a look.
+66. **Dreaming's own "For Foreman" list (P8b):** the Brief builder should insert the DoD Proof and the constraints
+    itself (the guard refused the same dispatch 9 times); recall should give the test-evidence lesson to every task
+    that writes test evidence; lock `foreman-compile.ps1` per module (two agents compiling one module corrupted the
+    Kotlin incremental cache); name the sanctioned logcat and wait forms in the engine prompt (6 refusals); a read
+    guard refusal should give the line count and suggest Grep; a sanctioned way to recover a hung Gradle test daemon.
