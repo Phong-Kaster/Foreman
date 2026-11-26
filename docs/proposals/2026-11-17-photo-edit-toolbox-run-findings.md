@@ -272,3 +272,20 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     Brief missed `r8-keep-check-reads-seeds-txt` although its path trigger matched.
 75. **Org dream decisions still need the supervisor to write `decisions.json`** (sandbox refuses `.git/`), third time
     running; landed PR #24 (`ef4685b`, 72/72 valid).
+
+## Supervisor, v0.3.0 release preparation (2026-11-26 11:00 to 17:20, no Foreman run)
+
+76. **A library run passed while its published artifact broke the first consumer.** The PAD run's models module
+    (`photo-edit-toolbox-models`, assets only) published a POM and Gradle module metadata that required
+    `kotlin-stdlib` 2.4.21, the version of AGP 9's built-in Kotlin compiler. InFlux (HCM136, Kotlin 2.1) then failed
+    its debug compile ("Module was compiled with an incompatible version of Kotlin ... metadata is 2.4.0, expected
+    2.1.0"). Every DoD check ran inside the toolbox (`publishToMavenLocal`, the demo app), and none resolved the
+    artifact from an app on an older Kotlin. The supervisor fixed it outside a run (`kotlin { coreLibrariesVersion =
+    "2.1.21" }`, toolbox `d1409c3`, checked in `~/.m2` and in HCM136). A library DoD should read the published POM's
+    dependency versions, or build one consumer that pins an older compiler, before a run calls a publication done.
+77. **Slow renders read as a broken feature on the phone.** After Skin or Makeup was applied, every preview render
+    on the A14 took 2.5 to 6 s (measured with raw screencap timing: InFlux about 3.5 s, the demo about 2.6 s). The
+    supervisor's scripted walk waited a fixed 1 to 2 s after a brush stroke and reported "the brush does not paint";
+    a temporary log proved the stroke arrived and rendered late. A phone walk that waits a fixed time after an action
+    can file a false defect; it should wait until the screen stops changing, with a ceiling it reports. Low memory
+    also reaped the supervisor's background builds again (item 70); stopping idle Gradle daemons freed 12 GB.
