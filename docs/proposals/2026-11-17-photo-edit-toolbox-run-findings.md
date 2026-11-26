@@ -242,3 +242,33 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     should make the person's check a blocker before DONE_PARTIAL is called a pass.
 70. **Low memory killed the supervisor's background watchers four times** (Claude Code's idle reaping), while
     the run's Gradle tests and a parallel render used most of 32 GB. Watching by asking was the fallback.
+
+## Supervisor, PAD-fix (2026-11-26 09:29 to 10:43) and its dream
+
+71. **A device switch mid-run worked through the human-owned files alone.** The owner moved the toolbox from the Galaxy
+    A13 to the A14 `R58W21C0MPA` during iteration 2. The supervisor rewrote the serial in `DoD.md`, `PLAN.md`, `T-002`
+    and the knowledge (device lesson, `PROJECT.md`, `reference/environment.md`), and added an owner entry `D-002` to
+    `DECISIONS.md` that no escalation had asked for. The next iteration's Verifier drove the A14 with
+    `-Serial R58W21C0MPA` and even rewrote its own copied scripts from the old serial. One side effect: the re-filed
+    device Constraint's summary passed 200 characters and broke `knowledge.py constraints` until the engine re-filed it
+    shorter (dream report, last bullet). Open: nothing lets the owner state a device change once; it took six files.
+72. **Gradle's `install*` tasks reach every attached phone.** The supervisor (not the engine) ran
+    `gradlew :app:installDevDebug` in a consumer app with two phones attached and updated an app on the phone the
+    project had given up ("Installed on 2 devices"). The device wrapper pins a serial, but nothing stops a Gradle
+    install task. A `Bash(*gradlew* *install*)` deny while more than one device is attached, or `ANDROID_SERIAL` set
+    by the runtime, would close it for the engine.
+73. **A headless repo dream ends while its analysts still run.** `claude -p /dream` returned "The three analysts are
+    still working; I'll continue when they report" after 12 turns, and the process exited, killing the background
+    analysts; two of three batches had also hit the Sonnet five-hour limit (429). `claude -p --continue` with "run every
+    analyst in the foreground" finished the pass (20 turns, landed `cf84048`). The dream skill should run its analysts
+    in the foreground when headless.
+74. **The dream report's own Foreman notes** (2026-11-26, PAD + PAD-fix): the Brief guard refused Worker Briefs 17
+    times for a missing verbatim Constraint or Proof (paste them by script); the subagent shell guard refused about 18
+    chained `foreman-compile.ps1` commands (state the one-command rule in the Worker template); the read guard refused
+    whole-file reads about 15 times and javap/unzip were denied during library surveys; Reviewers demand KDoc on
+    companion objects although the organisation entry says none is needed; the compile check misses a positional lambda
+    in a constructor call and a new module's `build.gradle.kts`; the test-evidence lesson was ignored four more times
+    (script-check the BUILD line and test count) and a review read evidence of a run still in progress; PAD-fix T-001's
+    Brief missed `r8-keep-check-reads-seeds-txt` although its path trigger matched.
+75. **Org dream decisions still need the supervisor to write `decisions.json`** (sandbox refuses `.git/`), third time
+    running; landed PR #24 (`ef4685b`, 72/72 valid).
