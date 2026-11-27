@@ -160,7 +160,7 @@ _Avoid_: the matcher, the knowledge API
 Putting into a Worker Brief the summary of every Knowledge Entry whose trigger matches the task — a file of its Declared File Scope, or the error a retry failed with — instead of the whole of Knowledge. Done by the Knowledge Port's `recall`; the engine adds the entries whose kind-of-task trigger fits, which needs judgment. Constraints are never recalled: every Brief carries all of them (ADR-016).
 
 **Brief Guard**:
-The Runtime's `PreToolUse` hook (`bin/foreman-brief-guard.ps1`) that refuses a Worker dispatch whose Brief lacks any Constraint the Knowledge Port prints, a Recalled knowledge section, or the Proof of a DoD criterion it cites. Active only where `.harness/org/` holds the port; mechanical, it judges nothing ([ADR-052](./docs/adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md)).
+The Runtime's `PreToolUse` hook (`bin/foreman-brief-guard.ps1`) that refuses a Worker dispatch whose Brief lacks a Recalled knowledge section, and completes one that lacks a Constraint the Knowledge Port prints or the Proof of a DoD criterion it cites, by appending them verbatim. Active only where `.harness/org/` holds the port; mechanical, it judges nothing ([ADR-052](./docs/adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md), [ADR-056](./docs/adr/ADR-056-a-guard-supplies-what-a-script-can-and-points-at-the-tool-for-the-rest.md)).
 _Avoid_: Brief validator, Brief linter
 
 **Dreaming**:
