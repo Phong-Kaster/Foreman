@@ -299,6 +299,152 @@ Describe "run.ps1 quota bound (ADR-012)" {
     }
 }
 
+
+Describe "run.ps1 quota readings belong to one window and one account (ADR-057)" {
+
+    # The run log a test reads before Remove-TestRepo deletes it.
+    function Get-RunLogText([string]$repo) {
+        $log = Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")
+        if (Test-Path $log) { return (Get-Content $log -Raw) }
+        return ""
+    }
+
+    # Photo-Edit-Toolbox PAD, 2026-11-25 12:56: the Runtime tripped on "five_hour at 99%" and set a wait
+    # to 14:20 while the newest event read five_hour 20% in a window ending 16:00, under another
+    # account. Replayed with the same shape: the 99% window, then the other one.
+    It "does not trip on a peak from a window a newer event shows has been replaced" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:99@4800,85@90000|RLE:20@11000,80@500000,allowed_warning,seven_day|CONTINUE|more work", "DONE|kept going")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait")
+            $text = Get-RunLogText $repo
+            $exit | Should Be 0
+            $text | Should Match 'quota: the five_hour window changed \(it reset, or another account is signed in\): was 99% until \S+ \S+, now 20% until'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # ADR-027's field event: a window went 40% -> 100% inside one Iteration. Within one window the peak
+    # must survive a later, lower reading.
+    It "keeps the peak of the same window when a later reading in it is lower" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@4800,10@90000|RLE:40@4800,10@90000|CONTINUE|more work", "DONE|never reached")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait")
+            $text = Get-RunLogText $repo
+            $exit | Should Be 6
+            $text | Should Match '=== Quota ceiling: five_hour at 95% \(peak of the period ending \S+ \S+; last reading 40% at \S+\)'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "lets a five-hour warning lapse with the window it was given in" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:50@4800,10@90000,allowed_warning,five_hour|RLE:5@9000,10@90000|CONTINUE|more work", "DONE|kept going")
+            (Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait")) | Should Be 0
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "still trips on a five-hour warning in the window it was given in, and says so" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:50@4800,10@90000,allowed_warning,five_hour|RLE:52@4800,10@90000|CONTINUE|more work", "DONE|never reached")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait")
+            $text = Get-RunLogText $repo
+            $exit | Should Be 6
+            $text | Should Match "below the ceiling, tripped by the CLI's five-hour warning"
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "ignores a peak whose window has already reset" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@-30,10@90000|CONTINUE|more work", "DONE|kept going")
+            (Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait")) | Should Be 0
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # The CLI leaves out a window nobody has used this period (seen in the PAD raw log, 2026-11-19).
+    # After an account switch, the old account's five-hour peak must not outlive the switch.
+    It "drops a window the newer events no longer report once another window shows a new period" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@4800,10@90000|RLE:-@0,12@500000|CONTINUE|more work", "DONE|kept going")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait")
+            $text = Get-RunLogText $repo
+            $exit | Should Be 0
+            $text | Should Match 'quota: the five_hour window is no longer reported \(was 95% until'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # Photo-Edit-Toolbox P1, 2026-11-18: after the owner's /login mid-run, a wait computed on the old
+    # account's window kept the run idle while the new account had room.
+    It "drops an Iteration's readings when the signed-in account changed during it" {
+        $repo = New-TestRepo
+        $account = Join-Path $repo "claude.json"
+        try {
+            Set-Content -Path $account -Value '{"oauthAccount":{"accountUuid":"account-a"}}' -Encoding ascii
+            $env:FAKE_CLAUDE_ACCOUNT_FILE = $account
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@4800,10@90000|ACCOUNT:account-b|CONTINUE|more work", "DONE|kept going")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait", "-AccountFile", $account)
+            $text = Get-RunLogText $repo
+            $exit | Should Be 0
+            $text | Should Match 'quota: the signed-in account changed during this Iteration'
+            # The account is compared, never written to the log.
+            $text | Should Not Match 'account-a|account-b'
+        } finally { Remove-Item Env:\FAKE_CLAUDE_ACCOUNT_FILE -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+    }
+
+    # Windows PowerShell's ConvertFrom-Json refuses keys that differ only in case, and ~/.claude.json
+    # keys its projects by path ("D:/x" and "d:/x"). The account must still be found.
+    It "finds the account in a settings file ConvertFrom-Json refuses" {
+        $repo = New-TestRepo
+        $account = Join-Path $repo "claude.json"
+        try {
+            Set-Content -Path $account -Value '{"projects":{"D:/x":{},"d:/x":{}},"oauthAccount":{"ccOnboardingFlags":{"a":1},"accountUuid":"account-a"}}' -Encoding ascii
+            $env:FAKE_CLAUDE_ACCOUNT_FILE = $account
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@4800,10@90000|ACCOUNT:account-b|CONTINUE|more work", "DONE|kept going")
+            (Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait", "-AccountFile", $account)) | Should Be 0
+        } finally { Remove-Item Env:\FAKE_CLAUDE_ACCOUNT_FILE -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "keeps the readings when the account did not change" {
+        $repo = New-TestRepo
+        $account = Join-Path $repo "claude.json"
+        try {
+            Set-Content -Path $account -Value '{"oauthAccount":{"accountUuid":"account-a"}}' -Encoding ascii
+            $env:FAKE_CLAUDE_ACCOUNT_FILE = $account
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@4800,10@90000|ACCOUNT:account-a|CONTINUE|more work", "DONE|never reached")
+            (Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-NoQuotaWait", "-AccountFile", $account)) | Should Be 6
+        } finally { Remove-Item Env:\FAKE_CLAUDE_ACCOUNT_FILE -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "ends a quota wait early when another account is signed in, and says why" {
+        $repo = New-TestRepo
+        $account = Join-Path $repo "claude.json"
+        $job = $null
+        try {
+            Set-Content -Path $account -Value '{"oauthAccount":{"accountUuid":"account-a"}}' -Encoding ascii
+            # The window resets 120 s out, so the wait would last about 150 s on its own.
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("RLE:95@120,10@90000|CONTINUE|more work", "DONE|resumed on the new account")
+            $job = Start-Job -ArgumentList $account -ScriptBlock {
+                param($path)
+                Start-Sleep -Seconds 12
+                Set-Content -Path $path -Value '{"oauthAccount":{"accountUuid":"account-b"}}' -Encoding ascii
+            }
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5", "-AccountFile", $account)
+            $sw.Stop()
+            $text = Get-RunLogText $repo
+            $exit | Should Be 0
+            $text | Should Match 'Quota wait finished at \S+ \(the signed-in account changed\)'
+            $sw.Elapsed.TotalSeconds | Should BeLessThan 90
+        } finally {
+            if ($job) { Remove-Job $job -Force -ErrorAction SilentlyContinue }
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+}
+
 Describe "run.ps1 timeout bounds (ADR-012)" {
 
     It "kills a silent invocation on the idle bound and counts it as a crash" {

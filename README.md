@@ -298,7 +298,7 @@ Here's the clever bit: because *every* cycle starts from scratch, the question "
 | `FAILED` | something is genuinely broken | stop — ask you to repair it |
 | *(silence)* | the AI died mid-sentence | wait and try again; after 3 crashes in a row, stop (Autonomous mode keeps retrying with longer waits) |
 
-Two silences are not crashes: hitting the usage limit waits for the reset or stops (exit 6), and an engine that could not start at all stops as `FAILED`.
+Two silences are not crashes: hitting the usage limit waits for the reset or stops (exit 6), and an engine that could not start at all stops as `FAILED`. Only a current reading counts against the limit: a window that has reset, or one measured under an account you have since left with `/login`, never stops the run, and a `/login` during a wait ends the wait ([ADR-057](./docs/adr/ADR-057-a-quota-reading-belongs-to-one-window-of-one-account.md)).
 
 Why keep it stupid? Because a rule enforced by a script **is** a rule, while a rule living only inside a prompt is a *wish*. "Stop and ask before changing the architecture" is enforced here by the process genuinely exiting — not by the AI remembering to behave.
 → *the dumb runtime and the status contract*
