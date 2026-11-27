@@ -1,8 +1,22 @@
 # Findings from the Photo-Edit-Toolbox roadmap runs (P0–P9), kept for later
 
-**Status:** collected, not acted on. Owner, 2026-11-17: "không cần sửa foreman bây giờ nhưng hãy lưu lại
-các góp ý". Each entry names where it was seen; nothing here has been reproduced in Foreman's own tests
-yet, so each needs that before it earns a change (the Ratchet). Appended after every phase's Dreaming pass.
+**Status:** collected 2026-11-17 to 2026-11-26 while Foreman was frozen for the roadmap (owner, 2026-11-17:
+"không cần sửa foreman bây giờ nhưng hãy lưu lại các góp ý"), merged into `main` on 2026-11-27. Each entry names
+where it was seen; an entry earns a change only once reproduced (the Ratchet). Entries acted on carry a bold
+note under them saying what changed and whether it has been measured.
+
+**Acted on so far** (2026-11-27, [ADR-056](../adr/ADR-056-a-guard-supplies-what-a-script-can-and-points-at-the-tool-for-the-rest.md), PR #37):
+
+| Guard | Entries | State |
+|---|---|---|
+| Brief guard: a missing Constraint or Proof is appended, not refused | 8, 28, 35, 41, 52 | fixed; replaying the 182 refusals leaves about 3 |
+| Subagent shell guard: the refusal names the tool for the job | 7, 31, 36, 54 | addressed, not yet measured |
+| Read guard: the refusal carries the file's outline | 37, 42 | addressed, not yet measured |
+| Several of the above in one entry | 10, 19, 32, 55, 66, 74 | partly; what is still open is named under each |
+
+Every other entry is still open. Measure the shell and read guards on the next Photo-Edit-Toolbox run, counting
+repeat refusals per Worker dispatch (before: Brief 0.41, shell 0.34, read 0.28 refusals per dispatch, over 374
+dispatches).
 
 Consumer: `D:\Astronex\Photo-Edit-Toolbox`, branch `feature/v0.3.0`, one Autonomous run per roadmap phase
 on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a local knowledge store
@@ -41,14 +55,17 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 
 7. The subagent shell guard refused Workers that chained `foreman-compile.ps1` with other commands
    (9 times, 3 sessions). The Worker prompt could show the exact single command.
+    **Addressed 2026-11-27, not yet measured (ADR-056, PR #37):** the shell guard still refuses, but names the tool for the command's job, and `loop-worker.md` rule 2 carries the mapping. Re-count repeat refusals on the next toolbox run.
 8. The Brief guard refused Briefs for DoD 11 and DoD 15 up to 4 times running because the Proof was
    cited, not quoted word for word. The Iteration could paste the Proof into the Brief automatically.
+    **Fixed 2026-11-27 (ADR-056, PR #37):** the Brief guard appends a missing Constraint or cited Proof verbatim instead of refusing; only a missing Recalled knowledge section still refuses.
 9. The compile check's no-trailing-lambda hint proposed `content = { }`, wrong for Compose `setContent`
    (the parameter is `composable`), and led two Workers into a compile error. The hint should not invent a
    parameter name.
 10. Read guard: a Reviewer tried to read a 1367-line diff whole, and a Worker tried to read
     `.harness/run/drafts/`. Reviewer prompts could say grep first, then read with an offset. A 515-line
     POLICIES.md refusal also suggests a heading index at its top.
+    **Partly addressed 2026-11-27 (ADR-056, PR #37):** the long-read refusal now carries the file's outline, so a Reviewer can Read a diff by range; the Worker's refusal for `.harness/run/drafts/` is unchanged and intended (ADR-040). Not measured yet.
 11. `.git/info/exclude` is a sensitive file the engine cannot edit, so the untracked `.harness/loop/`
     needed a Constraint instead of an ignore rule. Foreman could write the exclude entry itself at install.
 12. The engine's first Survey listed `.harness/run` and `.harness/knowledge` before they existed; the
@@ -82,6 +99,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 ## From Dreaming, P1 (store `dream/2026-11-18`, `a6fda07`, "For Foreman")
 
 19. The same three guards refused repeatedly, as in P0: subagent shell (~32 times), Brief (~26), read (~22).
+    **Partly addressed 2026-11-27 (ADR-056, PR #37):** the Brief guard part is fixed (it appends instead of refusing); the shell and read guards now say what to use instead, not yet measured. HTTP-level items 20-23 are untouched.
 20. The Reviewer has no shell, so it cannot run the gate it is judging.
 21. HTTP 429 from the API is not handled by the engine itself.
 22. Recall briefed an ads-related entry into a warp task (irrelevant match).
@@ -110,6 +128,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 
 28. Brief guard refused about 13 times because constraints or DoD proofs were not pasted verbatim: third phase
     running (P0, P1, P2). The Brief builder should insert the constraint list and DoD proofs itself.
+    **Fixed 2026-11-27 (ADR-056, PR #37):** the Brief guard appends a missing Constraint or cited Proof verbatim instead of refusing; only a missing Recalled knowledge section still refuses.
 29. Recall missed the right lesson: `tune-reshape-against-host-render-not-fixture` was absent from the Briefs of
     T-015, T-016, T-017 (all host-render tuning, all to a third attempt); `reshape-grep-before-read` absent from
     six sessions that hit exactly that error.
@@ -117,8 +136,10 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     still broken; the compile check reads added lines only, so a rewritten KDoc missing `@author` reached the
     Reviewer (T-022). Check every KDoc block a diff touches.
 31. Shell guard: Workers appended commands to `foreman-compile.ps1` about 6 times (as in P0, P1).
+    **Addressed 2026-11-27, not yet measured (ADR-056, PR #37):** the shell guard still refuses, but names the tool for the command's job, and `loop-worker.md` rule 2 carries the mapping. Re-count repeat refusals on the next toolbox run.
 32. Read guard: Workers still read whole files over ~500 lines; the Brief could give file sizes in the
     Declared File Scope.
+    **Partly addressed 2026-11-27 (ADR-056, PR #37):** instead of file sizes in the Brief, the read guard's refusal gives the line count and the file's outline. Not measured yet.
 33. Device: when the app opens the system photo picker (`com.google.android.photopicker`), `foreman-device`
     refuses to act and the Android guard blocks other adb commands; no documented way to read that screen.
 34. Dream analyst runs with Bash/PowerShell blocked and the store as working folder, so it cannot read code
@@ -127,8 +148,11 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 ## From Dreaming, P2 pass 2 (store `dream/2026-11-18-213904`, "For Foreman")
 
 35. Brief guard refused about 17 first Briefs (constraints or DoD proofs not pasted verbatim), fourth time.
+    **Fixed 2026-11-27 (ADR-056, PR #37):** the Brief guard appends a missing Constraint or cited Proof verbatim instead of refusing; only a missing Recalled knowledge section still refuses.
 36. Workers chained commands onto the compile script about 19 times.
+    **Addressed 2026-11-27, not yet measured (ADR-056, PR #37):** the shell guard still refuses, but names the tool for the command's job, and `loop-worker.md` rule 2 carries the mapping. Re-count repeat refusals on the next toolbox run.
 37. Read guard refused whole reads of diffs and long files about 13 times.
+    **Addressed 2026-11-27, not yet measured (ADR-056, PR #37):** the read guard's refusal now carries the file's outline (headings, patch files or declarations, with line numbers). Re-count on the next toolbox run.
 38. The compile check misses `= runBlocking { … }` (a trailing lambda) and its hint suggests the wrong parameter
     name (`block`).
 39. Incremental compile clashed once when parallel slices shared one build folder.
@@ -138,7 +162,9 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 
 41. Brief guard refused 3 more times for DoD proofs not quoted verbatim (same as items 28 and 35): the dispatch
     step should quote the proof itself.
+    **Fixed 2026-11-27 (ADR-056, PR #37):** the Brief guard appends a missing Constraint or cited Proof verbatim instead of refusing; only a missing Recalled knowledge section still refuses.
 42. Read guard blocked whole reads of 454-663-line files: give line counts and an offset/limit or Grep hint.
+    **Addressed 2026-11-27, not yet measured (ADR-056, PR #37):** the read guard's refusal now carries the file's outline (headings, patch files or declarations, with line numbers). Re-count on the next toolbox run.
 43. The Android guard blocked an adb form outside the allowed ones, and a foreground `sleep` was blocked: list
     the allowed adb forms, and tell the engine to wait with Monitor.
 44. **Three passes to cover one phase.** P2 needed passes at 20, 20 and 5 sessions (items 26); the supervisor
@@ -178,13 +204,16 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 
 52. Brief guard refused about 15 Briefs (DoD proofs not quoted verbatim, Constraint 12 not verbatim): third
     phase in a row (items 28, 35, 41). The Brief builder should paste each cited Proof and the Constraints itself.
+    **Fixed 2026-11-27 (ADR-056, PR #37):** the Brief guard appends a missing Constraint or cited Proof verbatim instead of refusing; only a missing Recalled knowledge section still refuses.
 53. **Recall drops matching entries.** `blur-radius-floor-collapses-at-preview-size` matched `SkinTexturePaint.kt`
     by path but reached no T-008 Brief; two more entries missed a T-014 Worker and T-002 slice 1. The dream marked
     three P3 retries "not_delivered" and three "ignored" (lesson in the Brief, still violated). Check for a cap on
     recalled entries or slices recalling from a narrower file list.
 54. Workers chained commands after `foreman-compile.ps1` about 16 times (items 36); let the guard print the one
     allowed command.
+    **Addressed 2026-11-27, not yet measured (ADR-056, PR #37):** the shell guard still refuses, but names the tool for the command's job, and `loop-worker.md` rule 2 carries the mapping. Re-count repeat refusals on the next toolbox run.
 55. Read guard on long files and on `.harness/run/evidence` a Brief pointed at (items 37, 42).
+    **Partly addressed 2026-11-27 (ADR-056, PR #37):** long files now come with an outline; `.harness/run/evidence` stays closed to Workers (ADR-040), so a Brief must quote what it points at there.
 56. Waiting on the full suite: no sanctioned wait (Monitor/sleep unavailable), an EOFException when the test JVM
     died, the Android guard refused `dumpsys meminfo` while diagnosing the A13 memory failure, heredocs failed with
     "unexpected EOF" three times. Give the engine a sanctioned suite run + wait, a heap setting for the core test
@@ -225,6 +254,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     that writes test evidence; lock `foreman-compile.ps1` per module (two agents compiling one module corrupted the
     Kotlin incremental cache); name the sanctioned logcat and wait forms in the engine prompt (6 refusals); a read
     guard refusal should give the line count and suggest Grep; a sanctioned way to recover a hung Gradle test daemon.
+    **Partly addressed 2026-11-27 (ADR-056, PR #37):** the Brief part is fixed and the read refusal gives the line count plus an outline; still open: recall of the test-evidence lesson, a per-module lock on `foreman-compile.ps1`, sanctioned logcat and wait forms, recovering a hung Gradle test daemon.
 
 ## Supervisor, PAD (2026-11-25 11:12 to 21:41)
 
@@ -270,6 +300,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     in a constructor call and a new module's `build.gradle.kts`; the test-evidence lesson was ignored four more times
     (script-check the BUILD line and test count) and a review read evidence of a run still in progress; PAD-fix T-001's
     Brief missed `r8-keep-check-reads-seeds-txt` although its path trigger matched.
+    **Partly addressed 2026-11-27 (ADR-056, PR #37):** Brief guard fixed, shell and read refusals now point at the tool or the range (not yet measured); still open: javap/unzip during surveys, Reviewers asking KDoc on companion objects, the compile check's misses, the test-evidence lesson, recall missing `r8-keep-check-reads-seeds-txt`.
 75. **Org dream decisions still need the supervisor to write `decisions.json`** (sandbox refuses `.git/`), third time
     running; landed PR #24 (`ef4685b`, 72/72 valid).
 
