@@ -3,7 +3,7 @@
 The Photo-Edit-Toolbox roadmap ran nine Autonomous runs (P0 to PAD-fix, `D:\Astronex\Photo-Edit-Toolbox`,
 `loop/p0` … `loop/pad-fix`, 2026-11-17 to 2026-11-26). Every Dreaming report of those runs named the same three
 guards again, and the findings file kept for later
-(`docs/proposals/2026-11-17-photo-edit-toolbox-run-findings.md` on branch `docs/photo-edit-toolbox-findings`, items 7, 8, 10, 19, 28, 31, 35–37, 41, 42,
+([docs/proposals/2026-11-17-photo-edit-toolbox-run-findings.md](../proposals/2026-11-17-photo-edit-toolbox-run-findings.md), items 7, 8, 10, 19, 28, 31, 35–37, 41, 42,
 52, 54, 55, 66, 74) said each time that the guards were right and the engine kept walking into them. Read
 from the 698 transcripts of that project on 2026-11-27, with each refusal counted once by its tool call:
 
