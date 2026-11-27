@@ -266,9 +266,10 @@ For each task in the Phase, dispatch one Worker subagent with a **Worker Brief**
 
 Lay the Brief out as `.harness/loop/templates/WORKER-BRIEF.template.md` does, never free-form. **Where
 `.harness/org/` exists, the Runtime checks it** (ADR-052): `bin/foreman-brief-guard.ps1` refuses a
-`loop-worker` dispatch whose prompt lacks any Constraint `constraints` prints (whitespace folded), a
-`## Recalled knowledge` section with the output under it, or the Proof of a criterion it cites. The refusal
-lists exactly what is missing: add it and dispatch again. Earned on the Proving Ground's Calculator run
+`loop-worker` dispatch whose prompt lacks a `## Recalled knowledge` section with the output under it: add
+it and dispatch again. A Constraint `constraints` prints (whitespace folded) or the Proof of a criterion it
+cites that the prompt lacks, it appends verbatim under a heading of its own and lets the dispatch go
+(ADR-056): 182 refusals across the Photo-Edit-Toolbox runs each quoted what was then pasted back. Earned on the Proving Ground's Calculator run
 (2026-11-13): 8 of 12 free-form Briefs held none of the 8 Constraints, none recalled anything, T-002 went
 back from review for a Constraint its Brief lacked, and the Verifier opened T-004 because the Worker tested
 other cases than the Proof's.
