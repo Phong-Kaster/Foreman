@@ -5,16 +5,17 @@
 where it was seen; an entry earns a change only once reproduced (the Ratchet). Entries acted on carry a bold
 note under them saying what changed and whether it has been measured.
 
-**Acted on so far** (2026-11-27, [ADR-056](../adr/ADR-056-a-guard-supplies-what-a-script-can-and-points-at-the-tool-for-the-rest.md), PR #37):
+**Acted on so far** (2026-11-27, [ADR-056](../adr/ADR-056-a-guard-supplies-what-a-script-can-and-points-at-the-tool-for-the-rest.md), PR #37, and [ADR-057](../adr/ADR-057-a-quota-reading-belongs-to-one-window-of-one-account.md), PR #39):
 
-| Guard | Entries | State |
+| Change | Entries | State |
 |---|---|---|
 | Brief guard: a missing Constraint or Proof is appended, not refused | 8, 28, 35, 41, 52 | fixed; replaying the 182 refusals leaves about 3 |
 | Subagent shell guard: the refusal names the tool for the job | 7, 31, 36, 54 | addressed, not yet measured |
 | Read guard: the refusal carries the file's outline | 37, 42 | addressed, not yet measured |
 | Several of the above in one entry | 10, 19, 32, 55, 66, 74 | partly; what is still open is named under each |
+| Quota ceiling: a reading counts only for its window and account | 13, 14, 49, 67 | fixed in tests and a Proving Ground run; not yet seen on a long run |
 
-Every other entry is still open. Measure the shell and read guards on the next Photo-Edit-Toolbox run, counting
+Every other entry is still open. On the next Photo-Edit-Toolbox run, read the log's quota lines for ADR-057, and measure the shell and read guards, counting
 repeat refusals per Worker dispatch (before: Brief 0.41, shell 0.34, read 0.28 refusals per dispatch, over 374
 dispatches).
 
@@ -79,10 +80,12 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     `seven_day 0.85, five_hour 0`, and a `claude -p` probe confirmed five_hour 0%. The owner had the run
     restarted by hand. The quota guard should act on the newest event's `unifiedWindows`, not the event that
     first crossed the ceiling (ADR-027's lesson, one step further).
+    **Fixed 2026-11-27, not yet seen on a long run (ADR-057, PR #39):** a quota reading now counts only for the window (`resetsAt`) and the signed-in account it was taken under; a new period or a `/login` replaces it, and the ceiling line names the period and the last reading.
 14. **An account switch is invisible to the runtime.** After the owner's `/login` mid-run, readings jumped
     between two states (seven_day 84% vs 93%, five_hour 100% resetting 19:00 vs 58% resetting 16:40). A wait
     computed on one account's window kept the run idle while the new account had room. A cheap probe before a
     long wait (or on each wake) would catch it.
+    **Fixed 2026-11-27, not yet seen on a long run (ADR-057, PR #39):** the runtime reads `oauthAccount.accountUuid` from `~/.claude.json` (no tokens, never logged); a change drops the Iteration's readings and ends a quota wait. That `/login` rewrites the field is still to be observed. The suggested probe before a long wait was not built; it is the next step if a stale trip recurs.
 15. **The 90-minute iteration cap killed the Verifier's phone walk.** Iteration 29 drove the 59 P1 rows one at a
     time on the A13 and was killed at 19:41 mid-walk; iteration 30 recovered and committed the partial walk.
     The cap fits a build iteration, not a device walk. The phase PRDs now ask for batches (rule 12); the engine
@@ -194,6 +197,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     11:24). At 19:21 the runtime tripped on `five_hour 95%` from the previous account's last event and set a 39-min
     wait; every later event (the current account) read five_hour 7-13%. The supervisor killed the idle runtime by
     PID and relaunched. The ceiling check should use the latest event only.
+    **Fixed 2026-11-27, not yet seen on a long run (ADR-057, PR #39):** a quota reading now counts only for the window (`resetsAt`) and the signed-in account it was taken under; a new period or a `/login` replaces it, and the ceiling line names the period and the last reading.
 50. **Host tests cannot see a phone's heap.** Every Skin render passed on the JVM and did nothing on the A13 (192
     MB heap, out of memory); only the Verifier's phone walk found it, after 13 tasks were done. A Verifier walk of
     one row per new step earlier in the phase (or a heap-capped host test) would have found it at T-002.
@@ -261,6 +265,7 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
 67. **The five-hour ceiling tripped on a stale reading again** (12:56): "five_hour at 99%" and a wait to 14:20, while
     the last `rate_limit_event` read five_hour 0.20, seven_day 0.90 (rateLimitType seven_day). Killed by PID while
     idle and relaunched (13:54); same class as items from 2026-11-18 and 2026-11-19.
+    **Fixed 2026-11-27, not yet seen on a long run (ADR-057, PR #39):** a quota reading now counts only for the window (`resetsAt`) and the signed-in account it was taken under; a new period or a `/login` replaces it, and the ceiling line names the period and the last reading.
 68. **The 30-minute test guard ended a legitimate full host render twice** (base worker 9160 at 12:07, "BUILD FAILED
     in 30m 23s"; head worker 24172 at 17:51). The DoD's match comparison (DoD 22) needs that render, which takes 35-50
     minutes on this machine; the supervisor ran both renders outside the guard (identical results). A guard needs a
