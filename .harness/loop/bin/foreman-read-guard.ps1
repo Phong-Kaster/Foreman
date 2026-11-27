@@ -47,9 +47,43 @@ if ($tool -eq "Read" -and $null -eq $input_.limit) {
     if ($path -and (@(".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".ipynb") -notcontains $ext) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
         $size = (Get-Item -LiteralPath $path).Length
         if ($size -gt $WholeReadLimitBytes) {
-            $lines = 0
-            try { $lines = [System.IO.File]::ReadAllLines($path).Length } catch { }
-            [Console]::Error.WriteLine("Refused by Foreman's read guard: $([System.IO.Path]::GetFileName($path)) is $lines lines ($([Math]::Floor($size / 1024)) KB), too long to read whole. Grep for what you need, then Read with offset and limit (a few hundred lines at a time).")
+            $all = @()
+            try { $all = [System.IO.File]::ReadAllLines($path) } catch { }
+            $message = "Refused by Foreman's read guard: $([System.IO.Path]::GetFileName($path)) is $($all.Length) lines ($([Math]::Floor($size / 1024)) KB), too long to read whole. Grep for what you need, then Read with offset and limit (a few hundred lines at a time)."
+            # The refusal carries the file's outline, so the next call can Read the right range straight
+            # away (ADR-056): the Photo-Edit-Toolbox runs met this refusal 141 times, 132 of them from a
+            # subagent, on Kotlin sources, POLICIES.md, PROJECT.md and a Reviewer's diff, and the usual
+            # next step was a Grep or a shell `wc -l` the subagent shell guard then refused as well.
+            $declaration = switch -Regex ($ext) {
+                '^\.(md|markdown)$' { '^#{1,4}\s+\S' }
+                '^\.(patch|diff)$'  { '^diff --git ' }
+                '^\.(kt|kts|java|scala|swift|dart|cs|go|rs|c|cc|cpp|h|hpp|gradle|groovy)$' {
+                    '^\s{0,8}(@\w+\s+)*((public|private|protected|internal|override|open|abstract|sealed|data|enum|inline|suspend|static|final|annotation|value|companion|const|operator|infix|tailrec|external|actual|expect|fun|func|fn)\s+)*(fun|class|object|interface|struct|enum|trait|impl|record|typealias)\b' }
+                '^\.(py)$'          { '^\s{0,8}(async\s+)?(def|class)\s' }
+                '^\.(ps1|psm1)$'    { '^\s{0,4}((function|filter)\s|(Describe|Context|It)\s+["''])' }
+                '^\.(ts|tsx|js|jsx|mjs|cjs)$' { '^\s{0,4}(export\s+)?(default\s+)?(async\s+)?(function|class|interface|type|enum)\s' }
+                default { '' }
+            }
+            if ($declaration -and $all.Length -gt 0) {
+                $outline = New-Object System.Collections.Generic.List[string]
+                $count = 0
+                for ($i = 0; $i -lt $all.Length; $i++) {
+                    if ($all[$i] -cmatch $declaration) {
+                        $count++
+                        if ($outline.Count -lt 60) {
+                            $text = $all[$i].Trim()
+                            if ($text.Length -gt 110) { $text = $text.Substring(0, 110) + "..." }
+                            $outline.Add("  $($i + 1): $text")
+                        }
+                    }
+                }
+                if ($outline.Count -gt 0) {
+                    $message += "`nOutline (line: text); Read from the line you need with offset and limit:`n" + ($outline -join "`n")
+                    if ($count -gt $outline.Count) { $message += "`n  ... $($count - $outline.Count) more; Grep for the rest." }
+                }
+            }
+            try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+            [Console]::Error.WriteLine($message)
             exit 2
         }
     }

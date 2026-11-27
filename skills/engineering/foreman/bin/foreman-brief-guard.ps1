@@ -10,7 +10,7 @@
 #
 # Active only when Foreman-Knowledge's port is there (.harness/org/skills/dream/scripts/knowledge.py);
 # without it the hook lets every dispatch through and a run behaves as before. On a `loop-worker`
-# dispatch it refuses the call unless the Brief (the dispatch prompt):
+# dispatch it checks that the Brief (the dispatch prompt):
 #
 #   (a) contains every Constraint `knowledge.py constraints .harness/knowledge` prints, verbatim, compared
 #       after folding whitespace;
@@ -20,8 +20,15 @@
 #
 # It is a mechanical check and judges nothing: what a Constraint means, or whether the recalled entries
 # fit, is not its business. Every other dispatch - a Reviewer, an analyst, any other agent - passes
-# untouched. Exit 2 refuses the call and Claude Code hands stderr to the caller, the engine, which then
-# adds what the message names and dispatches again.
+# untouched.
+#
+# What a script can supply, it supplies (ADR-056): a missing Constraint or a cited criterion's missing
+# Proof is appended to the Brief, verbatim, under a heading of its own, and the dispatch goes ahead with
+# the completed prompt (`updatedInput`, measured on Claude Code 2.1.332: the Worker receives the appended
+# text). Refusing for them cost a dispatch each: the Photo-Edit-Toolbox runs (P0 to PAD-fix, 2026-11-17 to
+# 2026-11-26) were refused 182 times, 153 for a Proof and 62 for a Constraint, and each refusal already
+# quoted the text the engine then pasted back. Only a missing Recalled knowledge section is still refused
+# (exit 2, stderr to the engine): recall needs the task's Declared File Scope, which the guard cannot know.
 #
 # Input this script cannot read, or a port that cannot run, lets the dispatch through: a guard that
 # refused every Worker would stop the run, which is worse than one Brief it could not check.
@@ -51,7 +58,10 @@ function Format-Folded([string]$text) { return ($text -replace '\s+', ' ').Trim(
 
 $brief = "$($hook.tool_input.prompt)"
 $folded = Format-Folded $brief
+# $missing is what refuses the dispatch; $addConstraints and $addProofs are appended to the Brief.
 $missing = New-Object System.Collections.Generic.List[string]
+$addConstraints = New-Object System.Collections.Generic.List[string]
+$addProofs = New-Object System.Collections.Generic.List[string]
 
 # (a) Every Constraint, verbatim. The port prints one "- " bullet per Constraint, a long one continued
 # on indented lines.
@@ -78,20 +88,10 @@ if ($portRan) {
         }
     }
     if ($null -ne $current) { $constraints.Add($current) }
-    $absent = New-Object System.Collections.Generic.List[object]
     for ($i = 0; $i -lt $constraints.Count; $i++) {
         $want = Format-Folded $constraints[$i]
-        if ($want -and -not $folded.Contains($want)) { $absent.Add([pscustomobject]@{ Number = $i + 1; Text = $want }) }
-    }
-    if ($absent.Count -gt 0) {
-        $lines = @("Constraints: $($absent.Count) of $($constraints.Count) are not in the Brief verbatim. Paste the whole output of ``python -I .harness/org/skills/dream/scripts/knowledge.py constraints .harness/knowledge``, unedited, under ""## Constraints (binding, copied verbatim)"" (ADR-016). Missing:")
-        foreach ($a in @($absent | Select-Object -First 5)) {
-            $text = $a.Text
-            if ($text.Length -gt 120) { $text = $text.Substring(0, 120) + "..." }
-            $lines += "    ($($a.Number)) $text"
-        }
-        if ($absent.Count -gt 5) { $lines += "    ... and $($absent.Count - 5) more." }
-        $missing.Add(($lines -join "`n"))
+        # Appended as the port printed it: the bullet, its continuation lines and their indent.
+        if ($want -and -not $folded.Contains($want)) { $addConstraints.Add("- " + $constraints[$i]) }
     }
 }
 
@@ -141,16 +141,35 @@ if (Test-Path -LiteralPath $dodPath -PathType Leaf) {
     foreach ($id in $cited) {
         if (-not $proofs.ContainsKey($id)) { continue }
         $want = Format-Folded $proofs[$id]
-        if ($want -and -not $folded.Contains($want)) {
-            $missing.Add("DoD ${id}: the Brief cites it but does not quote its Proof. Quote it under the criterion, verbatim from .harness/run/DoD.md (ADR-052):`n    Proof: $($proofs[$id])")
-        }
+        if ($want -and -not $folded.Contains($want)) { $addProofs.Add("- DoD ${id} Proof: $($proofs[$id])") }
     }
 }
 
-if ($missing.Count -eq 0) { exit 0 }
+if ($missing.Count -gt 0) {
+    $message = @("Refused by Foreman's Brief guard (ADR-052): this Worker Brief is missing what every Brief carries. Add it and dispatch the Worker again; nothing else changed.")
+    $n = 0
+    foreach ($item in $missing) { $n++; $message += "$n. $item" }
+    if ($addConstraints.Count + $addProofs.Count -gt 0) {
+        $message += "The $($addConstraints.Count) Constraint(s) and $($addProofs.Count) Proof(s) it also lacks are added by the Runtime when you dispatch again (ADR-056); you need not paste them."
+    }
+    [Console]::Error.WriteLine(($message -join "`n"))
+    exit 2
+}
 
-$message = @("Refused by Foreman's Brief guard (ADR-052): this Worker Brief is missing what every Brief carries. Add it and dispatch the Worker again; nothing else changed.")
-$n = 0
-foreach ($item in $missing) { $n++; $message += "$n. $item" }
-[Console]::Error.WriteLine(($message -join "`n"))
-exit 2
+if ($addConstraints.Count + $addProofs.Count -eq 0) { exit 0 }
+
+# Complete the Brief and let the dispatch go ahead. No permission decision is returned, so the call still
+# passes every permission rule as before (the read guard rewrites a Grep the same way, ADR-040).
+$added = @()
+if ($addConstraints.Count -gt 0) {
+    $added += @("", "## Constraints the Brief left out (binding, verbatim from knowledge.py constraints; added by the Runtime)", "")
+    $added += $addConstraints
+}
+if ($addProofs.Count -gt 0) {
+    $added += @("", "## Proofs of the cited DoD criteria the Brief left out (verbatim from .harness/run/DoD.md; added by the Runtime)", "",
+                "Write these exact cases as your tests first, as for every Proof your Brief quotes.", "")
+    $added += $addProofs
+}
+$hook.tool_input.prompt = $brief.TrimEnd() + "`n" + ($added -join "`n") + "`n"
+[Console]::Out.WriteLine((@{ hookSpecificOutput = @{ hookEventName = "PreToolUse"; updatedInput = $hook.tool_input } } | ConvertTo-Json -Depth 8 -Compress))
+exit 0

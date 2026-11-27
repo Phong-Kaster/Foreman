@@ -3137,6 +3137,47 @@ Describe "A long text file is read in parts, by the engine and by every subagent
         }
     }
 
+    # ADR-056: the Photo-Edit-Toolbox runs met this refusal 141 times; a subagent's next call was a Grep or
+    # a shell `wc -l` the shell guard refused too. The refusal now carries the file's outline.
+    It "gives a long file's outline with line numbers, so the next Read can name its range" {
+        $kt = Join-Path $root "app/NoseBridgeWarp.kt"
+        Set-Content -Path $kt -Value (@("package x", "", "/** KDoc */", "internal class NoseBridgeWarp(", "    private val a: Int,", ") {") +
+            @(1..600 | ForEach-Object { "        val padding$_ = $_ // keeps the file long enough to be refused" }) +
+            @("    private fun bend(t: Float): Float = t", "    override fun apply() { }", "}", "data class Bend(val t: Float)"))
+        $r = Invoke-SizeGuard $root "loop-worker" @{ file_path = $kt }
+        $r.Exit | Should Be 2
+        $r.Err | Should Match 'Outline \(line: text\)'
+        $r.Err | Should Match '(?m)^  4: internal class NoseBridgeWarp\(\r?$'
+        $r.Err | Should Match '(?m)^  607: private fun bend\(t: Float\): Float = t'
+        $r.Err | Should Match '(?m)^  608: override fun apply\(\)'
+        $r.Err | Should Match '(?m)^  610: data class Bend'
+        $r.Err | Should Not Match 'val padding'
+
+        $md = Join-Path $root "POLICIES.md"
+        Set-Content -Path $md -Value (@("# POLICIES", "", "## Retry and Abandonment Policy") + @(1..400 | ForEach-Object { "A paragraph of policy text that is long enough to make the file large, line $_." }) + @("### Review Standards", "body"))
+        $r = Invoke-SizeGuard $root "loop-reviewer" @{ file_path = $md }
+        $r.Err | Should Match '(?m)^  1: # POLICIES\r?$'
+        $r.Err | Should Match '(?m)^  3: ## Retry and Abandonment Policy\r?$'
+        $r.Err | Should Match '(?m)^  404: ### Review Standards\r?$'
+
+        $patch = Join-Path $root "p3-diff.patch"
+        Set-Content -Path $patch -Value (@("diff --git a/core/A.kt b/core/A.kt", "--- a/core/A.kt") + @(1..400 | ForEach-Object { "+    val added$_ = $_ // a line of the change under review" }) + @("diff --git a/core/B.kt b/core/B.kt", "+x"))
+        $r = Invoke-SizeGuard $root "loop-reviewer" @{ file_path = $patch }
+        $r.Err | Should Match '(?m)^  1: diff --git a/core/A\.kt b/core/A\.kt\r?$'
+        $r.Err | Should Match '(?m)^  403: diff --git a/core/B\.kt b/core/B\.kt\r?$'
+
+        # Past 60 entries the outline stops and says how many it left out.
+        $many = Join-Path $root "app/Many.kt"
+        Set-Content -Path $many -Value (@(1..400 | ForEach-Object { "fun f$_() = $_ // a function per line, enough of them to pass the size limit" }))
+        $r = Invoke-SizeGuard $root "loop-worker" @{ file_path = $many }
+        $r.Err | Should Match '(?m)^  60: fun f60'
+        $r.Err | Should Not Match '(?m)^  61: '
+        $r.Err | Should Match '\.\.\. 340 more; Grep for the rest\.'
+
+        # A file with no outline to give (the padding-only ToolScreen.kt) gets the refusal alone.
+        (Invoke-SizeGuard $root "loop-worker" @{ file_path = $long }).Err | Should Not Match 'Outline'
+    }
+
     It "lets the same file through when the read names a limit, and lets short files and images through whole" {
         (Invoke-SizeGuard $root "loop-worker" @{ file_path = $long; offset = 400; limit = 300 }).Exit | Should Be 0
         (Invoke-SizeGuard $root "loop-worker" @{ file_path = (Join-Path $root "app/Small.kt") }).Exit | Should Be 0
@@ -3304,6 +3345,36 @@ Describe "A Worker can compile its own work, and run nothing else (ADR-044)" {
                 $r.Err | Should Match "foreman-compile"
             }
         }
+    }
+
+    # ADR-056: of 128 refusals in the Photo-Edit-Toolbox runs, 4 wrapped the compile check in a `cd` or a
+    # `| tail`; the rest used the shell for what Glob, Grep, Read, Edit and Write do. The commands below are
+    # the shapes those Workers sent, shortened.
+    It "names, in its refusal, the tool that does what the command was for" {
+        $cases = [ordered]@{
+            "ls D:/a/core/src/main/java/x/reshape/"                                                   = 'use the Glob tool'
+            "cd D:/a/sample/src; ls main/java/x/panels | grep -iE vignette"                         = 'use the Glob tool'
+            "grep -n Inpaint D:/a/core/src/Inpaint.kt"                                                = 'use the Grep tool'
+            'powershell -NoProfile -Command "Select-String -Path D:/a/EditHistory.kt -Pattern fun"'  = 'use the Grep tool'
+            "wc -l D:/a/core/src/main/java/x/PhotoPreview.kt D:/a/core/src/main/java/x/PhotoEditor.kt" = 'output_mode `count`'
+            'powershell -NoProfile -Command "(Get-Item D:/a/landmarks.json).Length"'                   = 'output_mode `count`'
+            "cat D:/a/docs/meitu/p3-skin.md"                                                          = 'use the Read tool with offset and limit'
+            "sed -i 's/assertEquals/assertTrue/' D:/a/core/src/test/x/WorkerTest.kt"                  = 'use the Edit tool'
+            "cd D:/a/core/src/main/java/x && python - <<'E'`np='SkinColor.kt'`nE"                    = 'use the Edit tool'
+            "echo noop"                                                                               = 'say it in your report'
+            "cd D:/a && powershell -NoProfile -File D:/a/.harness/loop/bin/foreman-compile.ps1 -Module core" = 'no `cd` first'
+            "powershell -NoProfile -File D:/a/.harness/loop/bin/foreman-compile.ps1 -Module core 2>&1 | tail -40" = 'no `\| tail`'
+        }
+        foreach ($c in $cases.Keys) {
+            $r = Invoke-ShellGuard "loop-worker" $c
+            $r.Exit | Should Be 2
+            # A PowerShell pipe wraps stderr at the console's width, so a space may arrive as a line break.
+            $r.Err | Should Match ('a Worker runs one command, alone' -replace ' ', '\s+')
+            $r.Err | Should Match ($cases[$c] -replace ' ', '\s+')
+        }
+        # A command with no tool to point at gets the refusal alone.
+        $r = Invoke-ShellGuard "loop-worker" "git status"
+        $r.Err | Should Not Match 'use\s+the\s+\w+\s+tool'
     }
 
     It "leaves the engine's own shell alone" {
@@ -3850,7 +3921,13 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
         $bytes = $Utf8.GetBytes(($hook | ConvertTo-Json -Depth 5 -Compress))
         $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()
         $p.WaitForExit()
-        return [pscustomobject]@{ Exit = $p.ExitCode; Err = $stderr.Result }
+        return [pscustomobject]@{ Exit = $p.ExitCode; Err = $stderr.Result; Out = $stdout.Result }
+    }
+
+    # The prompt the Worker would receive: the guard's updatedInput when it completed the Brief.
+    function Get-UpdatedPrompt($r) {
+        if (-not "$($r.Out)".Trim()) { return $null }
+        return ($r.Out | ConvertFrom-Json).hookSpecificOutput.updatedInput.prompt
     }
 
     # A Brief the way WORKER-BRIEF.template.md lays it out, with the port's output pasted and the Proof
@@ -3881,19 +3958,32 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
             $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief)
             $r.Err | Should BeNullOrEmpty
             $r.Exit | Should Be 0
+            # A complete Brief goes out as written: nothing is appended.
+            "$($r.Out)".Trim() | Should BeNullOrEmpty
             (Get-Content (Join-Path $shim "calls.txt") -Raw) | Should Match '^-I \.harness/org/skills/dream/scripts/knowledge\.py constraints \.harness/knowledge'
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    It "refuses a Brief missing a Constraint, and names the one missing" {
+    # ADR-056: the Photo-Edit-Toolbox runs (2026-11-17 to 2026-11-26) were refused 182 times, 153 for a
+    # Proof and 62 for a Constraint, each refusal quoting the text the engine then pasted back.
+    It "adds a missing Constraint to the Brief, verbatim as the port printed it, and lets the dispatch through" {
         $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
         try {
             $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoSecondConstraint)
-            $r.Exit | Should Be 2
-            $r.Err | Should Match 'Constraints: 1 of 2 are not in the Brief verbatim'
-            $r.Err | Should Match '\(2\) Every function and class carries KDoc'
-            $r.Err | Should Not Match '\(1\) \*\*Never\*\*'
-            $r.Err | Should Match 'knowledge\.py constraints \.harness/knowledge'
+            $r.Exit | Should Be 0
+            $r.Err | Should BeNullOrEmpty
+            $prompt = Get-UpdatedPrompt $r
+            $prompt.StartsWith((New-Brief -NoSecondConstraint).TrimEnd()) | Should Be $true
+            $prompt | Should Match '## Constraints the Brief left out \(binding, verbatim from knowledge\.py constraints; added by the Runtime\)'
+            $prompt.Contains("- Every function and class carries KDoc with ``@author Phong-Kaster``, because review sends back`n  any declaration that lacks it.") | Should Be $true
+            # The Constraint the Brief already carried is not appended a second time.
+            ([regex]::Matches($prompt, '\*\*Never\*\* pass a lambda')).Count | Should Be 1
+            # The rest of the dispatch is left as it was.
+            $input_ = ($r.Out | ConvertFrom-Json).hookSpecificOutput.updatedInput
+            $input_.subagent_type | Should Be "loop-worker"
+            $input_.description | Should Be "T-002"
+            # The completed Brief passes the guard as it stands.
+            (Invoke-BriefGuard $repo $shim "loop-worker" $prompt).Out.Trim() | Should BeNullOrEmpty
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
@@ -3910,35 +4000,38 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    It "refuses a Brief that cites a criterion without quoting its Proof, and quotes the Proof it needs" {
+    It "adds the Proof of a cited criterion the Brief does not quote, verbatim from DoD.md" {
         $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
         try {
             $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoProof)
-            $r.Exit | Should Be 2
-            $r.Err | Should Match 'DoD 3: the Brief cites it but does not quote its Proof'
-            $r.Err.Contains("and reads ``-3``, through ``CalculatorEngine.press``.") | Should Be $true
+            $r.Exit | Should Be 0
+            $r.Err | Should BeNullOrEmpty
+            $prompt = Get-UpdatedPrompt $r
+            $prompt | Should Match '## Proofs of the cited DoD criteria the Brief left out'
+            $prompt.Contains("- DoD 3 Proof: ``CalculatorEngineTest`` presses ``1.5 + 2.25 =`` and reads ``3.75``, and ``2 $Minus 5 =`` and reads ``-3``, through ``CalculatorEngine.press``.") | Should Be $true
+            $prompt | Should Not Match '## Constraints the Brief left out'
             # A range cites every criterion in it; DoD 4's Proof is not in the Brief, DoD 3's is.
-            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -Cites "DoD 3-4")
-            $r.Exit | Should Be 2
-            $r.Err | Should Match 'DoD 4: the Brief cites it'
-            $r.Err | Should Not Match 'DoD 3: the Brief cites it'
-            $r = Invoke-BriefGuard $repo $shim "loop-worker" ((New-Brief) + "`nAlso keep DoD R1 in mind.")
-            $r.Exit | Should Be 2
-            $r.Err | Should Match 'DoD R1: the Brief cites it'
-            $r.Err | Should Match 'HomeFragment'
-            # A criterion only the template's comment holds, and one DoD.md does not have, require nothing.
-            (Invoke-BriefGuard $repo $shim "loop-worker" ((New-Brief) + "`nSee DoD 1 and DoD 99.")).Exit | Should Be 0
+            $prompt = Get-UpdatedPrompt (Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -Cites "DoD 3-4"))
+            $prompt.Contains("- DoD 4 Proof: ``6 $Times 2 =`` shows ``12``.") | Should Be $true
+            $prompt | Should Not Match '- DoD 3 Proof:'
+            $prompt = Get-UpdatedPrompt (Invoke-BriefGuard $repo $shim "loop-worker" ((New-Brief) + "`nAlso keep DoD R1 in mind."))
+            $prompt | Should Match '- DoD R1 Proof: `HomeFragment` appears nowhere under app/src'
+            # A criterion only the template's comment holds, and one DoD.md does not have, add nothing.
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" ((New-Brief) + "`nSee DoD 1 and DoD 99.")
+            $r.Exit | Should Be 0
+            "$($r.Out)".Trim() | Should BeNullOrEmpty
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    It "names every gap at once" {
+    It "refuses only for the Recalled knowledge section, and says the rest is added on the next dispatch" {
         $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod
         try {
             $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoSecondConstraint -NoRecalled -NoProof)
             $r.Exit | Should Be 2
-            $r.Err | Should Match '1\. Constraints:'
-            $r.Err | Should Match '2\. Recalled knowledge:'
-            $r.Err | Should Match '3\. DoD 3:'
+            $r.Err | Should Match '1\. Recalled knowledge:'
+            $r.Err | Should Not Match '2\. '
+            $r.Err | Should Match 'The 1 Constraint\(s\) and 1 Proof\(s\) it also lacks are added by the Runtime'
+            "$($r.Out)".Trim() | Should BeNullOrEmpty
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
