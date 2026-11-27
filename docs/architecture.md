@@ -142,6 +142,8 @@ The runtime owns exactly two safety bounds, both mechanical and judgment-free:
 - **Watchdog** — an engine cannot supervise its own death; the crash counter resets on any reported status.
 - **Iteration budget** (default 50/run, plus an optional `-MaxHours` wall-clock bound) — stops an engine looping `CONTINUE` forever on an impossible goal. Budget exhaustion produces a deterministic report (exit 5), never an interpretation of task failure. Counted from commits already on the Loop Branch, not a process-local variable, so it survives a restart across `ESCALATE`, a Crash-limit, or a quota wait ([ADR-024](./adr/ADR-024-the-iteration-budget-is-counted-from-commits-not-a-process-variable.md)).
 
+Between Iterations the runtime also checks the **quota ceiling** on every usage window (ADR-012, ADR-027). A reading counts only for the window it was taken in, one account's five-hour or seven-day period named by its `resetsAt`: a newer period or another signed-in account replaces it, and a `/login` during a quota wait ends the wait ([ADR-057](./adr/ADR-057-a-quota-reading-belongs-to-one-window-of-one-account.md)).
+
 ---
 
 ## 6. Human interface: the escalation protocol

@@ -83,6 +83,10 @@ Each of these cost a real run time or quota. They are here so the next change do
   reset could never clear (Calendar-Note, `loop/music-player`, 2026-09-24; ADR-027). Before changing
   anything in the quota path, read the raw events in `%TEMP%\loop-run-<repo>.raw.jsonl`, not the
   summary line — that run's log said `at/above 90%` while no window was above 88%.
+- **A quota reading also names its period and its account.** Kept for the whole run, a peak outlived
+  its window four times in the Photo-Edit-Toolbox roadmap: waits of up to 1 h 36 min on "five_hour
+  99%" while the newest event read 0–20%, because the window had reset or a `/login` had switched
+  accounts (ADR-057). A window is its `resetsAt`; the owner uses several accounts in turn.
 - **A rule narrows to what earned it.** The five-hour warning rule was earned by 40% → 100% inside one
   iteration; that evidence says nothing about a window that moves over seven days. When widening or
   reusing a guard, re-read the failure that earned it and check the new case matches it.

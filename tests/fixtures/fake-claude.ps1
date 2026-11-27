@@ -25,6 +25,16 @@
                                   then behaves as <directive>
       REJECTED                 -> rate_limit_event with status=rejected, writes no status
                                   (an invocation the usage limit refused to run)
+      RLE:<5h>@<s>[,<7d>@<s>][,<status>,<type>]|<directive>
+                               -> one rate_limit_event shaped like the CLI's: five_hour at <5h>%
+                                  resetting <s> seconds after this invocation started (negative =
+                                  already past; "-@0" leaves five_hour out), seven_day likewise
+                                  if given (left out if not),
+                                  status/rateLimitType default allowed/five_hour. Chain several to
+                                  replay a field sequence, e.g. the 2026-11-25 account switch:
+                                  RLE:99@4800,85@90000|RLE:20@11000,90@500000,allowed_warning,seven_day|CONTINUE|x
+      ACCOUNT:<id>|<directive> -> rewrites $env:FAKE_CLAUDE_ACCOUNT_FILE as a Claude Code settings file
+                                  signed in as <id>, as a `/login` does, then behaves as <directive>
       COMMIT|<directive>       -> writes .harness/run/STATE.md, commits everything (a Stable
                                   Checkpoint), then behaves as <directive>
       SETMODE:<mode>|<directive> -> rewrites <git-dir>/foreman-mode, as the Skill does to switch a
@@ -105,10 +115,15 @@ $rest = if ($lines.Count -gt 1) { $lines[1..($lines.Count - 1)] } else { @() }
 Set-Content -Path $QueueFile -Value $rest
 
 # ---------- emitters ----------
+# One clock reading per invocation, so every event of a chain names the same window by the same
+# resetsAt, as the CLI's events do (ADR-057).
+$InvocationEpoch = [long][Math]::Floor((Get-Date).ToUniversalTime().Subtract([datetime]'1970-01-01').TotalSeconds)
+
 function Emit-RateLimit {
-    param([double]$FiveHour, [double]$SevenDay, [string]$Status = "allowed", [string]$Type = "five_hour")
-    # resetsAt is deliberately in the near future so waiting tests stay fast.
-    $resets = [int][double]::Parse((Get-Date).ToUniversalTime().Subtract([datetime]'1970-01-01').TotalSeconds) + 2
+    param([double]$FiveHour, [double]$SevenDay, [string]$Status = "allowed", [string]$Type = "five_hour", [int]$ResetsIn = 600)
+    # A rejection resets ~2 s out so the waiting tests stay fast; other readings are ten minutes out,
+    # so the window is still current when the Runtime checks the ceiling after the Iteration.
+    $resets = $InvocationEpoch + $ResetsIn
     $obj = @{
         type = "rate_limit_event"
         session_id = "fake-session"
@@ -172,8 +187,36 @@ if ($directive -like "IDLE:*") {
 }
 
 if ($directive -eq "REJECTED") {
-    Emit-RateLimit -FiveHour 1.0 -SevenDay 0.5 -Status "rejected"
+    Emit-RateLimit -FiveHour 1.0 -SevenDay 0.5 -Status "rejected" -ResetsIn 2
     exit 0
+}
+
+# RLE: field-shaped rate_limit_events, one per prefix, in order.
+while ($directive -match '^RLE:([^|]+)\|(.+)$') {
+    $spec = $Matches[1] -split ','
+    $directive = $Matches[2]
+    $windows = @{}
+    $position = 0
+    foreach ($pair in @($spec | Where-Object { $_ -match '@' })) {
+        $pct, $in = $pair -split '@'
+        $name = if ($position -eq 0) { "five_hour" } else { "seven_day" }
+        $position++
+        # "-" leaves the window out, as the CLI does for a window nobody has used this period.
+        if ($pct -ne "-") { $windows[$name] = @{ utilization = [double]$pct / 100.0; resetsAt = $InvocationEpoch + [long]$in } }
+    }
+    $words = @($spec | Where-Object { $_ -notmatch '@' })
+    $status = if ($words.Count -ge 1) { $words[0] } else { "allowed" }
+    $type = if ($words.Count -ge 2) { $words[1] } else { "five_hour" }
+    $top = if ($windows.ContainsKey($type)) { $windows[$type].resetsAt } else { $InvocationEpoch + 600 }
+    $obj = @{ type = "rate_limit_event"; session_id = "fake-session"
+              rate_limit_info = @{ status = $status; rateLimitType = $type; resetsAt = $top; unifiedWindows = $windows } }
+    Write-Output ($obj | ConvertTo-Json -Depth 6 -Compress)
+}
+
+# ACCOUNT: a `/login` to another account, written where run.ps1 -AccountFile reads it.
+if ($directive -match '^ACCOUNT:([^|]+)\|(.+)$') {
+    Set-Content -Path $env:FAKE_CLAUDE_ACCOUNT_FILE -Value ('{"numStartups":3,"oauthAccount":{"accountUuid":"' + $Matches[1] + '","emailAddress":"test@local"}}') -Encoding ascii
+    $directive = $Matches[2]
 }
 
 # The CLI has THREE statuses, not two: allowed / allowed_warning / rejected. A warned invocation

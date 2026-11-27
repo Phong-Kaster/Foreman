@@ -59,6 +59,10 @@ param(
     # Send ENGINE.md whole instead of only the sections this Iteration's Stage and Run Mode use
     # (ADR-046). The rollback, and the other arm of any measurement of what the cut saves.
     [switch]$FullEngineSpec,
+    # The Claude Code settings file whose `oauthAccount.accountUuid` names the signed-in account. Read
+    # locally, never logged: a different value means a `/login` switched accounts, so quota readings
+    # taken under the old one no longer apply (ADR-057). Empty = `~/.claude.json`.
+    [string]$AccountFile = "",
     # Invocation mechanics.
     [string]$ClaudeCommand = "claude",
     [string]$Model = "",
@@ -693,9 +697,22 @@ function Write-Telemetry {
 #     with five_hour at 45% and seven_day at 88% - a wait that could never clear the warning.
 #     The ceiling remains a between-iteration guard; it cannot preempt a single expensive
 #     iteration, and no threshold can. Lower the ceiling when iterations are costly.
+#  3. A peak belongs to ONE window: one account's five-hour (or seven-day) period, named by its
+#     `resetsAt`. Kept for the whole run, the peak outlived its window four times in the
+#     Photo-Edit-Toolbox roadmap (2026-11-18 11:24, 2026-11-19 19:21, 2026-11-25 12:56, and an
+#     account switch on 2026-11-18): the Runtime waited up to 1 h 36 min on "five_hour 99%" while
+#     the newest event read 0-20%, because the window had reset or a `/login` had switched to
+#     another account, and a person had to kill and relaunch it. 1404 events of those runs carry
+#     29 distinct five-hour `resetsAt` values, each a round time that never drifts inside its
+#     window, so a new `resetsAt` reliably means a new window (ADR-057).
 $script:LatestRateLimit = $null
 $script:QuotaWarned     = $false
+# The `resetsAt` of the five-hour window the CLI's warning was about; the warning lapses with it.
+$script:QuotaWarnedResetsAt = $null
+# Per window name: the peak seen in its current period (Percent, ResetsAt), and the last reading.
 $script:PeakUtilization = @{}
+# The signed-in account when the current Iteration started (ADR-057).
+$script:IterationAccount = ""
 
 function ConvertFrom-UnixSeconds([long]$seconds) {
     return [System.DateTimeOffset]::FromUnixTimeSeconds($seconds).LocalDateTime
@@ -706,46 +723,123 @@ function Test-HasProperty($obj, [string]$name) {
     return (@($obj.PSObject.Properties.Name) -contains $name)
 }
 
+function Format-QuotaReading($w) {
+    $at = if ($null -ne $w.ResetsAt) { " until $($w.ResetsAt.ToString('yyyy-MM-dd HH:mm'))" } else { "" }
+    return "$([Math]::Round($w.Percent, 1))%$at"
+}
+
+# Drop every quota reading: the window reset, or the account changed, so none of them describe the
+# usage the next Iteration will draw on.
+function Clear-QuotaReadings {
+    $script:QuotaWarned = $false
+    $script:QuotaWarnedResetsAt = $null
+    $script:PeakUtilization = @{}
+    $script:LatestRateLimit = $null
+}
+
 # Record one rate_limit_event. Called for every such event, including mid-iteration ones, because
-# the peak matters and a later event can report a lower figure than one already seen.
+# the peak matters and a later event can report a lower figure than one already seen - within the
+# same window. A reading of a different window (a new `resetsAt`: the period reset, or another
+# account is signed in) replaces the old one instead of competing with it (ADR-057).
 function Register-RateLimit($info) {
     $script:LatestRateLimit = $info
+    $now = Get-Date
+    $present = @{}
+    $changed = $false
+    if (Test-HasProperty $info "unifiedWindows") {
+        foreach ($prop in $info.unifiedWindows.PSObject.Properties) {
+            $w = $prop.Value
+            if (-not (Test-HasProperty $w "utilization")) { continue }
+            $name = $prop.Name
+            $present[$name] = $true
+            $pct = [double]$w.utilization * 100.0
+            $resets = $null
+            if (Test-HasProperty $w "resetsAt") { $resets = ConvertFrom-UnixSeconds ([long]$w.resetsAt) }
+            $reading = @{ Window = $name; Percent = $pct; ResetsAt = $resets; LastPercent = $pct; LastSeen = $now }
+            $prev = $null
+            if ($script:PeakUtilization.ContainsKey($name)) { $prev = $script:PeakUtilization[$name] }
+            if ($null -eq $prev) {
+                $script:PeakUtilization[$name] = $reading
+            } elseif ($null -ne $resets -and $null -ne $prev.ResetsAt -and $resets -ne $prev.ResetsAt) {
+                Write-RunLog "quota: the $name window changed (it reset, or another account is signed in): was $(Format-QuotaReading $prev), now $(Format-QuotaReading $reading)"
+                $script:PeakUtilization[$name] = $reading
+                $changed = $true
+                if ($name -eq "five_hour") { $script:QuotaWarned = $false; $script:QuotaWarnedResetsAt = $null }
+            } else {
+                if ($pct -gt $prev.Percent) { $prev.Percent = $pct }
+                $prev.LastPercent = $pct
+                $prev.LastSeen = $now
+            }
+        }
+    }
+    # The CLI leaves out a window nobody has used in its current period. When another window shows a
+    # new period, a stored window this event leaves out belongs to the period or account before it.
+    if ($changed) {
+        foreach ($name in @($script:PeakUtilization.Keys)) {
+            if ($present.ContainsKey($name)) { continue }
+            Write-RunLog "quota: the $name window is no longer reported (was $(Format-QuotaReading $script:PeakUtilization[$name])); its reading is dropped"
+            $script:PeakUtilization.Remove($name)
+            if ($name -eq "five_hour") { $script:QuotaWarned = $false; $script:QuotaWarnedResetsAt = $null }
+        }
+    }
     if (Test-HasProperty $info "status") {
         if ($info.status -eq "allowed_warning" -or $info.status -eq "rejected") {
             # A warning names its window; an event without one is read as five-hour, as before.
             $warnedWindow = "five_hour"
             if ((Test-HasProperty $info "rateLimitType") -and $info.rateLimitType) { $warnedWindow = "" + $info.rateLimitType }
-            if ($warnedWindow -eq "five_hour") { $script:QuotaWarned = $true }
-        }
-    }
-    if (Test-HasProperty $info "unifiedWindows") {
-        foreach ($prop in $info.unifiedWindows.PSObject.Properties) {
-            $w = $prop.Value
-            if (-not (Test-HasProperty $w "utilization")) { continue }
-            $pct = [double]$w.utilization * 100.0
-            $resets = $null
-            if (Test-HasProperty $w "resetsAt") { $resets = ConvertFrom-UnixSeconds ([long]$w.resetsAt) }
-            $prev = $null
-            if ($script:PeakUtilization.ContainsKey($prop.Name)) { $prev = $script:PeakUtilization[$prop.Name] }
-            if ($null -eq $prev -or $pct -gt $prev.Percent) {
-                $script:PeakUtilization[$prop.Name] = @{ Window = $prop.Name; Percent = $pct; ResetsAt = $resets }
+            if ($warnedWindow -eq "five_hour") {
+                $script:QuotaWarned = $true
+                $script:QuotaWarnedResetsAt = $null
+                if ($script:PeakUtilization.ContainsKey("five_hour")) { $script:QuotaWarnedResetsAt = $script:PeakUtilization["five_hour"].ResetsAt }
+                elseif (Test-HasProperty $info "resetsAt") { $script:QuotaWarnedResetsAt = ConvertFrom-UnixSeconds ([long]$info.resetsAt) }
             }
         }
     }
+}
+
+# The signed-in account, from Claude Code's own settings file; "" when it cannot be read. Only ever
+# compared, never written to a log: the value identifies a person's account.
+function Get-SignedInAccount {
+    $path = $AccountFile
+    if (-not $path) { $path = Join-Path $env:USERPROFILE ".claude.json" }
+    $text = ""
+    try {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return "" }
+        $text = [System.IO.File]::ReadAllText($path)
+        $json = $text | ConvertFrom-Json
+        if ($null -ne $json.oauthAccount -and $json.oauthAccount.accountUuid) { return "" + $json.oauthAccount.accountUuid }
+        return ""
+    } catch { }
+    # Windows PowerShell's ConvertFrom-Json refuses a file holding two keys that differ only in case,
+    # and this file keys projects by path. Find the field by pattern instead, one nesting level deep.
+    $m = [regex]::Match($text, '"oauthAccount"\s*:\s*\{(?:[^{}]|\{[^{}]*\})*?"accountUuid"\s*:\s*"([^"]+)"')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ""
 }
 
 # Returns $null when below the ceiling, otherwise the tripped window with its reset time.
 # Checks EVERY window: the five-hour one is not the only limit, and exhausting the seven-day
 # window locks the human out for days rather than hours.
 function Get-QuotaTrip {
+    # An Iteration's readings are the account's it started under. If a `/login` has switched accounts
+    # since, they say nothing about the account the next Iteration will draw on (ADR-057).
+    $account = Get-SignedInAccount
+    if ($account -and $script:IterationAccount -and $account -ne $script:IterationAccount -and $script:PeakUtilization.Count -gt 0) {
+        Write-RunLog "quota: the signed-in account changed during this Iteration; its readings are dropped and the next Iteration reads the new account's"
+        Clear-QuotaReadings
+    }
+    $now = Get-Date
     $tripped = $null
     foreach ($key in $script:PeakUtilization.Keys) {
         $w = $script:PeakUtilization[$key]
+        # A window whose period is over has reset: its peak describes nothing the next Iteration spends.
+        if ($null -ne $w.ResetsAt -and $w.ResetsAt -le $now) { continue }
         $isOver = ($w.Percent -ge $QuotaStopPercent)
         # The CLI's own warning outranks the arithmetic: it knows the true remaining headroom,
         # and the utilization figure available here may have been measured before this iteration
-        # spent anything.
-        if (-not $isOver -and $script:QuotaWarned -and $key -eq "five_hour") { $isOver = $true }
+        # spent anything. It holds for the five-hour period it was given in, and lapses with it.
+        $warnedHere = ($null -eq $script:QuotaWarnedResetsAt) -or ($script:QuotaWarnedResetsAt -eq $w.ResetsAt)
+        if (-not $isOver -and $script:QuotaWarned -and $key -eq "five_hour" -and $warnedHere) { $isOver = $true }
         if (-not $isOver) { continue }
         if ($null -eq $tripped) {
             $tripped = $w
@@ -788,19 +882,33 @@ function Wait-ForQuotaReset {
     Write-Host $msg -ForegroundColor Yellow
     Write-RunLog $msg
 
+    # A `/login` to another account during the wait ends it: the wait was for the old account's
+    # window, and the new account may have room now (ADR-057). Checked every 15 seconds, at no cost
+    # in tokens; the heartbeat stays at most one line every five minutes.
+    $accountAtStart = Get-SignedInAccount
+    $lastBeat = [datetime]::MinValue
+    $reason = "the window reset"
     while ((Get-Date) -lt $target) {
         $remaining = $target - (Get-Date)
-        $beat = "[$(Get-Date -Format 'HH:mm:ss')] waiting for quota reset - {0:00}:{1:00}:{2:00} remaining" -f [int][Math]::Floor($remaining.TotalHours), $remaining.Minutes, $remaining.Seconds
-        Write-Host $beat -ForegroundColor DarkGray
-        Write-RunLog $beat
-        $chunk = [Math]::Min(300, [Math]::Max(5, [int]$remaining.TotalSeconds))
+        if (((Get-Date) - $lastBeat).TotalSeconds -ge 300) {
+            $beat = "[$(Get-Date -Format 'HH:mm:ss')] waiting for quota reset - {0:00}:{1:00}:{2:00} remaining" -f [int][Math]::Floor($remaining.TotalHours), $remaining.Minutes, $remaining.Seconds
+            Write-Host $beat -ForegroundColor DarkGray
+            Write-RunLog $beat
+            $lastBeat = Get-Date
+        }
+        $chunk = [Math]::Min(15, [Math]::Max(1, [int]$remaining.TotalSeconds))
         Start-Sleep -Seconds $chunk
+        $account = Get-SignedInAccount
+        if ($accountAtStart -and $account -and $account -ne $accountAtStart) {
+            $reason = "the signed-in account changed"
+            Write-Host "The signed-in account changed during the quota wait; ending it to read the new account's quota." -ForegroundColor Yellow
+            break
+        }
     }
-    # The window has reset: clear what was learned before it, or the next check trips instantly.
-    $script:QuotaWarned = $false
-    $script:PeakUtilization = @{}
-    $script:LatestRateLimit = $null
-    Write-RunLog "Quota wait finished at $(Get-Date -Format o)"
+    # The window has reset, or another account is signed in: clear what was learned before, or the
+    # next check trips instantly on a reading that no longer applies.
+    Clear-QuotaReadings
+    Write-RunLog "Quota wait finished at $(Get-Date -Format o) ($reason)"
 }
 
 # ---------- Child-process launcher ----------
@@ -2016,6 +2124,7 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     $claudeArgs += @("--output-format", "stream-json", "--verbose")
 
     # Invoke the engine. Its exit code is irrelevant; only the persisted status counts.
+    $script:IterationAccount = Get-SignedInAccount
     $timeoutKind = Invoke-EngineOnce -EngineArgs $claudeArgs -IterStart $IterStart -Stream (-not $QuietEngine)
     if ($stageSpec) { Remove-Item $stageSpec.Path -Force -ErrorAction SilentlyContinue }
 
@@ -2136,8 +2245,12 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     $trip = Get-QuotaTrip
     if ($null -ne $trip) {
         $pct = [Math]::Round($trip.Percent, 1)
-        Write-Host "Quota window '$($trip.Window)' at $pct% (ceiling $QuotaStopPercent%)." -ForegroundColor Yellow
-        Write-RunLog "=== Quota ceiling: $($trip.Window) at $pct% === $(Get-Date -Format o)"
+        # Say which reading tripped and when it was taken, so a stale one is visible in the log (ADR-057).
+        $basis = "peak of the period ending $(if ($null -ne $trip.ResetsAt) { $trip.ResetsAt.ToString('yyyy-MM-dd HH:mm') } else { 'unknown' })"
+        if ($null -ne $trip.LastSeen) { $basis += "; last reading $([Math]::Round($trip.LastPercent, 1))% at $($trip.LastSeen.ToString('HH:mm:ss'))" }
+        if ($trip.Percent -lt $QuotaStopPercent) { $basis += "; below the ceiling, tripped by the CLI's five-hour warning" }
+        Write-Host "Quota window '$($trip.Window)' at $pct% (ceiling $QuotaStopPercent%; $basis)." -ForegroundColor Yellow
+        Write-RunLog "=== Quota ceiling: $($trip.Window) at $pct% ($basis) === $(Get-Date -Format o)"
         if ($NoQuotaWait -or $null -eq $trip.ResetsAt) {
             Write-Host "Stopping to leave usage headroom. Re-run to continue from the last Stable Checkpoint." -ForegroundColor Yellow
             Stop-Run 6 "QUOTA" "Stopped at the quota ceiling to leave usage headroom."
