@@ -111,6 +111,17 @@ function Get-KnowledgeVersion {
     if (-not (Test-Path $file)) { return "" }
     return ("" + (Get-Content $file -TotalCount 1)).Trim()
 }
+# The scopes this repository declared (ADR-058): /foreman writes them to .harness/org/SCOPES from the
+# owner's ~/.foreman/config.json, and knowledge.py reads that file itself. The runtime only names them
+# at start, so a run that recalls no ad lesson in an ads app shows why in its first lines.
+function Get-KnowledgeScopes {
+    $file = Join-Path $OrgDir "SCOPES"
+    if (-not (Test-Path $file)) { return @() }
+    $names = foreach ($line in @(Get-Content $file)) {
+        ("" + $line).Split('#')[0] -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() }
+    }
+    return @($names | Sort-Object -Unique)
+}
 
 $EngineSpecPath = Join-Path $LoopDir "ENGINE.md"
 if (-not (Test-Path $EngineSpecPath)) { Write-Error ".harness/loop/ENGINE.md not found. Run from the consumer repository root."; exit 1 }
@@ -231,7 +242,9 @@ if (-not $Page) {
     Write-Host "Watch live from another terminal:  Get-Content `"$RunLog`" -Wait -Tail 20"
     Write-Host "Raw engine events (debugging): $RawLog"
     $knowledgeVersion = Get-KnowledgeVersion
-    $knowledgeLine = if ($knowledgeVersion) { "Knowledge: Foreman-Knowledge @ $knowledgeVersion (.harness/org/)" } else { "Knowledge: this repository's only (no .harness/org/)" }
+    $knowledgeScopes = @(Get-KnowledgeScopes)
+    $scopeText = if ($knowledgeScopes.Count) { $knowledgeScopes -join ", " } else { "none, so only unscoped organisation entries" }
+    $knowledgeLine = if ($knowledgeVersion) { "Knowledge: Foreman-Knowledge @ $knowledgeVersion (.harness/org/), scopes: $scopeText" } else { "Knowledge: this repository's only (no .harness/org/)" }
     Write-Host $knowledgeLine
     Write-RunLog $knowledgeLine
 }
