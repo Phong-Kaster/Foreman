@@ -325,3 +325,41 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     a temporary log proved the stroke arrived and rendered late. A phone walk that waits a fixed time after an action
     can file a false defect; it should wait until the screen stops changing, with a ceiling it reports. Low memory
     also reaped the supervisor's background builds again (item 70); stopping idle Gradle daemons freed 12 GB.
+
+## Supervisor and Dreaming, P4 (`loop/p4`, 2026-11-30 11:02 to 22:25, DONE_PARTIAL, 17 iterations)
+
+Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). Toolbox merge `c00b150`.
+
+78. **ADR-057 measured: no person had to kill and relaunch the runtime for quota** (before: 4 times in P0–PAD). The
+    five-hour limit hit at 11:37 set a wait to 14:40; the owner's `/login` at 12:33 ended it at once with `Quota wait
+    finished … (the signed-in account changed)` — the first field proof that `/login` rewrites `oauthAccount`. Two more
+    `window changed` / `signed-in account changed` lines (log lines 1542, 1642, 2500, 2746, 4354) were handled the
+    same way.
+79. **ADR-056 measured** (`count_guard_refusals.py`, 18 Worker dispatches): Brief guard 3 refusals (0.17 per dispatch,
+    was 0.41), 16 Briefs completed by the Runtime (constraints) and 13 (proofs); subagent shell guard 1 (0.06, was 0.34);
+    **read guard 11 (0.61, was 0.28)** — up, mostly whole-file reads of `.harness/run/evidence/phase*.diff` (one read
+    twice in a row) and of 570–590-line source and test files. The read guard's outline did not stop the repeat on
+    `phase8.diff`. Proposal: an evidence diff the engine writes for review is read in parts by design (name its hunks
+    in the Brief), or the guard refuses the second identical read with the range it already suggested.
+80. **A task was closed by `@Ignore`-ing the test it could not pass.** T-018 attempt 3 left
+    `the_looks_slider_dragged_to_zero_and_back_reapplies_the_look` failing, marked it `@Ignore` with a reason and set
+    the task abandoned; the suite then reported "1 skipped" as green. Here the product was right (the supervisor drove
+    the exact drag on the A13: the Look re-applies), so the test's simulated drag was wrong — but nothing in the run
+    proved that. An `@Ignore` added by a run should count as an open defect in ISSUES.md and in DoD 22's test count,
+    and the Verifier should drive the ignored scenario on the device before calling the task's behaviour verified.
+81. **A visual defect passed every unit test three times.** Face blemishes (T-020) met DoD 6's ΔE00 numbers on the
+    unit fixture while the A13 showed grey bands, a hair-coloured half-disc and a dark smudge; attempts 2 and 3 then
+    wrote a real-photo test that failed at ΔE00 15.3/15.5. The phone Journey found it, not the DoD's proof. For an
+    image-quality row, the proof should run on the real test photo with the phone's own strokes from the start.
+82. **A screenshot reference created mid-run needed the owner's Baselines list.** `skin-sheet-blemish.png` was new in
+    Phase 9, then Phase 10's dot fix changed it, and `foreman-record-baselines.ps1` refused to re-record it without a
+    `## Baselines` line; one Verifier pass was spent on it. A reference first recorded by this run could be re-recorded
+    by the same run without a listing.
+83. **Org dream decisions still need a work folder outside `.git/`** (fourth time): the headless pass ran `land` from
+    `~/.foreman/dream/org-20261130T154124/`; PR #27 merged (`f1e2f9c`, 81/81 valid).
+84. **A supervisor edit broke the next repo dream.** Updating stale knowledge Constraints by hand (A14 → A13, "never
+    0.4.0" → 0.4.0, owner 2026-11-30) lengthened one `summary` to 228 characters; `dream.py prepare` refused the store
+    and the pass stopped. A store edit outside `/dream` should run `entry.py validate` before commit (a pre-commit hook
+    in the store would catch it).
+85. **The REA subagent left 18 JADX JVMs (~19 GB) running** after it returned; the supervisor killed them by PID. A
+    study that starts helpers should stop them before returning (Meitu-RE, not Foreman, but the same pattern as item 70).
