@@ -79,7 +79,7 @@ That's Foreman. Rule 1 is why it can run for hours with nobody watching. Rule 2 
 
 ### Now the grown-up version
 
-Foreman is a **portable autonomous execution engine for Claude Code**. You hand it a requirement; it plans, implements, builds, tests, reviews and verifies until the feature is provably finished, stopping only at genuine decision points. It's two pieces:
+Foreman is an **agent harness for Claude Code**. It does no reasoning of its own — Claude Code does — and wraps it in what a long, unattended run needs: a loop, permissions the human approved, a review and verification step, and a memory that outlives each session. You hand it a requirement; Claude Code, held by that harness, plans, implements, builds, tests, reviews and verifies until the feature is provably finished, stopping only at genuine decision points. It's two pieces:
 
 | Piece | What it is | Where |
 |---|---|---|

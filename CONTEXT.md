@@ -1,6 +1,6 @@
 # Foreman
 
-The vocabulary of Foreman: a portable execution engine, installed into consumer repositories either as a Claude Code skill or by copying `.harness/loop/` directly, that turns a feature PRD into verified working software with minimal human intervention during coding.
+The vocabulary of Foreman: a portable agent harness around Claude Code (the reasoning is the Execution Engine's, below; Foreman supplies the loop, the permissions, the verification and the memory), installed into consumer repositories either as a Claude Code skill or by copying `.harness/loop/` directly, that turns a feature PRD into verified working software with minimal human intervention during coding.
 
 ## Language
 

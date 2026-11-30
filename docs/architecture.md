@@ -8,7 +8,7 @@ This document is the complete design of Foreman. Terms in **bold capitals** are 
 
 An application of Addy Osmani's **Loop Engineering** idea: instead of a human prompting an AI step by step, the human provides intent once (a PRD), and a self-orchestrating loop drives the AI through *read state → pick task → implement → build → test → review → reconcile → persist → repeat* until a verifiable goal is met.
 
-Foreman packages that idea as a **portable artifact**: one `.harness/loop/` directory that can be copied into any repository — Android, Spring, React, Python, anything — and immediately becomes that repository's autonomous execution engine.
+Foreman packages that idea as a **portable artifact**: one `.harness/loop/` directory that can be copied into any repository — Android, Spring, React, Python, anything — and immediately becomes the harness Claude Code works inside in that repository. Foreman supplies the loop, the permissions, the verification and the memory; the reasoning stays Claude Code's — the **Execution Engine** of §2.
 
 Two surfaces install and operate that artifact. Both drive the exact same engine and contracts described in this document — neither changes the architecture, only how a human reaches it:
 
