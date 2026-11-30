@@ -136,6 +136,10 @@ _Avoid_: Local memory, project memory
 Every instruction to an agent that is not tied to one repository's code: the human's own rules (how code is written, how a database is designed, how an API client behaves) and what has been learned about a technology stack (an Android version's runtime permissions). Kept in its own repository, Foreman-Knowledge, read by Foreman runs only. No agent writes it; an agent or Dreaming only proposes a change with evidence, and the human makes it true by accepting it. What runs or grants a permission — a stack pack's scripts and capability snippets — stays in Foreman.
 _Avoid_: Global rules, shared memory, stack pack (that is tooling, not knowledge)
 
+**Scope**:
+A kind of app an Organisation Knowledge entry holds in — `ads`, `imaging`, `media3` — named in the entry's `scope`. An entry with a Scope reaches only a repository the human declared with one of its names (`scopes` in `~/.foreman/config.json`, written to `.harness/org/SCOPES` at launch); an entry without one reaches every repository; a repository that declared nothing gets only entries without one ([ADR-058](./docs/adr/ADR-058-an-organisation-entry-may-name-the-kinds-of-app-it-holds-in.md)). It sits between Repository Knowledge and the whole organisation, and is not a folder: the entry's area (`ui`, `testing`) says what it is about, its Scope where it is true.
+_Avoid_: Category, tag, tier (a tier is repository or organisation)
+
 **Knowledge Entry**:
 One unit of Repository or Organisation Knowledge: an Episode, a Lesson or a Solution, each saying when it applies, where it came from, and how often it has helped.
 _Avoid_: Memory, note, fact

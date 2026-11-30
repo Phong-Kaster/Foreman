@@ -3948,6 +3948,20 @@ Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" 
         } finally { Remove-TestRepo -TestRepo $repo }
     }
 
+    It "names the scopes the repository declared at start, and says so when it declared none (ADR-058)" {
+        $repo = New-KnowledgeRepo -WithPort
+        try {
+            $log = Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            (Get-Content $log -Raw) | Should Match 'scopes: none, so only unscoped organisation entries'
+            Set-Content -Path (Join-Path $repo ".harness/org/SCOPES") -Value @("# written by /foreman", "Media3, ads", "imaging")
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Out-Null
+            (Get-Content $log -Raw) | Should Match '\(\.harness/org/\), scopes: ads, imaging, media3'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
     It "declares Python 3 as one of Foreman's own tools, checked for version 3.7 or later, installed only on a yes" {
         $py = @($Deps.foreman | Where-Object { $_.name -eq 'Python 3' })
         $py.Count | Should Be 1
@@ -3967,6 +3981,8 @@ Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" 
         $section | Should Match 'rev-parse origin/main'
         $section | Should Match 'archive <sha> entries schema skills/dream/scripts'
         $section | Should Match '\.harness/org/COMMIT'
+        $section | Should Match '\.harness/org/SCOPES'
+        $section | Should Match '`scopes`'
         $section | Should Match 'info/exclude'
         $Skill | Should Match 'continue to step 0a'
     }

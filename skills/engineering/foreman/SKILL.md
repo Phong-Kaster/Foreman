@@ -83,9 +83,19 @@ commands of step 0, as step 0b does.
 
    Then make sure `/.harness/org/` is a line of the file `git rev-parse --git-path info/exclude` names
    (append it if not), so the copy never enters a commit. The engine is denied writing it.
-5. **Report** the commit in one line (`Foreman-Knowledge @ <sha, 12 characters>`). The runtime prints the
-   same line at start and shows it on the This run tab of `FOREMAN.html`, from `.harness/org/COMMIT`, so
-   the report says which Knowledge the run used. A run resumed by a later launch uses that launch's commit.
+
+   Last, write this repository's **scopes** to `.harness/org/SCOPES` (ADR-058). An organisation entry with
+   a `scope` (`ads`, `imaging`, `media3`, …) reaches only a repository that declared one of them, and
+   `knowledge.py` reads them from this file. Look up the repository's root in the `scopes` object of
+   `~/.foreman/config.json` — the root is the parent of `git rev-parse --path-format=absolute
+   --git-common-dir` (so a worktree uses its main checkout's entry), forward slashes, compared without
+   regard to case — and write its names one per line. No `scopes` key, or no entry for this root: write
+   an empty file. Never ask about it and never add an entry yourself: an undeclared repository gets only
+   unscoped entries, as the owner decided on 2026-11-30, and declaring is the owner's edit.
+5. **Report** the commit and the scopes in one line (`Foreman-Knowledge @ <sha, 12 characters>, scopes:
+   ads, imaging` or `scopes: none`). The runtime prints the same at start and shows the commit on the This
+   run tab of `FOREMAN.html`, from `.harness/org/COMMIT`, so the report says which Knowledge the run used.
+   A run resumed by a later launch uses that launch's commit and scopes.
 
 ## 0b. Bring Foreman's skills up to date — every launch
 
