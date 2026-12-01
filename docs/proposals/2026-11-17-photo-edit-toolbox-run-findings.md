@@ -383,3 +383,20 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     review comes after it, so a phase with one review fix needs ~95 minutes. Each cut cost a recovery iteration that
     reran the suite. Options: commit a checkpoint once the suites are green and run the review in the next iteration,
     or let the Runtime extend an iteration whose suite is green and whose review is in flight.
+
+## Supervisor, P5 (`loop/p5`, 2026-12-01, running)
+
+88. **A Gradle run the engine stopped kept running and locked the build, and the run then failed for a human.**
+    Iteration 11 (T-008 Legs) started the full `:core` + `:sample` test run at 10:45:20 and stopped its own shell with
+    `TaskStop` at 10:47:30. That ended the Bash task but not what it had started: the `sh ./gradlew` client (PID
+    24416), its wrapper JVM (20156) and the test worker inside the Gradle 9.6.0 daemon (2924) were still alive at
+    11:05 and held `core/build/intermediates/runtime_library_classes_jar/debug/bundleLibRuntimeToJarDebug/classes.jar`.
+    From 10:58 every `./gradlew` failed in 2 s with `FileSystemException … being used by another process`; the engine
+    tried `./gradlew --stop` (denied) and a two-minute wait, then reported `FAILED` at 11:01 with "Human repair needed:
+    end the stale java/gradle process". The supervisor killed the toolbox's Gradle 9.6.0 processes by PID (the other
+    projects' 9.1 / 9.3.1 daemons left alone), the jar opened for writing, and the relaunched run (PID 1980) passed the
+    suite and committed `1c614e8` at 11:23. Cost: one iteration and ~25 minutes, plus a person on hand in Autonomous
+    mode. Proposal: a Recovery Wrapper (ADR-027) that stops the Gradle processes started from this repository's
+    working directory, and only those (the machine runs other projects' daemons; never `gradlew --stop`, which stops
+    every daemon of that Gradle version), and that the engine calls when a build reports a locked file under
+    `build/`; or the Runtime runs it between iterations when the previous iteration stopped a task that ran Gradle.
