@@ -363,3 +363,23 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     in the store would catch it).
 85. **The REA subagent left 18 JADX JVMs (~19 GB) running** after it returned; the supervisor killed them by PID. A
     study that starts helpers should stop them before returning (Meitu-RE, not Foreman, but the same pattern as item 70).
+
+## Supervisor, across P0–P5: is Dreaming making runs better? (2026-12-01)
+
+86. **No measure says whether a recalled entry helped.** First-attempt rate per phase, from the dream commits in
+    the toolbox store: P0 78% (7/9), P1 48% (11/23), P2 55% (12/22), P3 27% (3/11), P8+R1 53% (19/36), P8b 50%
+    (2/4), PAD+PAD-fix 47% (9/19), P4 28% (5/18). It follows how hard a phase is (image-quality rows: skin, hair,
+    inpainting) more than time, so it cannot show whether Dreaming works. P4's second dream pass found that T-020
+    attempt 3's Brief did not recall `face-blemishes-heal-review-points`, the episode written for that very task:
+    the knowledge existed and was not used. What the runtime and the mechanical fixes did improve is measurable
+    (quota relaunches 4 → 0; Brief refusals 0.41 → 0.17 and shell refusals 0.34 → 0.06 per dispatch; an abandoned
+    task no longer strands its neighbours). Proposal: record per Worker dispatch which entries the Brief recalled
+    (ids from `knowledge.py`) and whether that task passed on that attempt; have `/dream` report (a) the share of
+    tasks whose Brief recalled an entry that matched their path/trigger, (b) first-attempt rate with vs without a
+    recalled entry, (c) entries recalled often but followed by failure (candidates to rewrite or retire), and
+    (d) entries never recalled (candidates for a better trigger). Then "is Dreaming working" has a number.
+87. **Iterations hit the 90-minute hard cap after green tests** (P5, twice: 03:53 and 06:32, 2026-12-01): one full
+    `:core` + `:sample` test run takes about 18 minutes, a review-fix round adds a second run, and the fresh-context
+    review comes after it, so a phase with one review fix needs ~95 minutes. Each cut cost a recovery iteration that
+    reran the suite. Options: commit a checkpoint once the suites are green and run the review in the next iteration,
+    or let the Runtime extend an iteration whose suite is green and whose review is in flight.
