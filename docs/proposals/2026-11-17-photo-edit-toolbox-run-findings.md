@@ -400,3 +400,17 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     working directory, and only those (the machine runs other projects' daemons; never `gradlew --stop`, which stops
     every daemon of that Gradle version), and that the engine calls when a build reports a locked file under
     `build/`; or the Runtime runs it between iterations when the previous iteration stopped a task that ran Gradle.
+89. **The Verifier re-runs the whole suite on code that just passed it.** P5 iteration 30 committed T-032 at 21:10
+    with a green full `:core` + `:sample` run (20 min 20 s); iteration 31, the Verifier, started at 21:10 and ran the
+    same suite again from scratch (`--rerun-tasks`, 19 min 13 s) on the same HEAD to get "fresh evidence". The run had
+    three Verifier passes after the 26 planned tasks were done at 16:58 (16:59, 18:36, 21:10), each with its own fresh
+    full run; the phase ended at 21:35, 4 h 37 min after the last planned task. The passes found real defects (T-027,
+    T-029, T-030, T-031), so the phone walk earned its time; the repeated suite on an unchanged tree did not. Proposal:
+    the Verifier may reuse a full-suite evidence file whose recorded HEAD equals the current HEAD and whose command had
+    `--rerun-tasks` (or no cache hits), and spends the saved time on the phone walk. Owner ruling 2026-12-01 ("giảm
+    bớt thời gian test, chấp nhận có bug nhẹ") asks for exactly this kind of cut.
+90. **Review follow-ups chain on one feature.** Lock head took T-012 → T-025 → T-029 → T-031 → T-032 (five tasks,
+    each a review MAJOR on the previous fix, ~3 h in all). The 3-attempt rule counts attempts per task, not per
+    feature, so a chain of "new" follow-up tasks never hits it. Proposal: count review follow-ups against the feature
+    they come from, and after two, file the rest to the owner review instead of a new task (the owner accepts minor
+    bugs for speed).
