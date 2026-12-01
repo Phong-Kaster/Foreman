@@ -414,3 +414,29 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     feature, so a chain of "new" follow-up tasks never hits it. Proposal: count review follow-ups against the feature
     they come from, and after two, file the rest to the owner review instead of a new task (the owner accepts minor
     bugs for speed).
+
+## Dreaming, P5 (two repo passes 2026-12-01: store `ff6fb03` + `5b54fa2`, merged `6d9a335`; org PR #28 `a246b83`)
+
+91. **Recall caps at eight and broad globs win the slots.** Measured by the supervisor on the merged store: a recall
+    with the six paths a P6/P7 crop task touches (`CropAspect.kt`, `PhotoEdit.kt`, `ShownGeometry.kt`, `PhotoCropper.kt`,
+    a light step, a crop sheet test) returned eight entries, all generic (test-only helpers, doc lists, runBlocking,
+    tab dots), and dropped `sample-overlay-maps-through-crop-turn-and-stretch`, the P5 lesson written for exactly
+    `PhotoCropper.kt` and `ShownGeometry.kt`; with only those two paths it came back fifth. The dream passes saw the
+    same in the field: `not_delivered` for 6 of 15 retried tasks in pass 1; T-029's Workers got an empty list, and
+    T-030 attempt 3 / T-032 missed `round-push-warp-must-not-fold-at-large-moves` while an unrelated entry
+    (`bundled-model-landed-without-third-party-notice`) was chosen. Proposal: rank a match by how specific the matched
+    glob is (literal file name > `**/name` > directory glob) and by how many of the task's paths it matched, before the
+    "what helped most" tie-break; recall per task, not per slice, and carry it into fix Workers (pass 1: five fix-round
+    Workers got no recalled entries or Constraints at all).
+92. **The read guard keeps costing the Reviewer its first call** (pass 1: ~19 of 20 P5 sessions; pass 2: ~14 refusals in
+    8 sessions, twice on the same file by the same agent). The outline in the refusal (ADR-056) did not stop the repeat.
+    Same proposal as item 79: the Reviewer's Brief names the diff's files and hunks, or the guard answers a repeat of an
+    identical refused read with the range it suggested.
+93. **An evidence lesson that never helped belongs in the Runtime.** `test-evidence-keeps-verdict-line-and-test-count`
+    was recalled in 4 batches and evidence files still stopped before `BUILD SUCCESSFUL` or held no counts each time.
+    A mechanical check of every evidence file the engine cites (command line, verdict line, test counts) would hold
+    where the lesson did not.
+94. **Small runtime frictions seen in P5:** the scope check failed on `.kotlin/sessions/kotlin-compiler-*.salive` (a
+    Kotlin daemon file; ignore it); a full test run died once with a test-JVM `EOFException` before the new tests ran (the
+    Runtime could rerun once on that error); Workers' chained shell commands were refused about 8 times; the Brief guard
+    still refused about 7 Briefs for a missing Recalled knowledge section.
