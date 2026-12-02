@@ -440,3 +440,21 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     Kotlin daemon file; ignore it); a full test run died once with a test-JVM `EOFException` before the new tests ran (the
     Runtime could rerun once on that error); Workers' chained shell commands were refused about 8 times; the Brief guard
     still refused about 7 Briefs for a missing Recalled knowledge section.
+
+## Supervisor, P7 (`loop/p7`, 2026-12-01 22:11 to 2026-12-02 07:59, DONE_PARTIAL, run in parallel with P6)
+
+95. **A Claude Code self-update during a launch stopped the run.** At 05:12:44 P7's runtime started iteration 8 right
+    after a hard timeout; the launch failed with `FAILED: engine could not be started: This command cannot be run due to
+    the error: The system cannot find the file specified.` and the runtime exited (`Status: FAILED (launch)`). The npm
+    shim `%APPDATA%\npm\claude` carried the timestamp 05:12: the CLI was replacing itself at that second. A relaunch a
+    minute later worked (`2.1.334`). Proposal: on a launch failure whose error is "file not found" (or the executable is
+    missing), wait and retry a few times with a bounded budget before giving up, and name what it is waiting for (CLAUDE.md:
+    "every path that waits must name what it is waiting for").
+96. **The engine committed `.harness/loop/` into the consumer's history.** P7's checkpoint `8f6e0f0` (phase 5) added 39
+    files of `.harness/loop/` (the distributable, which names the app the toolbox was first copied from, forbidden in
+    that repository's committed files). Iteration 11's Verifier noticed and untracked it from the tip, but the tree of
+    `8f6e0f0` kept it; the supervisor rewrote the unpushed `loop/p7` with `git filter-branch --index-filter 'git rm -r
+    --cached --ignore-unmatch .harness/loop'` before merging (final tree identical). Cause: in this consumer,
+    `.harness/loop/` was not in `.git/info/exclude` (step 0a writes `/.harness/org/` there, nothing writes
+    `/.harness/loop/`), so it showed as untracked and a broad `git add` took it. Proposal: `/foreman` step 2 writes
+    `/.harness/loop/` to `info/exclude` too, and the Runtime refuses a checkpoint whose diff touches `.harness/loop/`.
