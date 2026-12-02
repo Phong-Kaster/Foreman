@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Foreman depends on · Foreman</title>
+<meta name="description" content="You say what you want. A robot builds it while you go do something else. You check the result at the end.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%96%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/guide.css">
+<script>(function(){var l='vi';try{var s=localStorage.getItem('foreman-guide-lang');if(s==='vi'||s==='en')l=s;else if((navigator.language||'').toLowerCase().indexOf('vi')!==0)l='en';}catch(e){}document.documentElement.setAttribute('data-ui-lang',l);document.documentElement.setAttribute('lang',l);})();</script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#7DB5FF" fill-opacity=".14" stroke="#7DB5FF" stroke-opacity=".55"/><path d="M7 16.5V7.5h10M7 12h7" stroke="#7DB5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Foreman</a>
+    <div class="topbar-actions">
+      <select id="lang-select" aria-label="Ngôn ngữ / Language">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">English</option>
+      </select>
+      <a class="gh-link" href="https://github.com/Phong-Kaster/Foreman" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <span class="gh-text">GitHub</span>
+      </a>
+      <button class="iconbtn menu-toggle" id="menu-toggle" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Guide"><nav class="booknav" id="booknav"></nav></aside>
+
+  <main class="content" id="content">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Foreman</a><span class="sep" aria-hidden="true"></span><span data-lang="vi">Foreman dùng những gì</span><span data-lang="en">What Foreman depends on</span></nav>
+    <header class="doc-head"><h1><span data-lang="vi">Foreman dùng những gì</span><span data-lang="en">What Foreman depends on</span></h1></header>
+    <section class="sec" id="dependencies">
+
+      <p class="reveal" data-lang="vi">Ba danh sách không bao giờ trộn lẫn (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md" target="_blank" rel="noopener">ADR-036</a>):</p>
+      <p class="reveal" data-lang="en">Three lists that never mix (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-036-roborazzi-is-the-default-ui-check-for-android-and-foreman-declares-what-it-installs.md" target="_blank" rel="noopener">ADR-036</a>):</p>
+      <ul class="reveal">
+        <li data-lang="vi"><strong>Công cụ của chính Foreman</strong> chạy trên máy bạn khởi động Foreman. <code>/foreman</code> kiểm tra chúng trước mỗi lần chạy, để <code>npx</code> tự tải những gì nó tải được, và <strong>hỏi bạn trước khi cài bất cứ thứ gì khác</strong> lên máy. Trong một repo Android (có <code>build.gradle.kts</code>), nó còn cập nhật Android CLI và cài skill <code>android-cli</code> vào repo để engine biết dùng công cụ này (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-047-android-cli-is-kept-current-and-its-skill-installed-in-every-android-repository.md" target="_blank" rel="noopener">ADR-047</a>).</li>
+        <li data-lang="en"><strong>Foreman's own tools</strong> run on the machine you launch Foreman from. <code>/foreman</code> checks them before every launch, lets <code>npx</code> fetch the ones it can, and <strong>asks you before installing anything else</strong> on your machine. In an Android repository (one with <code>build.gradle.kts</code>) it also updates Android CLI and installs its <code>android-cli</code> skill into the repository, so the engine knows the tool (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-047-android-cli-is-kept-current-and-its-skill-installed-in-every-android-repository.md" target="_blank" rel="noopener">ADR-047</a>).</li>
+        <li data-lang="vi"><strong>Thư viện cho repo của bạn</strong> được engine thêm vào bản build của <em>dự án bạn</em> lúc bắt đầu một lần chạy. Chúng chỉ dùng cho test, không bao giờ đi vào app. Những thư viện <strong>mặc định</strong> được thêm tự động, bạn không cần duyệt, trừ khi <code>PRD.md</code> hoặc <code>DOMAIN.md</code> của bạn cấm thêm dependency. Thư viện tuỳ chọn thì được đề xuất trong checklist bạn duyệt.</li>
+        <li data-lang="en"><strong>Libraries for your repository</strong> are added by the engine to <em>your project's</em> build at the start of a run. They are test-only, never shipped in your app. The <strong>default</strong> ones are added automatically, with nothing for you to approve, unless your <code>PRD.md</code> or <code>DOMAIN.md</code> forbids new dependencies. An opt-in one is proposed in the checklist you approve.</li>
+        <li data-lang="vi"><strong>Skill cho repo của bạn</strong> được <code>/foreman</code> cài vào mọi repo, ở cấp project, mỗi lần khởi động, để engine và các subagent dùng được. Chúng không bao giờ là một phần bản build của bạn. Bộ mặc định là toàn bộ <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">skill của Matt Pocock</a>; <code>/foreman</code> commit những gì nó đã cài, và không bao giờ ghi đè một skill bạn đã sửa (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</li>
+        <li data-lang="en"><strong>Skills for your repository</strong> are installed by <code>/foreman</code> into every repository, at project level, on every launch, so the engine and its subagents can load them. They are never part of your build. The default set is all of <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">Matt Pocock's skills</a>; <code>/foreman</code> commits what it installed, and never overwrites a skill you edited locally (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</li>
+      </ul>
+      <p class="reveal" data-lang="vi">Một file giữ cả ba danh sách: <code>.harness/loop/dependencies.json</code>.</p>
+      <p class="reveal" data-lang="en">One file holds all three lists: <code>.harness/loop/dependencies.json</code>.</p>
+
+      <div class="subsec" id="deps-tools">
+      <h2 class="reveal" data-lang="vi">Công cụ của chính Foreman</h2>
+      <h2 class="reveal" data-lang="en">Foreman's own tools</h2>
+      </div>
+      <div class="reveal tablewrap">
+        <table>
+          <thead><tr data-lang="vi"><th>Công cụ</th><th>Foreman dùng để làm gì</th><th>Cần</th><th>Ai cài</th><th>Nguồn</th></tr><tr data-lang="en"><th>Tool</th><th>Why Foreman uses it</th><th>Needed</th><th>Installed by</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Claude Code CLI</td>
+              <td data-lang="vi">Chạy engine (claude -p, mỗi vòng một lần gọi) và chính skill /foreman.</td><td data-lang="en">Runs the engine (claude -p, one invocation per iteration) and the /foreman skill itself.</td>
+              <td data-lang="vi">bắt buộc</td><td data-lang="en">required</td>
+              <td data-lang="vi">bạn, một lần — <code>/foreman</code> hiện lệnh và hỏi trước</td><td data-lang="en">you, once — <code>/foreman</code> shows the command and asks first</td>
+              <td><a href="https://github.com/anthropics/claude-code" target="_blank" rel="noopener">anthropics/claude-code</a></td></tr>
+            <tr><td>Git</td>
+              <td data-lang="vi">Mỗi Stable Checkpoint là một commit trên nhánh Loop, và mọi Definition of Done cũ được đọc lại từ lịch sử.</td><td data-lang="en">Every Stable Checkpoint is a commit on the Loop Branch, and every earlier Definition of Done is read back from history.</td>
+              <td data-lang="vi">bắt buộc</td><td data-lang="en">required</td>
+              <td data-lang="vi">bạn, một lần — <code>/foreman</code> hiện lệnh và hỏi trước</td><td data-lang="en">you, once — <code>/foreman</code> shows the command and asks first</td>
+              <td><a href="https://github.com/git/git" target="_blank" rel="noopener">git/git</a></td></tr>
+            <tr><td>Windows PowerShell 5.1</td>
+              <td data-lang="vi">Chạy runtime (run.ps1) và các wrapper trong .harness/loop/bin/. Có sẵn trong Windows; repo được liên kết là bản kế nhiệm mã nguồn mở của nó.</td><td data-lang="en">Runs the runtime (run.ps1) and the wrappers in .harness/loop/bin/. Built into Windows; the linked repository is its open-source successor.</td>
+              <td data-lang="vi">bắt buộc</td><td data-lang="en">required</td>
+              <td data-lang="vi">có sẵn trong Windows</td><td data-lang="en">built into Windows</td>
+              <td><a href="https://github.com/PowerShell/PowerShell" target="_blank" rel="noopener">PowerShell/PowerShell</a></td></tr>
+            <tr><td>Node.js (npx)</td>
+              <td data-lang="vi">npx tải và chạy skills CLI cùng Context7 CLI khi cần, nên không phải cài toàn cục.</td><td data-lang="en">npx fetches and runs the skills CLI and the Context7 CLI on demand, so neither is installed globally.</td>
+              <td data-lang="vi">bắt buộc</td><td data-lang="en">required</td>
+              <td data-lang="vi">bạn, một lần — <code>/foreman</code> hiện lệnh và hỏi trước</td><td data-lang="en">you, once — <code>/foreman</code> shows the command and asks first</td>
+              <td><a href="https://github.com/nodejs/node" target="_blank" rel="noopener">nodejs/node</a></td></tr>
+            <tr><td>skills CLI</td>
+              <td data-lang="vi">Cài Foreman vào một repo và cập nhật các skill của Foreman trước mỗi lần chạy.</td><td data-lang="en">Installs Foreman into a repository and updates Foreman's own skills before every launch.</td>
+              <td data-lang="vi">bắt buộc</td><td data-lang="en">required</td>
+              <td data-lang="vi"><code>npx</code> tự tải khi cần</td><td data-lang="en">fetched by <code>npx</code> when needed</td>
+              <td><a href="https://github.com/vercel-labs/skills" target="_blank" rel="noopener">vercel-labs/skills</a></td></tr>
+            <tr><td>Python 3</td>
+              <td data-lang="vi">Chạy knowledge.py của Foreman-Knowledge, con đường duy nhất Foreman chạm tới Knowledge: các Constraint cho mọi Brief, các entry một task gợi lại, việc lưu những gì một lần chạy học được (ADR-051), và các phép kiểm luật đã học trong bước compile của Worker (ADR-052). Thiếu nó, hoặc thiếu Foreman-Knowledge, một lần chạy giữ Knowledge bằng tay trong PROJECT.md như trước.</td><td data-lang="en">Runs Foreman-Knowledge's knowledge.py, the only way Foreman reaches Knowledge: the Constraints for every Brief, the entries a task recalls, filing what a run learned (ADR-051), and the learned checks in a Worker's compile step (ADR-052). Without it, or without Foreman-Knowledge, a run keeps its Knowledge by hand in PROJECT.md as before.</td>
+              <td data-lang="vi">tuỳ chọn</td><td data-lang="en">optional</td>
+              <td data-lang="vi">bạn, một lần — <code>/foreman</code> hiện lệnh và hỏi trước</td><td data-lang="en">you, once — <code>/foreman</code> shows the command and asks first</td>
+              <td><a href="https://github.com/python/cpython" target="_blank" rel="noopener">python/cpython</a></td></tr>
+            <tr><td>Context7 CLI (ctx7)</td>
+              <td data-lang="vi">Sau một lỗi nhắc tới API của một thư viện, engine tra tài liệu mới nhất của thư viện đó trước khi thử lại (ADR-032).</td><td data-lang="en">After a failure that names a library's API, the engine looks up that library's current documentation before retrying (ADR-032).</td>
+              <td data-lang="vi">tuỳ chọn</td><td data-lang="en">optional</td>
+              <td data-lang="vi"><code>npx</code> tự tải khi cần</td><td data-lang="en">fetched by <code>npx</code> when needed</td>
+              <td><a href="https://github.com/upstash/context7" target="_blank" rel="noopener">upstash/context7</a></td></tr>
+            <tr><td>Android SDK Platform-Tools (adb)</td>
+              <td data-lang="vi">foreman-device.ps1 điều khiển điện thoại hoặc emulator qua nó, chỉ trên bản debug (ADR-033). Chỉ cần khi một tiêu chí phải chạy trên thiết bị.</td><td data-lang="en">foreman-device.ps1 drives a phone or emulator through it, on the debug build only (ADR-033). Needed only when a criterion must run on a device.</td>
+              <td data-lang="vi">tuỳ chọn</td><td data-lang="en">optional</td>
+              <td data-lang="vi">bạn, một lần — <code>/foreman</code> hiện lệnh và hỏi trước</td><td data-lang="en">you, once — <code>/foreman</code> shows the command and asks first</td>
+              <td><a href="https://android.googlesource.com/platform/packages/modules/adb" target="_blank" rel="noopener">android.googlesource.com/platform/packages/modules/adb</a></td></tr>
+            <tr><td>Android CLI</td>
+              <td data-lang="vi">Công cụ dòng lệnh của Google dành cho agent làm app Android. Trong một repo Android, /foreman cập nhật nó mỗi lần chạy và cài skill android-cli vào repo, để engine và các subagent biết dùng công cụ này (ADR-047).</td><td data-lang="en">Google's command-line entry point for agents building Android apps. In an Android repository /foreman updates it on every launch and installs its android-cli skill into the repository, so the engine and its subagents know the tool (ADR-047).</td>
+              <td data-lang="vi">tuỳ chọn; chỉ kiểm tra khi có <code>build.gradle.kts</code></td><td data-lang="en">optional; checked only where <code>build.gradle.kts</code> exists</td>
+              <td data-lang="vi">bạn, một lần — <code>/foreman</code> hiện lệnh và hỏi trước; sau đó <code>/foreman</code> chạy <code>android update</code> mỗi lần khởi động</td><td data-lang="en">you, once — <code>/foreman</code> shows the command and asks first; then <code>/foreman</code> runs <code>android update</code> on every launch</td>
+              <td><a href="https://developer.android.com/tools/agents/android-cli" target="_blank" rel="noopener">developer.android.com/tools/agents/android-cli</a></td></tr>
+            <tr><td>Pester</td>
+              <td data-lang="vi">Kiểm thử runtime của chính Foreman. Chỉ dùng khi phát triển Foreman trong repo này; repo consumer không bao giờ cần.</td><td data-lang="en">Tests Foreman's own runtime. Used only when developing Foreman in this repository; a consumer repository never needs it.</td>
+              <td data-lang="vi">tuỳ chọn</td><td data-lang="en">optional</td>
+              <td data-lang="vi">có sẵn trong Windows (Pester 3.4); chỉ dùng khi phát triển</td><td data-lang="en">built into Windows (Pester 3.4); development only</td>
+              <td><a href="https://github.com/pester/Pester" target="_blank" rel="noopener">pester/Pester</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subsec" id="deps-libraries">
+      <h2 class="reveal" data-lang="vi">Thư viện Foreman thêm vào repo của bạn</h2>
+      <h2 class="reveal" data-lang="en">Libraries Foreman adds to your repository</h2>
+      </div>
+      <div class="reveal tablewrap">
+        <table>
+          <thead><tr data-lang="vi"><th>Thư viện</th><th>Nền tảng</th><th>Để làm gì</th><th>Mặc định</th><th>Phiên bản</th><th>Nguồn</th></tr><tr data-lang="en"><th>Library</th><th>Stack</th><th>Why</th><th>Default</th><th>Version</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Roborazzi</td><td>android</td>
+              <td data-lang="vi">Công cụ kiểm UI mặc định của Foreman: chụp màn hình thật của app sau khi bấm và chuyển màn, chạy trên JVM không cần thiết bị, và fail kèm ảnh chuẩn/khác biệt/mới khi màn hình thay đổi (ADR-036).</td><td data-lang="en">Foreman's default UI check: captures the app's real screens after taps and navigation, on the JVM with no device, and fails with a reference/diff/new image when a screen changes (ADR-036).</td>
+              <td data-lang="vi"><strong>mặc định</strong></td><td data-lang="en"><strong>default</strong></td>
+              <td><code>1.76.0</code></td><td><a href="https://github.com/takahirom/roborazzi" target="_blank" rel="noopener">takahirom/roborazzi</a></td></tr>
+            <tr><td>Robolectric</td><td>android</td>
+              <td data-lang="vi">Chạy Activity, fragment, ViewModel và DI thật của app trên JVM, để Roborazzi có cái mà vẽ.</td><td data-lang="en">Runs the app's own Activity, fragments, ViewModels and dependency injection on the JVM, which is what Roborazzi renders.</td>
+              <td data-lang="vi"><strong>mặc định</strong></td><td data-lang="en"><strong>default</strong></td>
+              <td><code>4.17</code></td><td><a href="https://github.com/robolectric/robolectric" target="_blank" rel="noopener">robolectric/robolectric</a></td></tr>
+            <tr><td>AndroidX Test</td><td>android</td>
+              <td data-lang="vi">ActivityScenario khởi chạy Activity thật, và AndroidJUnit4 chạy test dưới Robolectric.</td><td data-lang="en">ActivityScenario launches the real Activity, and AndroidJUnit4 runs the test under Robolectric.</td>
+              <td data-lang="vi"><strong>mặc định</strong></td><td data-lang="en"><strong>default</strong></td>
+              <td><code>1.7.0 / 1.3.0</code></td><td><a href="https://github.com/android/android-test" target="_blank" rel="noopener">android/android-test</a></td></tr>
+            <tr><td>Compose UI Test</td><td>android</td>
+              <td data-lang="vi">Bấm, chờ nội dung và tìm phần tử trên màn hình đang kiểm (androidx.compose.ui:ui-test-junit4, phiên bản theo Compose BOM).</td><td data-lang="en">Taps, waits for content and finds nodes in the screen under test (androidx.compose.ui:ui-test-junit4, versioned by the Compose BOM).</td>
+              <td data-lang="vi"><strong>mặc định</strong></td><td data-lang="en"><strong>default</strong></td>
+              <td><code>Compose BOM</code></td><td><a href="https://github.com/androidx/androidx" target="_blank" rel="noopener">androidx/androidx</a></td></tr>
+            <tr><td>Compose Preview Screenshot Testing</td><td>android</td>
+              <td data-lang="vi">Screenshot test chạy trên máy host của Google cho các composable @Preview. Chỉ là tuỳ chọn, cho preview tĩnh; Roborazzi là mặc định vì nó còn kiểm được màn hình sau khi tương tác.</td><td data-lang="en">Google's host-side screenshot test of @Preview composables. Opt-in only, for static previews; Roborazzi is the default because it also covers screens after interaction.</td>
+              <td data-lang="vi">tuỳ chọn</td><td data-lang="en">opt-in</td>
+              <td><code>AGP 9+</code></td><td><a href="https://android.googlesource.com/platform/tools/base" target="_blank" rel="noopener">android.googlesource.com/platform/tools/base</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subsec" id="deps-skills">
+      <h2 class="reveal" data-lang="vi">Skill Foreman cài vào repo của bạn</h2>
+      <h2 class="reveal" data-lang="en">Skills Foreman installs into your repository</h2>
+      </div>
+      <div class="reveal tablewrap">
+        <table>
+          <thead><tr data-lang="vi"><th>Gói skill</th><th>Để làm gì</th><th>Skill nào</th><th>Ai cài</th><th>Nguồn</th></tr><tr data-lang="en"><th>Skill package</th><th>Why</th><th>Which skills</th><th>Installed by</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Matt Pocock's skills</td>
+              <td data-lang="vi">Các skill mặc định của Foreman: những skill kỹ thuật như tdd, diagnosing-bugs, domain-modeling, codebase-design và code-review mà engine và các subagent dùng được trong mọi repo. Cài toàn bộ skill của repo đó (người dùng quyết định, 2026-11-13; ADR-049).</td><td data-lang="en">Foreman's default skills: engineering skills such as tdd, diagnosing-bugs, domain-modeling, codebase-design and code-review that the engine and its subagents can load in any consumer repository. Every skill in the repository is installed (decided by the human, 2026-11-13; ADR-049).</td>
+              <td data-lang="vi">tất cả</td><td data-lang="en">all</td>
+              <td data-lang="vi"><code>/foreman</code>, mỗi lần khởi động, ở cấp project (<code>.claude/skills/</code>)</td><td data-lang="en"><code>/foreman</code>, on every launch, at project level (<code>.claude/skills/</code>)</td>
+              <td><a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">mattpocock/skills</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+
+    <footer class="pagefoot">
+      <p data-lang="vi">Trang này là một bản trình bày song song của <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README vẫn là file được GitHub render ở trang chủ repo và không đổi vai trò. Theo quy ước, mỗi khi README.md đổi, trang này cũng được cập nhật theo trong cùng một lần thay đổi.</p>
+      <p data-lang="en">This page is a parallel presentation of <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README stays the file GitHub renders on the repo's home page and does not change role. By convention, whenever README.md changes, this page is updated alongside it in the same change.</p>
+      <p class="sync">Foreman © 2026 — <span data-lang="vi">đồng bộ lần cuối với README ngày 02-12-2026.</span><span data-lang="en">last synced with README on 2026-12-02.</span></p>
+    </footer>
+  </main>
+
+  <aside class="toc" id="toc" aria-label="On this page"></aside>
+</div>
+
+<script src="assets/guide.js"></script>
+</body>
+</html>

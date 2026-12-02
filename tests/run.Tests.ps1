@@ -2687,7 +2687,10 @@ Describe "Foreman declares what it installs, for itself and for the consumer, an
 
     $Deps = Get-Content (Join-Path $RepoRootDir ".harness/loop/dependencies.json") -Raw | ConvertFrom-Json
     $Readme = Get-Content (Join-Path $RepoRootDir "README.md") -Raw -Encoding UTF8
-    $Guide = Get-Content (Join-Path $RepoRootDir "docs/index.html") -Raw -Encoding UTF8
+    # The guide is a book of pages (docs/*.html); this section is its own page, and the book's
+    # table of contents (docs/assets/guide.js) is what links to it.
+    $Guide = Get-Content (Join-Path $RepoRootDir "docs/dependencies.html") -Raw -Encoding UTF8
+    $Book = Get-Content (Join-Path $RepoRootDir "docs/assets/guide.js") -Raw -Encoding UTF8
     $Skill = Get-Content (Join-Path $RepoRootDir "skills/engineering/foreman/SKILL.md") -Raw -Encoding UTF8
 
     It "keeps two groups that never mix, each entry with a reason and a source" {
@@ -2707,7 +2710,7 @@ Describe "Foreman declares what it installs, for itself and for the consumer, an
         $Readme | Should Match "### Foreman's own tools"
         $Readme | Should Match '### Libraries Foreman adds to your repository'
         $Guide | Should Match 'id="dependencies"'
-        $Guide | Should Match 'href="#dependencies"'
+        $Book | Should Match '"file": "dependencies\.html"'
         $Readme | Should Match '### Skills Foreman installs into your repository'
         $Guide | Should Match 'id="deps-skills"'
         foreach ($d in @($Deps.foreman) + @($Deps.consumer.android) + @($Deps.skills)) {

@@ -1,7 +1,7 @@
 # Foreman's HTML Pages Share One Documentation Style
 
 Every human-facing HTML page Foreman produces follows this. Today that is `FOREMAN.template.html`
-(rendered into `FOREMAN.html` by `run.ps1`), `docs/index.html` (the guide on GitHub Pages), every field
+(rendered into `FOREMAN.html` by `run.ps1`), `docs/*.html` (the guide on GitHub Pages), every field
 report (`foreman-field-report.html` and its successors) and any one-off report written here. A new page
 starts from one of the first two and keeps their tokens. These are operator preferences, not Ratchet
 lessons: they govern how a page is presented, not what the engine may do.
@@ -52,6 +52,13 @@ Vietnamese letter (see Type).
 - **Navigation rail:** the sections (with counts) and an "On this page" outline of the active
   section's headings and entries, highlighting the one being read. At ≤960px the rail becomes a
   sticky row or grid of the sections and the outline hides; no horizontal page scroll at 375px.
+- **The guide is a book, laid out like a platform doc** (decided by the human, 2026-12-02, pointing at
+  developer.android.com): one page per part of README; on the left the whole book, each part opening
+  and closing when its title is clicked, its first entry "Overview" opening the page; on the right
+  "On this page", the page's headings on a line that marks the one being read, from 1240px; a
+  breadcrumb over the page title; previous and next at the bottom. Below 960px the left rail slides in
+  from the menu button. A diagram comes with its takeaway and numbered reading notes, never alone
+  (same day).
 - **Callouts** are bordered tinted boxes with a labelled header and a drawn SVG icon ("Note" blue,
   "Important" amber) — not a thick coloured left stripe. **Cards** are `<details>` where there is a
   list to scan. Status chips are pills in the matching accent.

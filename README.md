@@ -8,7 +8,7 @@ That is the whole idea. The rest of this page explains it slowly — small words
 > The agent forgets. The repository doesn't.
 > The engine requests. The human decides. The runtime enforces.
 
-📖 **Prefer to read this as a web page?** [**phong-kaster.github.io/Foreman**](https://phong-kaster.github.io/Foreman/) — the same content, bilingual (English / Tiếng Việt), with a navigable sidebar. This README stays the source of truth.
+📖 **Prefer to read this as a web page?** [**phong-kaster.github.io/Foreman**](https://phong-kaster.github.io/Foreman/) — the same content, bilingual (English / Tiếng Việt), as seven pages with the table of contents on the left, the page's outline on the right and previous / next at the bottom. This README stays the source of truth.
 
 ## Contents
 

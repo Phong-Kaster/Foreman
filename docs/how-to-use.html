@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. How to use it · Foreman</title>
+<meta name="description" content="You say what you want. A robot builds it while you go do something else. You check the result at the end.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%96%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/guide.css">
+<script>(function(){var l='vi';try{var s=localStorage.getItem('foreman-guide-lang');if(s==='vi'||s==='en')l=s;else if((navigator.language||'').toLowerCase().indexOf('vi')!==0)l='en';}catch(e){}document.documentElement.setAttribute('data-ui-lang',l);document.documentElement.setAttribute('lang',l);})();</script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#7DB5FF" fill-opacity=".14" stroke="#7DB5FF" stroke-opacity=".55"/><path d="M7 16.5V7.5h10M7 12h7" stroke="#7DB5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Foreman</a>
+    <div class="topbar-actions">
+      <select id="lang-select" aria-label="Ngôn ngữ / Language">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">English</option>
+      </select>
+      <a class="gh-link" href="https://github.com/Phong-Kaster/Foreman" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <span class="gh-text">GitHub</span>
+      </a>
+      <button class="iconbtn menu-toggle" id="menu-toggle" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Guide"><nav class="booknav" id="booknav"></nav></aside>
+
+  <main class="content" id="content">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Foreman</a><span class="sep" aria-hidden="true"></span><span data-lang="vi">2. Cách dùng</span><span data-lang="en">2. How to use it</span></nav>
+    <header class="doc-head"><h1><span data-lang="vi">2. Cách dùng</span><span data-lang="en">2. How to use it</span></h1></header>
+    <section class="sec" id="before-you-start">
+      <h2 class="reveal" data-lang="vi">Trước khi bắt đầu</h2>
+      <h2 class="reveal" data-lang="en">Before you start</h2>
+      <p class="reveal" data-lang="vi">Bốn điều cần đúng, nếu không lần chạy đầu tiên sẽ hỏng ngay từ cửa:</p>
+      <p class="reveal" data-lang="en">Four things need to be true, or the first run fails on the doorstep:</p>
+
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Bạn cần</th><th>Vì sao</th></tr><tr data-lang="en"><th>You need</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td data-lang="vi"><strong>Một git repository có ít nhất một commit</strong></td><td data-lang="en"><strong>A git repository with at least one commit</strong></td>
+              <td data-lang="vi">Mỗi điểm lưu là một commit, và lần chạy rẽ nhánh từ commit hiện tại của bạn — repo chưa có commit nào thì nó từ chối khởi động. Bắt đầu từ working tree sạch — engine coi các thay đổi chưa commit còn sót lại là mảnh vỡ từ một lần crash.</td>
+              <td data-lang="en">Every save point is a commit, and the run branches from your current commit — a repository with none refuses to start. Start from a clean working tree — the engine treats leftover uncommitted changes as debris from a crash.</td></tr>
+            <tr><td data-lang="vi"><strong>Claude Code CLI, đã đăng nhập</strong></td><td data-lang="en"><strong>Claude Code CLI, logged in</strong></td>
+              <td data-lang="vi">Loop gọi <code>claude</code> một lần mỗi chu kỳ. Nếu <code>claude</code> không nằm trong <code>PATH</code>, sẽ không có gì xảy ra.</td>
+              <td data-lang="en">The loop calls <code>claude</code> once per cycle. If <code>claude</code> isn't on your <code>PATH</code>, nothing happens.</td></tr>
+            <tr><td data-lang="vi"><strong>Windows PowerShell</strong></td><td data-lang="en"><strong>Windows PowerShell</strong></td>
+              <td data-lang="vi">V1 chỉ ship <code>run.ps1</code>. Một <code>run.sh</code> đang chờ người dùng non-Windows đầu tiên.</td>
+              <td data-lang="en">V1 ships <code>run.ps1</code> only. A <code>run.sh</code> waits for the first non-Windows user.</td></tr>
+            <tr><td data-lang="vi"><strong>Node.js</strong></td><td data-lang="en"><strong>Node.js</strong></td>
+              <td data-lang="vi">Bắt buộc. <code>npx</code> chạy installer, bước tự cập nhật trước mỗi lần khởi chạy, và việc engine tra tài liệu thư viện (Context7).</td>
+              <td data-lang="en">Required. <code>npx</code> runs the installer, the self-update before every launch, and the engine's library-documentation lookups (Context7).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="sec" id="install">
+      <h2 class="reveal" data-lang="vi">Cài đặt một lần cho mỗi repo</h2>
+      <h2 class="reveal" data-lang="en">Install once per repository</h2>
+
+      <div class="codewrap reveal">
+        <pre><code id="code-install">npx skills@latest add Phong-Kaster/Foreman</code></pre>
+        <button class="copybtn" data-copy-target="code-install" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      </div>
+
+      <div data-lang="vi"><p class="reveal">Lệnh đó thả skill <code>foreman</code> vào <code>.claude/skills/foreman/</code> (và <code>.agents/skills/foreman/</code>) và ghi lại trong <code>skills-lock.json</code> — giống hệt cách bạn cài bất kỳ skill Claude Code chia sẻ nào. Không cần copy gì thêm bằng tay.</p></div>
+      <div data-lang="en"><p class="reveal">That drops the <code>foreman</code> skill into <code>.claude/skills/foreman/</code> (and <code>.agents/skills/foreman/</code>) and records it in <code>skills-lock.json</code> — the same way you'd install any shared Claude Code skill. Nothing else to copy by hand.</p></div>
+      <div data-lang="vi"><p class="reveal"><strong>Nó tự cập nhật.</strong> Mỗi lần bạn bắt đầu một lần chạy bằng <code>/foreman</code>, nó kiểm tra trước xem Foreman đã có bản mới chưa; nếu có, nó cập nhật các skill của chính nó (chỉ của Foreman, không bao giờ đụng skill khác của bạn) và commit bản cập nhật đó, trước khi lần chạy bắt đầu. Không có mạng, hoặc kiểm tra thất bại? Nó tiếp tục với bản bạn đang có và báo cho bạn. Nếu bạn đã sửa skill đã cài, nó bỏ qua bước cập nhật; còn với một lần chạy đang dở, commit cập nhật nằm trên nhánh của lần chạy đó và tốn một vòng của nó.</p></div>
+      <div data-lang="en"><p class="reveal"><strong>It keeps itself up to date.</strong> Every time you start a run with <code>/foreman</code>, it first checks whether a newer Foreman has been released and, if so, updates its own skills (only Foreman's — never your other skills) and commits that update, before the run begins. No network, or the check fails? It carries on with the version you have and tells you. If you have edited the installed skill it skips the update, and on a run already in progress the update commit lands on the run's branch and uses one of its cycles.</p></div>
+      <div data-lang="vi"><p class="reveal"><strong>Nó mang theo các skill mặc định.</strong> Trong cùng lần khởi động đó, nó cài hoặc cập nhật toàn bộ <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">skill của Matt Pocock</a> vào repo của bạn ở cấp project, để engine dùng được, và commit chúng theo cùng cách. Skill nào bạn đã sửa thì được giữ nguyên (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</p></div>
+      <div data-lang="en"><p class="reveal"><strong>It brings its default skills.</strong> On the same launch it installs, or updates, every one of <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">Matt Pocock's skills</a> into your repository at project level, so the engine can use them, and commits them the same way. A skill you have edited is left alone (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-049-matt-pocock-skills-are-foremans-default-skills-installed-into-every-consumer-repository.md" target="_blank" rel="noopener">ADR-049</a>).</p></div>
+      <div data-lang="vi"><p class="reveal"><strong>Nó đọc Knowledge của tổ chức bạn, nếu bạn có.</strong> Trước mọi thứ khác, <code>/foreman</code> tìm bản clone Foreman-Knowledge của bạn — repo chứa các luật và bài học về stack đúng ở mọi dự án — hỏi đường dẫn ở lần đầu và nhớ nó trong <code>~/.foreman/config.json</code>. Nó ghim commit trên <code>main</code> của repo đó vào <code>.harness/org/</code>, thư mục git bỏ qua, và từ đó mỗi Brief nhận các Constraint cùng những entry khớp với file của task qua <code>knowledge.py</code> của Foreman-Knowledge, không qua đường nào khác; khi Knowledge của repo bạn đã được giữ dưới dạng entry, <code>PROJECT.md</code> được sinh ra từ chúng. Không có Foreman-Knowledge, hoặc không có Python 3? Mọi thứ vẫn chạy như trước (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md" target="_blank" rel="noopener">ADR-051</a>). Khi có nó, hai lớp kiểm tra giữ cho Knowledge đó không bị bỏ qua: một hook từ chối khởi động Worker nếu Brief của nó thiếu một Constraint, thiếu các entry được gợi lại, hoặc thiếu dòng <code>Proof:</code> của một tiêu chí nó trích dẫn; và bước compile thử của Worker còn chạy mọi luật đã học có kèm phép kiểm trên những dòng nó vừa thêm, để luật bị vi phạm được sửa trước khi review (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md" target="_blank" rel="noopener">ADR-052</a>). Entry nào chỉ đúng với một loại app — quảng cáo, chỉnh ảnh, Media3 — thì ghi một <em>scope</em>, và chỉ đến những repo bạn đã khai scope đó trong mục <code>scopes</code> của cùng file <code>~/.foreman/config.json</code>; repo chưa khai chỉ nhận các entry không có scope (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-058-an-organisation-entry-may-name-the-kinds-of-app-it-holds-in.md" target="_blank" rel="noopener">ADR-058</a>).</p></div>
+      <div data-lang="en"><p class="reveal"><strong>It reads your organisation's Knowledge, if you keep one.</strong> Before anything else, <code>/foreman</code> looks for your clone of Foreman-Knowledge — the repository of rules and stack lessons that hold in every project — asking for its path the first time and remembering it in <code>~/.foreman/config.json</code>. It pins the commit on its <code>main</code> into <code>.harness/org/</code>, which git ignores, and every Brief then gets its Constraints and the entries that match the task's files through Foreman-Knowledge's <code>knowledge.py</code> and nothing else; once your repository's Knowledge is kept as entries, <code>PROJECT.md</code> is generated from them. No Foreman-Knowledge, or no Python 3? Everything works as before (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md" target="_blank" rel="noopener">ADR-051</a>). With it, two checks keep that Knowledge from being skipped: a hook refuses to start a Worker whose Brief lacks a Constraint, the recalled entries, or the <code>Proof:</code> line of a criterion it cites, and the Worker's compile check also runs every learned rule that has a check on the lines it added, so a broken rule is fixed before review (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md" target="_blank" rel="noopener">ADR-052</a>). An entry that holds only in one kind of app — ads, image editing, Media3 — names a <em>scope</em>, and reaches only the repositories you declared with it under <code>scopes</code> in the same <code>~/.foreman/config.json</code>; a repository you did not declare gets only the entries with no scope (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-058-an-organisation-entry-may-name-the-kinds-of-app-it-holds-in.md" target="_blank" rel="noopener">ADR-058</a>).</p></div>
+
+      <div class="callout reveal">
+        <p data-lang="vi"><strong>Không muốn dùng installer?</strong> <code>.harness/loop/</code> là một thư mục độc lập. Copy nó vào root của bất kỳ repo nào và chạy <code>powershell .harness/loop/run.ps1</code> từ terminal. Hướng dẫn đầy đủ: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">docs/consumer-guide.md</a>.</p>
+        <p data-lang="en"><strong>Don't want the installer?</strong> <code>.harness/loop/</code> is a self-contained folder. Copy it into any repo's root and run <code>powershell .harness/loop/run.ps1</code> from a terminal. Full instructions: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">docs/consumer-guide.md</a>.</p>
+      </div>
+    </section>
+    <section class="sec" id="start-a-run">
+      <h2 class="reveal" data-lang="vi">Rồi bắt đầu một lần chạy</h2>
+      <h2 class="reveal" data-lang="en">Then start a run</h2>
+
+      <div class="codewrap reveal">
+        <pre><code id="code-run">/foreman &lt;describe what you want, in plain text&gt;
+/foreman &lt;path to a requirements document&gt;
+/foreman</code></pre>
+        <button class="copybtn" data-copy-target="code-run" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      </div>
+
+      <div data-lang="vi">
+        <ul>
+          <li class="reveal"><strong>Văn bản thuần</strong> — <code>/foreman add a dark mode toggle to Settings that persists via DataStore</code>. Câu chữ của bạn được lưu vào <code>PRD.md</code> <strong>y hệt như bạn gõ</strong>. Không viết lại, không tóm tắt.</li>
+          <li class="reveal"><strong>Đường dẫn file</strong> — <code>/foreman C:\reqs\dark-mode.md</code>. Tài liệu đó trở thành yêu cầu thay thế.</li>
+          <li class="reveal"><strong>Không có gì cả</strong> — tiếp tục với <code>PRD.md</code> đang có sẵn. (Lần chạy đầu trong repo mới? Nó sẽ hỏi bạn.)</li>
+        </ul>
+      </div>
+      <div data-lang="en">
+        <ul>
+          <li class="reveal"><strong>Plain text</strong> — <code>/foreman add a dark mode toggle to Settings that persists via DataStore</code>. Your words are saved into <code>PRD.md</code> <strong>exactly as you typed them</strong>. Nothing rewritten, nothing summarized.</li>
+          <li class="reveal"><strong>A file path</strong> — <code>/foreman C:\reqs\dark-mode.md</code>. That document becomes the requirement instead.</li>
+          <li class="reveal"><strong>Nothing at all</strong> — continues with whatever <code>PRD.md</code> is already there. (First run in a fresh repo? It'll ask you for one.)</li>
+        </ul>
+      </div>
+    </section>
+    <section class="sec" id="choose-a-mode">
+      <h2 class="reveal" data-lang="vi">Chọn chế độ chạy: hợp tác hay tự động</h2>
+      <h2 class="reveal" data-lang="en">Choosing a mode: collaborative or autonomous</h2>
+
+      <div data-lang="vi">
+        <p class="reveal">Mỗi lần chạy ở một trong hai chế độ (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>):</p>
+        <ul>
+          <li class="reveal"><strong>Hợp tác</strong> (mặc định) — các quyết định quan trọng chờ bạn. Nó xếp chúng vào hàng đợi và tiếp tục làm mọi việc không bị chúng chặn; khi không còn gì làm tiếp được, nó dừng lại và hỏi tất cả trong một lượt.</li>
+          <li class="reveal"><strong>Tự động</strong> — chỉ hỏi lúc bắt đầu (duyệt checklist), mọi quyết định khác nó tự làm, và cuối lần chạy đưa bạn một báo cáo HTML đầy đủ về mọi thứ nó đã quyết và đã làm.</li>
+        </ul>
+      </div>
+      <div data-lang="en">
+        <p class="reveal">A run is in one of two modes (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>):</p>
+        <ul>
+          <li class="reveal"><strong>Collaborative</strong> (the default) — important decisions wait for you. It queues them and keeps working on everything they don't block; when nothing else can proceed, it stops and asks them as one batch.</li>
+          <li class="reveal"><strong>Autonomous</strong> — it asks only at the start (approving the checklist), makes every other decision itself, and at the end gives you one HTML report of everything it decided and did.</li>
+        </ul>
+      </div>
+
+      <div class="codewrap reveal" data-lang="vi">
+        <pre><code id="code-mode-vi">/foreman --auto Thêm màn hình cài đặt
+/foreman --collab Thêm màn hình cài đặt
+/foreman mode auto
+/foreman mode collab
+/foreman mode</code></pre>
+        <button class="copybtn" data-copy-target="code-mode-vi" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      </div>
+      <div class="codewrap reveal" data-lang="en">
+        <pre><code id="code-mode-en">/foreman --auto add a settings screen
+/foreman --collab add a settings screen
+/foreman mode auto
+/foreman mode collab
+/foreman mode</code></pre>
+        <button class="copybtn" data-copy-target="code-mode-en" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      </div>
+
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Lệnh</th><th>Làm gì</th></tr><tr data-lang="en"><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>/foreman --auto &lt;yêu cầu&gt;</code></td>
+              <td data-lang="vi">Bắt đầu một lần chạy mới ở chế độ Tự động. Flag được tách ra; phần sau nó là yêu cầu của bạn, như bình thường.</td>
+              <td data-lang="en">Starts a new run in Autonomous mode. The flag is stripped; everything after it is your requirement, as normal.</td></tr>
+            <tr><td><code>/foreman --collab &lt;yêu cầu&gt;</code></td>
+              <td data-lang="vi">Bắt đầu một lần chạy mới ở chế độ Hợp tác. Giống như không có flag với lần chạy mới, nhưng nói rõ ra.</td>
+              <td data-lang="en">Starts a new run in Collaborative mode. Same as no flag on a new run, but explicit.</td></tr>
+            <tr><td><code>/foreman mode auto</code></td>
+              <td data-lang="vi">Chuyển một lần chạy <strong>đang diễn ra</strong> sang Tự động. Có hiệu lực từ vòng kế tiếp; vòng đang chạy vẫn xong theo chế độ cũ, và log in ra <code>mode switched: Collaborative -&gt; Autonomous</code>.</td>
+              <td data-lang="en">Switches a run <strong>already in progress</strong> to Autonomous. It takes effect at the next cycle; the one running now finishes in the old mode, and the log prints <code>mode switched: Collaborative -&gt; Autonomous</code>.</td></tr>
+            <tr><td><code>/foreman mode collab</code></td>
+              <td data-lang="vi">Chuyển lần chạy đang diễn ra về Hợp tác. Những gì đã quyết thì giữ nguyên; chỉ câu hỏi mới sẽ dừng lại chờ bạn.</td>
+              <td data-lang="en">Switches a run in progress back to Collaborative. Decisions already made stay made; only new questions will stop for you again.</td></tr>
+            <tr><td><code>/foreman mode</code></td>
+              <td data-lang="vi">Cho biết chế độ hiện tại và có lần chạy nào đang diễn ra không.</td>
+              <td data-lang="en">Tells you the current mode and whether a run is in progress.</td></tr>
+            <tr><td><code>/foreman --auto --hours 12 --iterations 300 &lt;yêu cầu&gt;</code></td>
+              <td data-lang="vi">Tự động, kèm ngân sách. Lần chạy Tự động không bao giờ dừng lại hỏi, nên đây là thứ khiến nó dừng sớm: <code>--hours</code> là giới hạn thời gian thực, <code>--iterations</code> thay cho mức mặc định 50 vòng.</td>
+              <td data-lang="en">Autonomous, with budgets. An Autonomous run never stops to ask, so these are what end it early: <code>--hours</code> is a wall-clock limit, <code>--iterations</code> replaces the default 50 cycles.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div data-lang="vi">
+        <p class="reveal">Nên biết:</p>
+        <ul>
+          <li class="reveal"><strong>Lần chạy mới không có flag thì là Hợp tác.</strong> Lần chạy mới không bao giờ thừa hưởng chế độ của lần trước. Lần chạy đang dở, chạy lại không có flag, thì giữ chế độ của nó.</li>
+          <li class="reveal"><strong><code>mode auto</code> cần có lần chạy đang diễn ra.</strong> Không có gì để chuyển thì nó từ chối và bảo bạn bắt đầu bằng <code>--auto</code>.</li>
+          <li class="reveal"><strong>Bạn cũng có thể chuyển ngay lúc nó dừng lại hỏi.</strong> Khi lần chạy Hợp tác dừng với các câu hỏi, một trong các lựa chọn là "chuyển sang Tự động, để engine tự quyết phần còn lại". Việc duyệt checklist không bao giờ nằm trong lựa chọn đó — ở cả hai chế độ, bạn luôn tự duyệt "xong" nghĩa là gì.</li>
+          <li class="reveal"><strong>Cuối lần chạy Tự động bạn nhận được gì:</strong> tab <strong>Lần chạy</strong> của <code>FOREMAN.html</code> ở gốc repo, và skill tóm tắt nó ngay trong chat. Nó liệt kê mọi quyết định engine tự đưa ra (mỗi cái kèm lệnh <code>git revert</code> để hoàn tác), mọi hành động phá huỷ nó đã làm (mỗi cái kèm lệnh khôi phục), những gì chưa xong, và các bước chỉ người mới kiểm tra được. File được tạo ở mọi kiểu kết thúc, kể cả khi hết ngân sách, và git không bao giờ thấy nó.</li>
+          <li class="reveal"><strong>Hành động phá huỷ thì khôi phục được, không bị cấm.</strong> Ở chế độ Tự động, xoá thứ gì ngoài repo, ghi đè file database cục bộ, hay push nhánh Loop (chỉ khi bạn đã cho phép push) đều đi qua một wrapper lưu lại thứ sẽ bị mất — một bản sao trong <code>.harness/trash/</code>, hoặc với push thì là vị trí trước đó của nhánh — và ghi lệnh khôi phục vào <code>RECOVERY.md</code>. Publish, deploy, merge và gửi tin nhắn vẫn bị cấm, vì không gì hoàn tác được chúng.</li>
+          <li class="reveal"><strong>Trên điện thoại hay emulator, Foreman điều khiển thiết bị bằng Android CLI, ở cả hai chế độ.</strong> Khi một bước kiểm tra cần app đang chạy, Verifier cuối cùng viết một <strong>Journey</strong> (các bước bằng tiếng Anh thường, lưu thành <code>journeys/&lt;tiêu-chí&gt;.xml</code> trong repo của bạn) rồi chạy nó trên thiết bị, trên emulator nó khởi động từ AVD do chính repo của bạn tạo (không bao giờ dùng AVD của dự án khác), sau đó đưa bạn báo cáo từng bước để ký. Mọi lệnh <code>android</code> đều được phép, trừ ba lệnh thay đổi thứ cả máy dùng chung — dừng hoặc xoá emulator, gỡ hoặc cập nhật gói SDK, cập nhật chính CLI. Với <code>adb</code> trực tiếp, chỉ <code>adb devices</code> và <code>adb shell input</code> được chạy; cài app, xoá dữ liệu và đổi quyền đi qua một wrapper chỉ tác động lên bản debug của bạn (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-033-a-device-is-driven-only-on-the-debug-build-foreman-is-writing.md">ADR-033</a>, <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-048-the-engine-uses-android-cli-in-full-but-three-machine-wide-commands-and-the-verifier-drives-devices-with-journeys.md">ADR-048</a>).</li>
+          <li class="reveal"><strong>Engine không tự đổi chế độ của mình được.</strong> Chế độ nằm ở <code>.git/foreman-mode</code>, ngoài working tree, và engine bị chặn quyền ghi vào đó. Chỉ bạn, qua <code>/foreman</code>, mới chuyển được.</li>
+        </ul>
+      </div>
+      <div data-lang="en">
+        <p class="reveal">Worth knowing:</p>
+        <ul>
+          <li class="reveal"><strong>No flag on a new run means Collaborative.</strong> A new run never inherits the previous run's mode. Without a flag, a run already in progress keeps its mode.</li>
+          <li class="reveal"><strong><code>mode auto</code> needs a run in progress.</strong> With nothing to switch, it refuses and tells you to start with <code>--auto</code> instead.</li>
+          <li class="reveal"><strong>You can also switch when it stops to ask.</strong> When a Collaborative run stops with questions, one of your choices is "switch to Autonomous and let the engine decide the rest". Approving the checklist is never covered by that choice. You always approve what "done" means yourself, in both modes.</li>
+          <li class="reveal"><strong>What you get at the end of an Autonomous run:</strong> the <strong>This run</strong> tab of <code>FOREMAN.html</code> at the repository root, which the skill also summarizes in chat. It lists every decision the engine made alone (each with the <code>git revert</code> that undoes it), every destructive action it took (each with a restore command), what's unfinished, and the checks only a person can do. It's written on every ending, including when a budget runs out, and git never sees it.</li>
+          <li class="reveal"><strong>Destructive actions are recoverable, not forbidden.</strong> In Autonomous mode, deleting outside the repo, overwriting a local database file or pushing the Loop Branch (only if you granted push) goes through a wrapper that saves what would be lost — a copy in <code>.harness/trash/</code>, or for a push the branch's previous position — and records the restore command in <code>RECOVERY.md</code>. Publishing, deploying, merging and sending messages stay forbidden, because nothing can undo them.</li>
+          <li class="reveal"><strong>On a phone or emulator, Foreman drives the device with Android CLI, in both modes.</strong> When a check needs the app running, the final Verifier writes a <strong>Journey</strong> (plain-English steps, saved as <code>journeys/&lt;criterion&gt;.xml</code> in your repository) and runs it on the device, on an emulator it starts from an AVD your repository made (never another project's), then hands you the step-by-step report to sign. Every <code>android</code> command is allowed except the three that change what the whole machine shares — stopping or removing an emulator, removing or updating SDK packages, updating the CLI itself. Of raw <code>adb</code> only <code>adb devices</code> and <code>adb shell input</code> run; installing, clearing and permission changes go through a wrapper that acts only on your debug build (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-033-a-device-is-driven-only-on-the-debug-build-foreman-is-writing.md">ADR-033</a>, <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-048-the-engine-uses-android-cli-in-full-but-three-machine-wide-commands-and-the-verifier-drives-devices-with-journeys.md">ADR-048</a>).</li>
+          <li class="reveal"><strong>The engine can't change its own mode.</strong> The mode lives in <code>.git/foreman-mode</code>, outside your working tree, and the engine is denied write access to it. Only you, through <code>/foreman</code>, can switch it.</li>
+        </ul>
+      </div>
+
+      <div class="callout reveal">
+        <p data-lang="vi"><strong>Nhìn chế độ Tự động cho tỉnh táo.</strong> Nó chạy với mọi công cụ Foreman bật đều được phép, trừ những gì một danh sách cấm chặn, và không có MCP server nào. Danh sách đó chỉ so khớp tiền tố của lệnh: nó chặn được engine lỡ tay, không chặn được engine cố tình lách. Đến nay nó mới qua vài lần chạy dài thật, trên Kanso từ 2026-10-05 (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-037-the-engine-inherits-nothing-touches-nothing-shared-and-cannot-make-a-check-disappear.md" target="_blank" rel="noopener">ADR-037</a>). Với thứ gì bạn không chịu được việc bị đụng vào, hãy chạy trong VM hoặc container. Chi tiết: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">consumer guide</a> và <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>.</p>
+        <p data-lang="en"><strong>Be clear-eyed about Autonomous mode.</strong> It runs with every tool Foreman enables allowed, except what a deny list blocks, and with no MCP servers. That list matches command prefixes: it stops an engine that slips, not one that works around it. It has had only a few real long runs so far, on Kanso from 2026-10-05 (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-037-the-engine-inherits-nothing-touches-nothing-shared-and-cannot-make-a-check-disappear.md" target="_blank" rel="noopener">ADR-037</a>). For anything you can't afford to have touched, run it inside a VM or container. Details: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">consumer guide</a> and <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-027-a-run-chooses-collaborative-or-autonomous-mode-at-launch.md" target="_blank" rel="noopener">ADR-027</a>.</p>
+      </div>
+    </section>
+    <section class="sec" id="what-happens-next">
+      <h2 class="reveal" data-lang="vi">Điều gì xảy ra tiếp theo</h2>
+      <h2 class="reveal" data-lang="en">What happens next</h2>
+
+      <figure class="dia reveal" aria-label="A run from your side">
+        <figcaption><span data-lang="vi">Một lần chạy, nhìn từ phía bạn</span><span data-lang="en">A run from your side</span></figcaption><div class="legend"><span><i class="you"></i><span data-lang="vi">Bạn</span><span data-lang="en">You</span></span><span><i class="ai"></i><span data-lang="vi">AI điều phối</span><span data-lang="en">AI orchestrator</span></span><span><i class="chk"></i><span data-lang="vi">AI kiểm tra</span><span data-lang="en">AI that checks</span></span></div><ol class="track"><li class="ai"><span class="tn">1</span><div class="nd ai"><div class="row"><b data-lang="vi">Nó khảo sát</b><b data-lang="en">It looks around</b></div><span class="s" data-lang="vi">đọc yêu cầu, khảo sát repo, tạo nhánh</span><span class="s" data-lang="en">reads the requirement, surveys the repo, creates a branch</span></div></li><li class="you"><span class="tn">2</span><div class="nd you"><div class="row"><b data-lang="vi">Bạn duyệt checklist (DoD)</b><b data-lang="en">You approve the checklist (DoD)</b><span class="pill you"><span data-lang="vi">luôn luôn</span><span data-lang="en">always</span></span></div><span class="s" data-lang="vi">điểm dừng duy nhất luôn xảy ra</span><span class="s" data-lang="en">the only stop that always happens</span></div></li><li class="ai"><span class="tn">3</span><div class="nd ai"><div class="row"><b data-lang="vi">Nó làm việc theo từng chu kỳ</b><b data-lang="en">It works in cycles</b></div><span class="s" data-lang="vi">xây, build, test, review; bạn đi làm việc khác</span><span class="s" data-lang="en">build, test, review; go do something else</span></div></li><li class="you"><span class="tn">4</span><div class="nd you"><div class="row"><b data-lang="vi">Bạn trả lời câu hỏi</b><b data-lang="en">You answer questions</b><span class="pill you"><span data-lang="vi">khi cần</span><span data-lang="en">only if needed</span></span></div><span class="s" data-lang="vi">trong chat; chế độ Tự động không hỏi</span><span class="s" data-lang="en">in chat; Autonomous mode never asks</span></div></li><li class="chk"><span class="tn">5</span><div class="nd chk"><div class="row"><b data-lang="vi">Một bộ óc mới chứng minh nó xong</b><b data-lang="en">A fresh mind proves it is finished</b></div><span class="s" data-lang="vi">Verifier kiểm lại mọi tiêu chí</span><span class="s" data-lang="en">the Verifier re-checks every criterion</span></div></li><li class="you"><span class="tn">6</span><div class="nd you"><div class="row"><b data-lang="vi">Bạn ký các mục chỉ người kiểm được</b><b data-lang="en">You sign the checks only a person can make</b><span class="pill you"><span data-lang="vi">nếu có</span><span data-lang="en">if any</span></span></div><span class="s" data-lang="vi">ví dụ: nhìn một màn hình trên điện thoại</span><span class="s" data-lang="en">for example, looking at a screen on the phone</span></div></li><li class="you"><span class="tn">7</span><div class="nd you"><div class="row"><b data-lang="vi">Bạn merge</b><b data-lang="en">You merge</b></div><span class="s" data-lang="vi">rồi đến pull request Dreaming</span><span class="s" data-lang="en">then the Dreaming pull request</span></div></li></ol><div class="dia-read"><p class="dia-key"><span data-lang="vi"><b>Ý chính:</b> bạn chỉ phải làm ở các ô màu vàng, và chỉ bước 2 và bước 7 là luôn cần đến bạn.</span><span data-lang="en"><b>In one line:</b> you act only in the amber boxes, and only steps 2 and 7 always need you.</span></p><p class="dia-h"><span data-lang="vi">Cách đọc sơ đồ</span><span data-lang="en">How to read it</span></p><ol class="dia-notes"><li><span class="cn">1</span><p data-lang="vi">Đọc từ trên xuống theo thời gian. Bước 1 do AI tự làm: đọc yêu cầu, xem repo dùng ngôn ngữ và công cụ build nào, rồi tạo nhánh riêng.</p><p data-lang="en">Read top down, in time order. Step 1 is the AI on its own: it reads the requirement, works out the repo's language and build tool, and creates its own branch.</p></li><li><span class="cn">2</span><p data-lang="vi">Bước 2 quan trọng nhất. Checklist (Definition of Done) là định nghĩa của "xong". Sau khi bạn duyệt, AI không được sửa nó. Năm phút đọc kỹ ở đây giúp nó không xây sai thứ trong ba tiếng.</p><p data-lang="en">Step 2 matters most. The checklist (Definition of Done) is what "done" means. Once you approve it, the AI may not change it. Five careful minutes here stop it building the wrong thing for three hours.</p></li><li><span class="cn">3</span><p data-lang="vi">Bước 3 lặp lại nhiều lần, mỗi lần là một chu kỳ tối đa 90 phút. Bạn không cần ngồi xem.</p><p data-lang="en">Step 3 repeats many times, each a cycle of at most 90 minutes. You don't need to watch.</p></li><li><span class="cn">4</span><p data-lang="vi">Bước 4 chỉ xảy ra khi AI gặp một quyết định vượt quyền nó (đổi kiến trúc, yêu cầu mơ hồ, cần quyền mới) và không còn việc nào khác làm được. Câu hỏi đến trong chat, kèm các phương án để bạn chọn.</p><p data-lang="en">Step 4 happens only when the AI meets a decision above its authority (an architecture change, an ambiguous requirement, a new permission) and nothing else can proceed. The question arrives in chat, with options to pick from.</p></li><li><span class="cn">5</span><p data-lang="vi">Bước 5 do một AI khác làm, AI này không viết dòng code nào, nên "xong" không bao giờ là lời tự chấm điểm.</p><p data-lang="en">Step 5 is done by a different AI that wrote none of the code, so "done" is never self-graded.</p></li><li><span class="cn">6</span><p data-lang="vi">Bước 6 chỉ có khi checklist có mục mà máy không kiểm được, ví dụ màn hình trông có đúng không. AI chuẩn bị sẵn từng bước kiểm, bạn chỉ xem và ký.</p><p data-lang="en">Step 6 exists only when the checklist has an item a machine cannot check, such as whether a screen looks right. The AI prepares the steps; you look and sign.</p></li><li><span class="cn">7</span><p data-lang="vi">Bước 7: bạn merge nhánh. Sau đó có một pull request riêng chỉ chứa những bài học lần chạy này rút ra, để lần sau dùng.</p><p data-lang="en">Step 7: you merge the branch. A separate pull request then carries only the lessons this run learned, for the next one.</p></li></ol></div>
+      </figure>
+
+      <div data-lang="vi">
+        <div class="stepline reveal"><span class="num">1</span><div class="body"><p><strong>Nó nhìn xung quanh.</strong> Đọc yêu cầu của bạn, khảo sát repo (ngôn ngữ, build tool, quy ước), tạo nhánh, và ghi lại những gì nó tìm ra.</p></div></div>
+        <div class="stepline reveal"><span class="num">2</span><div class="body"><p><strong>Nó hỏi bạn câu hỏi quan trọng duy nhất.</strong> <em>"Đây là checklist của tôi về 'xong' nghĩa là gì — phê duyệt chứ? Và tôi có thể xin quyền chạy lệnh build/test của bạn không?"</em> (Ở chế độ Tự động nó chỉ hỏi về checklist.) Checklist cũng liệt kê những gì nó định <strong>xoá</strong>: màn hình, quyền và thư viện mà yêu cầu của bạn làm cho thừa, ví dụ các màn demo của một khung app mẫu (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md" target="_blank" rel="noopener">ADR-028</a>). Đây là điểm dừng <strong>duy nhất</strong> luôn xảy ra. Hãy đọc checklist cho kỹ. Năm phút ở đây là năm phút giá trị nhất của cả lần chạy — nó là thứ ngăn con robot tự tin xây sai thứ suốt ba tiếng đồng hồ. Mọi thứ nó hỏi bạn nằm trên một trang duy nhất, <code>FOREMAN.html</code>, tự mở trong trình duyệt: tab <strong>Cần bạn</strong> chứa câu hỏi, tab <strong>Định nghĩa "xong"</strong> chứa checklist — mỗi tiêu chí là một câu dễ hiểu mà không cần biết code, còn cách engine kiểm tra nó được gập lại bên dưới (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md" target="_blank" rel="noopener">ADR-035</a>), được đánh số và chia theo hạng mục (hành vi, quyền app xin, chạy nền và thông báo, giao diện, dữ liệu, build), checklist của các lần chạy trước nằm bên dưới, mới nhất trước — và hai tab còn lại là báo cáo lần chạy và gợi ý của engine (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md" target="_blank" rel="noopener">ADR-034</a>). Muốn sửa tiêu chí thì sửa chính <code>.harness/run/DoD.md</code>; trang được dựng lại từ đó sau mỗi vòng. Mở lại bất cứ lúc nào bằng <code>powershell -NoProfile -File .harness/loop/run.ps1 -Page</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">3</span><div class="body"><p><strong>Nó làm việc, còn bạn xem — hoặc không.</strong> Mọi dòng engine viết ra đều stream vào chat của bạn: file nào đang đụng tới, lệnh nào đang chạy, test có pass không. Đi pha cà phê đi. Nó không bao giờ chiếm terminal của bạn.</p></div></div>
+        <div class="stepline reveal"><span class="num">4</span><div class="body"><p><strong>Nó chỉ làm phiền bạn vì lý do thật sự.</strong> Bất cứ điều gì vượt quá thẩm quyền của nó — đổi kiến trúc? yêu cầu mơ hồ? cần một chìa khoá rủi ro? — được xếp vào hàng đợi trong khi nó tiếp tục làm mọi việc khác, và đến với bạn dưới dạng một câu hỏi chat bình thường khi không còn gì làm tiếp được, kèm các lựa chọn engine tự đề xuất. Bạn trả lời trong chat; nó ghi lại câu trả lời và tiếp tục. Bạn không bao giờ phải mở file để trả lời.</p></div></div>
+        <div class="stepline reveal"><span class="num">5</span><div class="body"><p><strong>Nó chứng minh đã xong.</strong> Một lần chạy mới, không viết dòng code nào, chứng minh lại mọi mục mà một lệnh kiểm tra được và tự điều khiển những mục cần một người nhìn. Khi bạn đã ký xác nhận các mục đó, nó xoá sạch ghi chú nháp khỏi đầu nhánh và báo cáo <code>DONE</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">6</span><div class="body"><p><strong>Bạn nhận được tóm tắt của mọi nhánh</strong> — không chỉ nhánh này. Cái nào merge được, cái nào vẫn đang chạy, cái nào đang kẹt chờ bạn.</p></div></div>
+        <div class="stepline reveal"><span class="num">7</span><div class="body"><p><strong>Bạn merge.</strong> Luôn là bạn. Engine không bao giờ merge và không bao giờ chạm vào nhánh mặc định của bạn. Nó chỉ push nhánh của chính nó, và chỉ khi bạn đã cho phép với repo đó.</p></div></div>
+      </div>
+      <div data-lang="en">
+        <div class="stepline reveal"><span class="num">1</span><div class="body"><p><strong>It looks around.</strong> Reads your requirement, inspects the repo (language, build tool, conventions), creates a branch, and writes down what it worked out.</p></div></div>
+        <div class="stepline reveal"><span class="num">2</span><div class="body"><p><strong>It asks you the one important question.</strong> <em>"Here's my checklist of what 'done' means — approve it? And may I have permission to run your build and test commands?"</em> (In Autonomous mode it asks only for the checklist.) The checklist also lists what it plans to <strong>delete</strong>: screens, permissions and libraries your requirement makes unnecessary, such as a starter template's demo screens (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md" target="_blank" rel="noopener">ADR-028</a>). This is the <strong>only</strong> stop that always happens. Read the checklist properly. Five minutes here is the highest-value five minutes of the whole run — it's what stops the robot from confidently building the wrong thing for three hours. Everything it asks you lands on one page, <code>FOREMAN.html</code>, which opens in your browser: the <strong>Needs you</strong> tab holds the question, the <strong>Definition of Done</strong> tab holds the checklist — every criterion one plain sentence you can read without knowing the code, with how the engine will check it folded underneath (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md" target="_blank" rel="noopener">ADR-035</a>), numbered and grouped by category (behaviour, permissions the app asks for, background work and notifications, appearance, data, build), with the checklists of earlier runs below it, newest first — and two more tabs hold this run's report and the engine's suggestions (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md" target="_blank" rel="noopener">ADR-034</a>). To change a criterion, edit <code>.harness/run/DoD.md</code> itself; the page is rebuilt from it after every cycle. Reopen it any time with <code>powershell -NoProfile -File .harness/loop/run.ps1 -Page</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">3</span><div class="body"><p><strong>It works, and you watch — or don't.</strong> Every line the engine writes streams into your chat: which files it's touching, which commands it's running, whether tests passed. Go make coffee. It never ties up your terminal.</p></div></div>
+        <div class="stepline reveal"><span class="num">4</span><div class="body"><p><strong>It interrupts you only for real reasons.</strong> Anything above its pay grade — change the architecture? the requirement is ambiguous? needs a risky key? — is queued while it keeps working on everything else, and reaches you as a normal chat question when nothing else can proceed, with the engine's own suggested options as your choices. You answer in chat; it records your answer and carries on. You never open a file to reply.</p></div></div>
+        <div class="stepline reveal"><span class="num">5</span><div class="body"><p><strong>It proves it's finished.</strong> A fresh run that wrote none of the code re-proves every item a command can check and drives the ones a person must look at. Once you have signed those, it wipes its scratch notes off the branch tip and reports <code>DONE</code>.</p></div></div>
+        <div class="stepline reveal"><span class="num">6</span><div class="body"><p><strong>You get a summary of every branch</strong> — not just this one. What's mergeable, what's still going, what's stuck waiting on you.</p></div></div>
+        <div class="stepline reveal"><span class="num">7</span><div class="body"><p><strong>You merge.</strong> Always you. The engine never merges and never touches your default branch. It pushes only its own branch, and only if you allowed that for the repo.</p></div></div>
+      </div>
+
+      <figure class="dia reveal" aria-label="FOREMAN.html flow">
+        <figcaption><span data-lang="vi">FOREMAN.html: trang duy nhất bạn cần mở, và câu trả lời của bạn đi về đâu</span><span data-lang="en">FOREMAN.html: the one page you open, and where your answer goes</span></figcaption><div class="legend"><span><i class="ai"></i><span data-lang="vi">AI điều phối</span><span data-lang="en">AI orchestrator</span></span><span><i class="code"></i><span data-lang="vi">Script, không có AI</span><span data-lang="en">Script, no AI</span></span><span><i class="you"></i><span data-lang="vi">Bạn</span><span data-lang="en">You</span></span><span><i class="k-ar"></i><span data-lang="vi">bước tiếp theo</span><span data-lang="en">next step</span></span><span><i class="k-back"></i><span data-lang="vi">quay lại</span><span data-lang="en">goes back</span></span></div><div class="flow"><div class="nd ai"><div class="ttl"><span class="cn" aria-hidden="true">1</span><b data-lang="vi">Engine ghi ghi chú</b><b data-lang="en">The engine writes notes</b></div><span class="s" data-lang="vi"><code>DoD.md</code>, <code>ESCALATION.md</code>, <code>STATE.md</code> trong <code>.harness/run/</code></span><span class="s" data-lang="en"><code>DoD.md</code>, <code>ESCALATION.md</code>, <code>STATE.md</code> in <code>.harness/run/</code></span></div><span class="ar" aria-hidden="true"></span><div class="nd code"><div class="ttl"><span class="cn" aria-hidden="true">2</span><b data-lang="vi">Runtime dựng trang</b><b data-lang="en">The Runtime renders the page</b></div><span class="s" data-lang="vi">sau mỗi chu kỳ; engine không viết HTML</span><span class="s" data-lang="en">after every cycle; the engine writes no HTML</span></div><span class="ar" aria-hidden="true"></span><div class="nd page"><div class="ttl"><span class="cn" aria-hidden="true">3</span><b data-lang="vi">FOREMAN.html</b><b data-lang="en">FOREMAN.html</b></div><span class="s" data-lang="vi">bốn tab, không bao giờ commit</span><span class="s" data-lang="en">four tabs, never committed</span><div class="tabs-mini"><span class="mini "><span data-lang="vi">Cần bạn</span><span data-lang="en">Needs you</span></span><span class="mini "><span data-lang="vi">Định nghĩa "xong"</span><span data-lang="en">Definition of Done</span></span><span class="mini "><span data-lang="vi">Lần chạy</span><span data-lang="en">This run</span></span><span class="mini "><span data-lang="vi">Gợi ý</span><span data-lang="en">Suggestions</span></span></div></div><span class="ar" aria-hidden="true"></span><div class="nd you"><div class="ttl"><span class="cn" aria-hidden="true">4</span><b data-lang="vi">Bạn trả lời trong chat</b><b data-lang="en">You answer in chat</b></div><span class="s" data-lang="vi">chọn một phương án, nói lý do</span><span class="s" data-lang="en">pick an option, say why</span></div><span class="ar" aria-hidden="true"></span><div class="nd code"><div class="ttl"><span class="cn" aria-hidden="true">5</span><b data-lang="vi">/foreman ghi DECISIONS.md</b><b data-lang="en">/foreman writes DECISIONS.md</b></div><span class="s" data-lang="vi">engine bị cấm ghi file này</span><span class="s" data-lang="en">the engine is denied writing it</span></div></div><div class="back " style="margin-left:9%;margin-right:9%"><span class="bl"><span data-lang="vi">chu kỳ sau đọc DECISIONS.md rồi làm tiếp</span><span data-lang="en">the next cycle reads DECISIONS.md and carries on</span></span></div><div class="dia-read"><p class="dia-key"><span data-lang="vi"><b>Ý chính:</b> bạn không bao giờ phải mở file nào để trả lời: đọc trên FOREMAN.html, trả lời trong chat.</span><span data-lang="en"><b>In one line:</b> you never open a file to reply: read on FOREMAN.html, answer in chat.</span></p><p class="dia-h"><span data-lang="vi">Cách đọc sơ đồ</span><span data-lang="en">How to read it</span></p><ol class="dia-notes"><li><span class="cn">1</span><p data-lang="vi">Trong lúc làm, engine chỉ ghi file Markdown trong <code>.harness/run/</code>: checklist (<code>DoD.md</code>), câu hỏi cho bạn (<code>ESCALATION.md</code>), tiến độ (<code>STATE.md</code>).</p><p data-lang="en">While it works, the engine writes only Markdown files in <code>.harness/run/</code>: the checklist (<code>DoD.md</code>), its questions for you (<code>ESCALATION.md</code>), its progress (<code>STATE.md</code>).</p></li><li><span class="cn">2</span><p data-lang="vi">Sau mỗi chu kỳ, Runtime (một script) đọc các file đó và dựng lại <code>FOREMAN.html</code> ở gốc repo. AI không viết HTML, nên trang luôn khớp với file.</p><p data-lang="en">After every cycle the Runtime (a script) reads those files and rebuilds <code>FOREMAN.html</code> at the repository root. The AI writes no HTML, so the page always matches the files.</p></li><li><span class="cn">3</span><p data-lang="vi">Trang có bốn tab: <b>Cần bạn</b> (câu hỏi đang chờ), <b>Định nghĩa "xong"</b> (checklist, mỗi tiêu chí là một câu dễ hiểu), <b>Lần chạy</b> (báo cáo của lần chạy), <b>Gợi ý</b> (đề xuất của engine). Trang không bao giờ được commit.</p><p data-lang="en">The page has four tabs: <b>Needs you</b> (questions waiting), <b>Definition of Done</b> (the checklist, each criterion one plain sentence), <b>This run</b> (the run's report), <b>Suggestions</b> (the engine's proposals). It is never committed.</p></li><li><span class="cn">4</span><p data-lang="vi">Bạn trả lời ngay trong chat, chọn một trong các phương án engine gợi ý và nói vì sao. Lý do được lưu lại cùng quyết định.</p><p data-lang="en">You answer right in chat, picking one of the engine's options and saying why. Your reason is stored with the decision.</p></li><li><span class="cn">5</span><p data-lang="vi"><code>/foreman</code> ghi câu trả lời vào <code>DECISIONS.md</code>. Engine bị cấm ghi file này, nên nó không thể tự trả lời thay bạn. Đường đứt nét: chu kỳ kế tiếp đọc file này, áp dụng câu trả lời rồi làm tiếp.</p><p data-lang="en"><code>/foreman</code> writes the answer into <code>DECISIONS.md</code>. The engine is denied writing that file, so it can never answer for you. The dashed line: the next cycle reads it, applies your answer and carries on.</p></li></ol></div>
+      </figure>
+    </section>
+    <section class="sec" id="watching">
+      <h2 class="reveal" data-lang="vi">Theo dõi khi nó chạy</h2>
+      <h2 class="reveal" data-lang="en">Watching it work</h2>
+
+      <div data-lang="vi"><p class="reveal">Chat là màn hình theo dõi trực tiếp, nhưng mọi thứ cũng đổ vào một file log trên đĩa. <code>run.ps1</code> in ra đúng đường dẫn khi khởi động — nó là <code>%TEMP%\loop-run-&lt;tên-thư-mục-repo&gt;.log</code>. Theo dõi nó từ một terminal khác:</p></div>
+      <div data-lang="en"><p class="reveal">The chat is the live view, but everything also lands in a log file on disk. <code>run.ps1</code> prints the exact path when it starts — it's <code>%TEMP%\loop-run-&lt;your-repo-folder-name&gt;.log</code>. Follow it from any other terminal:</p></div>
+
+      <div class="codewrap reveal">
+        <pre><code id="code-watch">Get-Content "$env:TEMP\loop-run-&lt;your-repo-folder-name&gt;.log" -Wait -Tail 20</code></pre>
+        <button class="copybtn" data-copy-target="code-watch" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      </div>
+
+      <p class="reveal" data-lang="vi">Những gì bạn sẽ thấy — mỗi dòng một hành động, kèm đồng hồ bấm giờ cho biết đã đi sâu bao lâu vào chu kỳ hiện tại:</p>
+      <p class="reveal" data-lang="en">What you'll see — one line per action, each stamped with a stopwatch showing how deep into the current cycle it is:</p>
+
+      <pre class="reveal"><code>=== Iteration 2 / 50 === 2026-09-09T20:35:30.4821637+07:00 | mode Collaborative
+iteration tier: fast -&gt; sonnet
+[20:35:41 +00:00:10] engine&gt; Read .harness\run\RESUME.md
+[20:36:02 +00:00:31] engine&gt; Bash ./gradlew.bat assembleDebug
+[20:39:14 +00:03:43] engine: Build succeeded. Running the test suite next.
+[20:44:58 +00:09:27] engine invocation finished (success)
+=== Status: CONTINUE === 2026-09-09T20:44:58.9930412+07:00</code></pre>
+
+      <div data-lang="vi"><p class="reveal">Có dòng mới xuất hiện = nó còn sống. Terminal khởi chạy nó hiện cùng luồng dữ liệu với tiêu đề thân thiện hơn — <code>started 20:35:30 | total elapsed 00:04:44</code> thay vì timestamp thô — và có một file <code>.raw.jsonl</code> bên cạnh log chứa luồng sự kiện chưa lọc, cho lúc có gì đó thực sự lạ.</p>
+      <p class="reveal"><strong>Bạn có thể tắt nó bất cứ lúc nào.</strong> Đóng terminal, dừng skill, khởi động lại máy — đều an toàn. Mỗi chu kỳ kết thúc bằng một commit, nên lần chạy sau tiếp tục từ lần trước. Nếu nó chết <em>giữa</em> chu kỳ, lần chạy sau sẽ phát hiện working tree bẩn và hoặc cứu lại công việc hoặc vứt bỏ nó — nó không bao giờ xây tiếp trên mảnh vỡ chưa được verify.</p>
+      <p class="reveal"><strong>Chỉ một loop cho mỗi repo.</strong> Loop thứ hai sẽ từ chối khởi động khi loop đầu tiên còn giữ khoá. Hai engine cùng commit vào một nhánh sẽ làm hỏng lần chạy.</p></div>
+      <div data-lang="en"><p class="reveal">New lines appearing = it's alive. The console it was launched from shows the same feed with friendlier headers — <code>started 20:35:30 | total elapsed 00:04:44</code> in place of the raw timestamps — and there's a <code>.raw.jsonl</code> beside the log holding the unfiltered event stream, for when something is genuinely weird.</p>
+      <p class="reveal"><strong>You can kill it at any time.</strong> Close the terminal, stop the skill, reboot — it's safe. Every cycle ends at a commit, so the next run picks up from the last one. If it died <em>mid</em>-cycle, the next run notices the dirty working tree and either salvages the work or throws it away — it never builds on top of unverified debris.</p>
+      <p class="reveal"><strong>Only one loop per repository.</strong> A second one refuses to start while the first holds the lock. Two engines committing to the same branch would corrupt the run.</p></div>
+    </section>
+    <section class="sec" id="when-it-stops">
+      <h2 class="reveal" data-lang="vi">Khi nó dừng lại — và bạn nên làm gì</h2>
+      <h2 class="reveal" data-lang="en">When it stops — and what to do</h2>
+      <p class="reveal" data-lang="vi">Bảy cách một lần chạy kết thúc. Chỉ hai cái đầu cần bạn làm gì đó:</p>
+      <p class="reveal" data-lang="en">Seven ways a run ends. Only the first two need anything from you:</p>
+
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Dừng với</th><th>Nghĩa là</th><th>Bạn làm gì</th></tr><tr data-lang="en"><th>It stopped with</th><th>Meaning</th><th>What you do</th></tr></thead>
+          <tbody>
+            <tr><td><code>ESCALATE</code> (3)</td>
+              <td data-lang="vi">Một quyết định vượt thẩm quyền của nó: phê duyệt checklist, gỡ rối yêu cầu mơ hồ, cấp quyền, hoặc duyệt thay đổi kiến trúc.</td>
+              <td data-lang="en">A decision above its authority: approve the checklist, resolve an ambiguous requirement, grant a permission, or approve an architecture change.</td>
+              <td data-lang="vi">Trả lời câu hỏi. Vậy thôi — skill ghi lại câu trả lời và khởi động lại nó.</td>
+              <td data-lang="en">Answer the question. That's it — the skill records your answer and restarts it.</td></tr>
+            <tr><td><code>FAILED</code> (4)</td>
+              <td data-lang="vi">Bản thân việc thực thi bị hỏng: thiếu công cụ build, hết đĩa, repo bị hỏng. Không phải "việc này khó".</td>
+              <td data-lang="en">Execution itself is broken: build tool missing, disk full, repo corrupted. Not "the task was hard".</td>
+              <td data-lang="vi">Sửa môi trường, rồi chạy lại. Nó tiếp tục từ commit cuối cùng.</td>
+              <td data-lang="en">Fix the environment, then start it again. It resumes from the last commit.</td></tr>
+            <tr><td><code>DONE</code> (0)</td>
+              <td data-lang="vi">Một verifier hoàn toàn mới đã chứng minh lại mọi mục mà một lệnh kiểm tra được, và mọi mục cần một người kiểm tra đều đã được ký xác nhận.</td>
+              <td data-lang="en">A fresh verifier re-proved every item a command can check, and every item a person must check is signed.</td>
+              <td data-lang="vi">Review và merge (xem bên dưới), rồi tới pull request của Dreaming.</td>
+              <td data-lang="en">Review and merge (below), then the Dreaming pull request.</td></tr>
+            <tr><td><code>DONE_PARTIAL</code> (7)</td>
+              <td data-lang="vi">Chỉ ở chế độ Tự động. Không còn việc gì nó làm được và mọi thứ chứng minh được đã được chứng minh lại, nhưng có thứ chặn "xong": một task nó đã bỏ, một bước chỉ người mới kiểm tra được, hoặc một quyết định làm đổi ý nghĩa của yêu cầu.</td>
+              <td data-lang="en">Autonomous mode only. Nothing left it can do and everything provable is re-proved, but something blocks "done": a task it gave up on, a check only a person can do, or a decision that changed what the requirement means.</td>
+              <td data-lang="vi">Đọc tab <strong>Lần chạy</strong> của <code>FOREMAN.html</code>. Lật lại một quyết định hoặc đánh dấu một bước kiểm tra bằng cách trả lời trong chat, rồi chạy tiếp.</td>
+              <td data-lang="en">Read the <strong>This run</strong> tab of <code>FOREMAN.html</code>. Overturn a decision or tick off a check by answering in chat, then continue.</td></tr>
+            <tr><td data-lang="vi">Watchdog (2)</td><td data-lang="en">Watchdog (2)</td>
+              <td data-lang="vi">AI chết mà không báo cáo, 3 lần liên tiếp. Ở chế độ Tự động nó không dừng; nó chờ lâu hơn rồi thử lại.</td>
+              <td data-lang="en">The AI died without reporting, 3 times in a row. In Autonomous mode it doesn't stop; it waits longer and tries again.</td>
+              <td data-lang="vi">Thường là sự cố CLI hoặc mạng tạm thời. Chạy lại.</td>
+              <td data-lang="en">Usually a transient CLI or network problem. Start it again.</td></tr>
+            <tr><td data-lang="vi">Ngân sách (5)</td><td data-lang="en">Budget (5)</td>
+              <td data-lang="vi">Chạm trần 50 chu kỳ, hoặc giới hạn <code>--hours</code>.</td>
+              <td data-lang="en">Hit the 50-cycle ceiling, or the <code>--hours</code> limit.</td>
+              <td data-lang="vi">Không phải phán quyết về chất lượng công việc — chỉ là điểm dừng xác định trước. Xem <code>.harness/run/STATE.md</code> để biết nó đang ở đâu, rồi tiếp tục với ngân sách lớn hơn (<code>/foreman --iterations &lt;n&gt;</code>): số chu kỳ được cộng dồn qua các lần khởi động lại, còn đồng hồ <code>--hours</code> thì tính lại từ đầu.</td>
+              <td data-lang="en">Not a verdict on the work — a deterministic stop. Check <code>.harness/run/STATE.md</code> to see where it got to, then continue with a larger budget (<code>/foreman --iterations &lt;n&gt;</code>): the cycle count carries across restarts, the <code>--hours</code> clock starts again.</td></tr>
+            <tr><td data-lang="vi">Quota (6)</td><td data-lang="en">Quota (6)</td>
+              <td data-lang="vi">Mức dùng đã chạm trần quota (mặc định 90% của một cửa sổ, <code>-QuotaStopPercent</code>) hoặc giới hạn cứng, và nó không thể chờ cửa sổ quota reset, hoặc đã chờ sáu lần rồi.</td>
+              <td data-lang="en">Usage reached the quota ceiling (90% of a window by default, <code>-QuotaStopPercent</code>) or the hard limit, and it could not wait for the window to reset, or had already waited six times.</td>
+              <td data-lang="vi">Chạy lại sau khi quota reset. Nó tiếp tục từ commit cuối cùng.</td>
+              <td data-lang="en">Start it again after the reset. It resumes from the last commit.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="reveal" data-lang="vi">Exit 1 nghĩa là nó từ chối khởi động: máy chưa cài git, repo chưa có commit nào, một loop khác đang giữ khoá, hoặc thiếu một file nó cần.</p>
+      <p class="reveal" data-lang="en">Exit 1 means it refused to start: git is not installed, the repository has no commit yet, another loop holds its lock, or a file it needs is missing.</p>
+
+      <div class="callout reveal">
+        <p data-lang="vi"><strong>Điều gì tạo nên một câu trả lời tốt khi nó hỏi:</strong> bạn luôn có thể <strong>thu hẹp</strong> một yêu cầu — siết chặt một mục checklist mơ hồ, cắt quyền xuống còn một lệnh duy nhất, nói "in ra console, không phải desktop notification". Bạn không thể vô tình mở rộng bất cứ điều gì; engine chỉ có thể nhận được ít hơn những gì nó xin. Và hãy nói rõ <em>vì sao</em> — lý do của bạn được ghi lại trong audit trail cùng quyết định, đó là thứ khiến nhánh này đọc được sau ba tháng.</p>
+        <p data-lang="en"><strong>What makes a good answer when it asks:</strong> you may always <strong>narrow</strong> a request — tighten a vague checklist item, cut the permission down to a single command, say "console output, not a desktop notification". You can't accidentally widen anything; the engine can only ever get less than it asked for. And say <em>why</em> — your reason gets recorded in the audit trail alongside the decision, which is what makes the branch readable in three months.</p>
+      </div>
+    </section>
+    <section class="sec" id="reviewing">
+      <h2 class="reveal" data-lang="vi">Review và merge</h2>
+      <h2 class="reveal" data-lang="en">Reviewing and merging</h2>
+
+      <div data-lang="vi"><p class="reveal">Khi nó báo cáo <code>DONE</code>, đầu nhánh chứa code, test, <code>.harness/knowledge/</code> đã cập nhật, và <strong>không có ghi chú nháp nào</strong> — chúng đã bị loại bỏ trong commit cuối, có message chính là bản tóm tắt hoàn thành.</p></div>
+      <div data-lang="en"><p class="reveal">When it reports <code>DONE</code>, the branch tip holds the code, the tests, updated <code>.harness/knowledge/</code>, and <strong>no scratch notes</strong> — those were stripped in the final commit, whose message is the completion summary.</p></div>
+
+      <div class="codewrap reveal">
+        <pre><code id="code-review">git branch --list 'loop/*'              # every run this repo has ever done
+git log --oneline loop/&lt;prd-slug&gt;       # the execution history, cycle by cycle
+git log -1 loop/&lt;prd-slug&gt;              # the completion summary: criteria -&gt; evidence
+git diff main...loop/&lt;prd-slug&gt;        # everything it changed, as one review
+git merge loop/&lt;prd-slug&gt;               # your call, your hands</code></pre>
+        <button class="copybtn" data-copy-target="code-review" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      </div>
+
+      <div data-lang="vi"><p class="reveal"><strong>PR thứ hai: những gì run đã học.</strong> Nếu bạn dùng skill <code>/dream</code> của Foreman-Knowledge, một run kết thúc bằng <code>DONE</code> hoặc <code>DONE_PARTIAL</code> sẽ chạy một Dreaming Pass trước khi thoát. Nó đọc các phiên của run và mở một pull request riêng chỉ thay đổi <code>.harness/knowledge/</code>: mỗi bài học mới, được sửa hoặc bị bỏ, kèm lý do đề xuất, quy tắc đúng như Worker sẽ đọc, khi nào Worker được nhắc, và có script kiểm tra hay không; cùng tỉ lệ đúng ngay lần đầu của run và lý do các task phải làm lại. Thay đổi một luật do bạn viết được đưa lên đầu, kèm phần khác biệt. Hãy merge PR của run trước, rồi tới PR này: run sau được nhắc theo những gì bạn đã merge. Xoá một file trên nhánh đó để từ chối một bài học; close PR để từ chối tất cả. Nó không bao giờ đổi cách run kết thúc, và <code>-NoDream</code> tắt nó đi (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md" target="_blank" rel="noopener">ADR-054</a>).</p></div>
+      <div data-lang="en"><p class="reveal"><strong>A second pull request: what the run taught.</strong> If you use Foreman-Knowledge's <code>/dream</code> skill, a run that ends <code>DONE</code> or <code>DONE_PARTIAL</code> starts a Dreaming Pass before it exits. It reads the run's sessions and opens a separate pull request that changes only <code>.harness/knowledge/</code>: each new, changed or retired lesson with why it is proposed, the rule as a Worker will read it, when a Worker is reminded of it, and whether a script checks it, plus the run's first-attempt rate and why tasks needed another attempt. A change to a rule you wrote is shown first, with its difference. Merge the run's pull request first, then this one: the next run is briefed with what you merged. Delete a file on its branch to refuse one lesson; close it to refuse all. It never changes how the run ended, and <code>-NoDream</code> turns it off (<a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md" target="_blank" rel="noopener">ADR-054</a>).</p></div>
+
+      <div data-lang="vi">
+        <ul>
+          <li class="reveal"><strong>Tính năng tiếp theo:</strong> <code>/foreman &lt;yêu cầu tiếp theo&gt;</code> trong cùng repo. Một nhánh mới và ghi chú nháp mới được tạo, nhưng <code>.harness/knowledge/</code> vẫn giữ lại — các lệnh build và những điều kỳ quặc của môi trường mà nó học được một cách khó khăn chỉ phải trả giá một lần, không phải mỗi tính năng.</li>
+          <li class="reveal"><strong>Bỏ một lần chạy:</strong> xoá <code>.harness/run/</code> và xoá nhánh. Không cần dọn gì thêm. Engine chưa từng đụng tới nhánh mặc định của bạn; commit duy nhất mà chính <code>/foreman</code> có thể thêm vào đó là commit cập nhật skill của nó.</li>
+        </ul>
+      </div>
+      <div data-lang="en">
+        <ul>
+          <li class="reveal"><strong>Next feature:</strong> <code>/foreman &lt;the next requirement&gt;</code> in the same repo. A new branch and new scratch notes get created, but <code>.harness/knowledge/</code> carries over — the build commands and environment quirks it learned the hard way are paid for once, not once per feature.</li>
+          <li class="reveal"><strong>Abandoning a run:</strong> delete <code>.harness/run/</code> and delete the branch. Nothing else to clean up. The engine never touched your default branch; the only commit <code>/foreman</code> itself may add there is its own skill-update commit.</li>
+        </ul>
+      </div>
+
+      <p class="reveal" data-lang="vi">Sổ tay vận hành đầy đủ — mọi tham số của <code>run.ps1</code>, cách chạy thủ công (không qua skill), và giới hạn cứng của engine: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">docs/consumer-guide.md</a>.</p>
+      <p class="reveal" data-lang="en">Full operating manual — every <code>run.ps1</code> parameter, the manual (non-skill) path, and the engine's hard limits: <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/consumer-guide.md" target="_blank" rel="noopener">docs/consumer-guide.md</a>.</p>
+    </section>
+    <section class="sec" id="real-run">
+      <h2 class="reveal" data-lang="vi">Một lần chạy thật (không phải giả định)</h2>
+      <h2 class="reveal" data-lang="en">A real run (not a hypothetical)</h2>
+      <p class="reveal" data-lang="vi"><code>/foreman write a hello world notification</code>, trong một repo scratch trống, trên một phiên bản đời đầu (tháng 7/2026) — quyền dọn dẹp mà nó xin khi đó giờ đã là quyền thường trực, nên câu hỏi thứ hai không còn xuất hiện nữa:</p>
+      <p class="reveal" data-lang="en"><code>/foreman write a hello world notification</code>, in an empty scratch repo, on an early version (July 2026) — the cleanup permission it asked for is now standing, so that second question no longer comes up:</p>
+
+      <div class="card reveal" data-lang="vi">
+        <p><strong>Nó thiết lập:</strong> xác nhận đã cài Node, tạo nhánh <code>loop/hello-world-notification</code>, viết kế hoạch và checklist.</p>
+        <p><strong>Nó hỏi hai câu.</strong> Đầu tiên: <em>"phê duyệt checklist này — và ý bạn 'notification' là in ra console (đề xuất của tôi, không cần dependency) hay một pop-up desktop thật (cần quyền mới)? Ngoài ra, tôi có thể chạy <code>node</code> không?"</em> Trả lời trong chat. Sau đó: <em>"các kiểm tra cuối đã pass. Tôi có thể xin quyền một lần để xoá thư mục nháp cho commit dọn dẹp không?"</em> Được cấp — và hết hạn ngay khi vừa dùng xong.</p>
+        <p><strong>Nó xây:</strong> <code>src/notify.js</code>, <code>test/notify.test.js</code>, cập nhật README. Build và test xanh. Một sub-agent reviewer riêng — chỉ được xem diff, task và checklist, <em>không bao giờ</em> thấy lý do đằng sau code — nêu hai ghi chú nhỏ, không có gì nghiêm trọng.</p>
+        <p><strong>Kết quả:</strong> một nhánh sẵn sàng merge, 6 commit, hai câu hỏi được hỏi, không file nào bị mở bằng tay.</p>
+      </div>
+      <div class="card reveal" data-lang="en">
+        <p><strong>It set up:</strong> confirmed Node was installed, created the branch <code>loop/hello-world-notification</code>, wrote its plan and its checklist.</p>
+        <p><strong>It asked two questions.</strong> First: <em>"approve this checklist — and by 'notification' did you mean printing to the console (my recommendation, no dependencies) or a real desktop pop-up (needs a new permission)? Also, may I run <code>node</code>?"</em> Answered in chat. Later: <em>"final checks passed. May I have a one-time permission to delete my scratch folder for the cleanup commit?"</em> Granted — and it expired the moment it was used.</p>
+        <p><strong>It built:</strong> <code>src/notify.js</code>, <code>test/notify.test.js</code>, updated README. Build and tests green. A separate reviewer sub-agent — given only the diff, the task and the checklist, <em>never</em> the reasoning behind the code — raised two minor notes and nothing serious.</p>
+        <p><strong>Result:</strong> one merge-ready branch, 6 commits, two questions asked, zero files opened by hand.</p>
+      </div>
+    </section>
+    <section class="sec" id="when-not">
+      <h2 class="reveal" data-lang="vi">Khi nào KHÔNG nên dùng nó</h2>
+      <h2 class="reveal" data-lang="en">When <em>not</em> to use it</h2>
+      <p class="reveal" data-lang="vi">Chi phí mỗi chu kỳ gần như cố định; lợi ích tăng theo quy mô công việc. Vậy nên:</p>
+      <p class="reveal" data-lang="en">The cost per cycle is roughly fixed; the benefit grows with the size of the job. So:</p>
+
+      <div class="tablewrap reveal">
+        <table>
+          <thead><tr data-lang="vi"><th>Việc của bạn</th><th>Nên dùng</th></tr><tr data-lang="en"><th>Your task</th><th>Use</th></tr></thead>
+          <tbody>
+            <tr><td data-lang="vi">Một sửa nhỏ, một file, việc xong trong một buổi ngồi</td><td data-lang="en">A small fix, one file, something you'd finish in one sitting</td>
+              <td data-lang="vi">Một phiên chat bình thường — overhead của loop sẽ chỉ khiến nó chậm hơn</td><td data-lang="en">A normal chat session — the loop's overhead will just feel slow</td></tr>
+            <tr><td data-lang="vi">Một tính năng thật mà bạn sẽ phải ngồi canh từng prompt trong hàng giờ</td><td data-lang="en">A real feature you'd otherwise babysit prompt-by-prompt for hours</td>
+              <td data-lang="vi"><strong>Loop</strong> — overhead tan biến trong quy mô công việc</td><td data-lang="en"><strong>The loop</strong> — the overhead disappears into the size of the job</td></tr>
+            <tr><td data-lang="vi">Bất cứ điều gì bạn muốn chạy qua đêm, hoặc trong lúc làm việc khác</td><td data-lang="en">Anything you want running overnight, or while you do other work</td>
+              <td data-lang="vi"><strong>Loop</strong> — đúng là để làm việc đó</td><td data-lang="en"><strong>The loop</strong> — that's exactly what it's for</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reveal" data-lang="vi">Đừng đánh giá nó qua một hello-world. Hãy đánh giá qua việc nó có làm đúng một tính năng thật khi bạn không nhìn hay không.</p>
+      <p class="reveal" data-lang="en">Don't judge it by a hello-world. Judge it by whether it got a real feature right while you weren't looking.</p>
+    </section>
+
+    <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+
+    <footer class="pagefoot">
+      <p data-lang="vi">Trang này là một bản trình bày song song của <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README vẫn là file được GitHub render ở trang chủ repo và không đổi vai trò. Theo quy ước, mỗi khi README.md đổi, trang này cũng được cập nhật theo trong cùng một lần thay đổi.</p>
+      <p data-lang="en">This page is a parallel presentation of <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README stays the file GitHub renders on the repo's home page and does not change role. By convention, whenever README.md changes, this page is updated alongside it in the same change.</p>
+      <p class="sync">Foreman © 2026 — <span data-lang="vi">đồng bộ lần cuối với README ngày 02-12-2026.</span><span data-lang="en">last synced with README on 2026-12-02.</span></p>
+    </footer>
+  </main>
+
+  <aside class="toc" id="toc" aria-label="On this page"></aside>
+</div>
+
+<script src="assets/guide.js"></script>
+</body>
+</html>
