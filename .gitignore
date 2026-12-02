@@ -6,6 +6,10 @@
 .vscode/
 *.iml
 
+# Playwright MCP — logs, page snapshots and screenshots the browser tool writes while checking
+# a page (the guide, FOREMAN.html). Local scratch, never part of the product.
+.playwright-mcp/
+
 # OS
 Thumbs.db
 desktop.ini
