@@ -86,6 +86,40 @@ Foreman is an **agent harness for Claude Code**. It does no reasoning of its own
 | **The skill** (`/foreman`) | Your on-ramp. Installs the runtime, saves your requirement as `PRD.md`, launches the engine in the background, streams its work into your chat, and turns every decision point into a normal question. | `skills/engineering/foreman/` |
 | **The engine + runtime** | The actual loop. A deliberately dumb PowerShell script (`run.ps1`) that re-runs Claude Code over and over, reads back **one word** each time (`CONTINUE` / `DONE` / `ESCALATE` / `FAILED`, plus `DONE_PARTIAL` in Autonomous mode), and reacts mechanically. All the thinking lives in `ENGINE.md`, a spec injected as the AI's system prompt — never in the script. | `.harness/loop/` |
 
+```mermaid
+flowchart LR
+  A["(1) You write the requirement<br/>/foreman + a description → PRD.md"]:::you
+  B["(2) The /foreman skill<br/>installs the runtime,<br/>starts the engine"]:::code
+  subgraph L["(3) The loop, until done"]
+    R["run.ps1<br/>script, no AI"]:::code
+    C["claude -p<br/>one fresh process"]:::ai
+    R -->|starts| C
+    C -->|one status word,<br/>one commit| R
+  end
+  D["(4) Branch loop/your-feature<br/>code, tests, evidence"]
+  E["(5) You review and merge<br/>the engine never merges"]:::you
+  A --> B --> L --> D --> E
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*The big picture: from your requirement to a branch you merge.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker.
+
+**In one line:** You touch only the two ends: write the requirement, merge the result. Everything in between runs by itself.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. You type `/foreman` with a plain description. Your exact words are saved as `PRD.md`; nothing rewrites them.
+2. The skill installs the runtime into your repository and starts the engine in the background, so your terminal stays free.
+3. The loop is two things taking turns: `run.ps1` (a script, no AI) starts `claude -p` (the AI). The AI does one cycle and hands back one status word. It repeats until done. Every cycle ends in a commit, so stopping at any moment is safe.
+4. The result is one git branch, `loop/`: the code, the tests, and a final commit listing every criterion with its evidence.
+5. Merging is always yours. The engine never merges and never touches your default branch.
+
 Day to day you only touch the skill. It exists precisely so you never have to open `.harness/loop/` yourself.
 
 **What you get at the end:** one local git branch (`loop/<your-feature>`) holding the code, the tests, and a final commit message listing every checklist item with the evidence that proves it. Nothing merged, and nothing pushed unless you granted push for this repository — and then only its own `loop/` branch. Merging is always yours.
@@ -171,6 +205,43 @@ Worth knowing:
 
 ### What happens next
 
+```mermaid
+flowchart TD
+  S1["Step 1: It looks around<br/>reads the requirement, surveys the repo, creates a branch"]:::ai
+  S2["Step 2: You approve the checklist, the DoD<br/>the only stop that always happens"]:::you
+  S3["Step 3: It works in cycles<br/>build, test, review: go do something else"]:::ai
+  Q{"Blocked on a decision<br/>only you can make?"}
+  S4["Step 4: You answer in chat<br/>Autonomous mode never asks"]:::you
+  S5["Step 5: A fresh mind proves it is finished<br/>the Verifier re-checks every criterion"]:::chk
+  S6["Step 6: You sign the checks only a person can make"]:::you
+  S7["Step 7: You merge, then the Dreaming pull request"]:::you
+  S1 --> S2 --> S3 --> Q
+  Q -->|yes| S4 --> S3
+  Q -->|no, every criterion looks met| S5 --> S6 --> S7
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*A run from your side.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker.
+
+**In one line:** You act only in the amber boxes, and only steps 2 and 7 always need you.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. Read top down, in time order. Step 1 is the AI on its own: it reads the requirement, works out the repo's language and build tool, and creates its own branch.
+2. Step 2 matters most. The checklist (Definition of Done) is what "done" means. Once you approve it, the AI may not change it. Five careful minutes here stop it building the wrong thing for three hours.
+3. Step 3 repeats many times, each a cycle of at most 90 minutes. You don't need to watch.
+4. Step 4 happens only when the AI meets a decision above its authority (an architecture change, an ambiguous requirement, a new permission) and nothing else can proceed. The question arrives in chat, with options to pick from.
+5. Step 5 is done by a different AI that wrote none of the code, so "done" is never self-graded.
+6. Step 6 exists only when the checklist has an item a machine cannot check, such as whether a screen looks right. The AI prepares the steps; you look and sign.
+7. Step 7: you merge the branch. A separate pull request then carries only the lessons this run learned, for the next one.
+
+
 1. **It looks around.** Reads your requirement, inspects the repo (language, build tool, conventions), creates a branch, and writes down what it worked out.
 2. **It asks you the one important question.** *"Here's my checklist of what 'done' means — approve it? And may I have permission to run your build and test commands?"* (In Autonomous mode it asks only for the checklist.) The checklist also lists what it plans to **delete**: screens, permissions and libraries your requirement makes unnecessary, such as a starter template's demo screens ([ADR-028](./docs/adr/ADR-028-the-definition-of-done-names-what-the-prd-makes-unnecessary.md)). This is the **only** stop that always happens. Read the checklist properly. Five minutes here is the highest-value five minutes of the whole run — it's what stops the robot from confidently building the wrong thing for three hours. Everything it asks you lands on one page, `FOREMAN.html`, which opens in your browser: the **Needs you** tab holds the question, the **Definition of Done** tab holds the checklist — every criterion one plain sentence you can read without knowing the code, with how the engine will check it folded underneath ([ADR-035](./docs/adr/ADR-035-a-dod-criterion-is-written-twice-once-for-the-person-and-once-for-the-engine.md)), numbered and grouped by category (behaviour, permissions the app asks for, background work and notifications, appearance, data, build), with the checklists of earlier runs below it, newest first — and two more tabs hold this run's report and the engine's suggestions ([ADR-034](./docs/adr/ADR-034-one-page-for-the-human-rendered-by-the-runtime-and-the-engine-writes-no-html.md)). To change a criterion, edit `.harness/run/DoD.md` itself; the page is rebuilt from it after every cycle. Reopen it any time with `powershell -NoProfile -File .harness/loop/run.ps1 -Page`.
 3. **It works, and you watch — or don't.** Every line the engine writes streams into your chat: which files it's touching, which commands it's running, whether tests passed. Go make coffee. It never ties up your terminal.
@@ -178,6 +249,36 @@ Worth knowing:
 5. **It proves it's finished.** A fresh run that wrote none of the code re-proves every item a command can check and drives the ones a person must look at. Once you have signed those, it wipes its scratch notes off the branch tip and reports `DONE`.
 6. **You get a summary of every branch** — not just this one. What's mergeable, what's still going, what's stuck waiting on you.
 7. **You merge.** Always you. The engine never merges and never touches your default branch. It pushes only its own branch, and only if you allowed that for the repo.
+
+```mermaid
+flowchart LR
+  E["(1) The engine writes notes<br/>DoD.md, ESCALATION.md, STATE.md<br/>in .harness/run/"]:::ai
+  R["(2) The Runtime renders FOREMAN.html<br/>after every cycle<br/>the engine writes no HTML"]:::code
+  P["(3) FOREMAN.html, never committed<br/>tabs: Needs you · Definition of Done<br/>This run · Suggestions"]
+  Y["(4) You answer in chat<br/>pick an option, say why"]:::you
+  D["(5) /foreman writes DECISIONS.md<br/>the engine is denied writing it"]:::code
+  E --> R --> P --> Y --> D
+  D -.->|the next cycle reads it and carries on| E
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*FOREMAN.html: the one page you open, and where your answer goes.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker. Solid arrows lead to the next step; dashed arrows go back.
+
+**In one line:** You never open a file to reply: read on FOREMAN.html, answer in chat.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. While it works, the engine writes only Markdown files in `.harness/run/`: the checklist (`DoD.md`), its questions for you (`ESCALATION.md`), its progress (`STATE.md`).
+2. After every cycle the Runtime (a script) reads those files and rebuilds `FOREMAN.html` at the repository root. The AI writes no HTML, so the page always matches the files.
+3. The page has four tabs: **Needs you** (questions waiting), **Definition of Done** (the checklist, each criterion one plain sentence), **This run** (the run's report), **Suggestions** (the engine's proposals). It is never committed.
+4. You answer right in chat, picking one of the engine's options and saying why. Your reason is stored with the decision.
+5. `/foreman` writes the answer into `DECISIONS.md`. The engine is denied writing that file, so it can never answer for you. The dashed line: the next cycle reads it, applies your answer and carries on.
 
 ### Watching it work
 
@@ -289,6 +390,37 @@ Here's the clever bit: because *every* cycle starts from scratch, the question "
 
 *The script running the loop is deliberately stupid. It doesn't understand code, plans, or progress. It runs the AI once, reads back one word, and reacts:*
 
+```mermaid
+flowchart TD
+  R["The Runtime reads one word<br/>after every Iteration"]:::code
+  R -->|CONTINUE| A["run another cycle"]:::ai
+  R -->|DONE| B["stop: proven finished"]:::wk
+  R -->|ESCALATE| C["stop: ask you a decision"]:::warn
+  R -->|DONE_PARTIAL| D["Autonomous only: stop,<br/>see the This run tab"]:::warn
+  R -->|FAILED| E["stop: you repair the environment"]:::bad
+  R -->|SILENCE| F["the AI died: wait and retry,<br/>stop after 3 in a row"]
+  A -.-> R
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*After every cycle the Runtime reads one word and reacts mechanically.*
+
+**In one line:** The script understands no code; one word tells it whether to go on or stop. That is why "stop and ask you" is real, not an AI's promise.
+
+**How to read it.**
+
+- Read top down: every cycle ends with the AI printing exactly one word. The Runtime reads it and goes into exactly one of the six boxes. Here colour means the outcome: green is success, amber needs you, red is broken.
+- The blue `CONTINUE` box is the usual case: run one more cycle, with a brand-new AI process.
+- The two amber boxes need you. `ESCALATE` is a question. `DONE_PARTIAL` (Autonomous mode only) means it did all it could but something blocks "done"; read the This run tab of `FOREMAN.html`.
+- The red `FAILED` box means the environment is broken (no build tool, disk full), not "the task was hard".
+- `SILENCE` is not a word the AI prints: it is the AI dying without printing anything. The Runtime retries by itself and stops only after three in a row.
+
 | Word | Meaning | What the script does |
 |---|---|---|
 | `CONTINUE` | progress saved, more to do | run it again |
@@ -317,6 +449,33 @@ Notice what you *don't* approve: the plan. How to get there is the machine's bus
 Why hide the reasoning? Because the usual way self-review fails isn't sloppiness — it's a **shared wrong assumption**. The mind that made the mistake is the worst possible mind to catch it. So the checker never gets to read the story that contained the mistake.
 → *fresh-context review + the DONE-candidate rule* ([ADR-005](./docs/adr/ADR-005-fresh-context-review-done-candidate.md))
 
+```mermaid
+flowchart LR
+  W["(1) Workers build<br/>one task and one Brief each<br/>at most 6 files of their own"]:::wk
+  V["(2) The Reviewer checks<br/>gets: the diff, tasks, criteria,<br/>project rules, test evidence<br/>never: the Workers' reasoning"]:::chk
+  X["(3) The Verifier decides done<br/>wrote none of the code<br/>re-proves every criterion"]:::chk
+  Z(["(4) DONE"]):::wk
+  W -->|the diff, never the reasoning| V -->|every Phase reviewed| X -->|only the Verifier may say it| Z
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*Three minds: the checker never reads the builder's reasoning.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker.
+
+**In one line:** The best mind to catch a mistake is one that never heard the story that produced it.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. A Worker is an AI that writes code. Each gets one task and one Brief, a hand-over note naming the files it may change and the criteria it must meet. It may write at most 6 files of its own.
+2. The Reviewer is a different AI that starts with a clean context. Green dots are what it gets; the red dot is what it never gets: the Workers' reasoning. Why: the hardest mistake to catch is a wrong assumption the writer and the checker share.
+3. The Verifier is a third AI, in the last cycle. It wrote nothing; it re-runs build, tests and lint and proves every criterion on the checklist.
+4. Only the Verifier may say `DONE`. The AI that wrote the code never declares itself finished.
+
 ### e) A keyring where every key has a note on it
 
 *Every permission carries four things: why, which command, where, and for how long. Most expire by themselves when the job ends. You can always narrow a request — the AI can never widen one.*
@@ -325,6 +484,34 @@ The chain only runs one way: **you → the keyring file → the script that comp
 
 Stated honestly: this is a guardrail against **accidents and drift**, not a wall against a genuinely hostile AI. Matching on command text will always be a little leaky. If you need real containment, run the whole thing in a VM.
 → *capability-based permissions and the trust chain* ([ADR-004](./docs/adr/ADR-004-capability-permission-and-trust-chain.md))
+
+```mermaid
+flowchart LR
+  Y["(1) You<br/>approve or narrow each permission"]:::you
+  K["(2) The keyring file<br/>why, which command, where, how long"]
+  S["(3) run.ps1 compiles it<br/>into a settings file outside the repo,<br/>plus hooks"]:::code
+  A["(4) The AI<br/>can do only what that file allows"]:::ai
+  Y --> K --> S --> A
+  A -. "no way back: the AI can edit none of these" .-x K
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*The trust chain runs one way only.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker. The crossed dashed arrow is a path that is blocked.
+
+**In one line:** Permission flows from you down to the AI, never back up.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. When the AI needs a new permission (run the build, delete a file, reach the internet), it asks you. You approve it, or narrow it (one command, one folder). You cannot accidentally widen it.
+2. Each permission is written into the keyring file with four facts: why, which command, where, for how long. Most expire on their own when the job ends.
+3. Before every cycle, `run.ps1` compiles that file into a Claude Code settings file outside the repository, plus hooks that block commands.
+4. The AI can do only what the settings file allows. The red dashed line: the AI cannot edit the keyring, the script or the settings file; if it could, asking would be theatre. This guards against accidents, not against a hostile AI; for real isolation, run it in a VM.
 
 ### And everything leaves a paper trail
 
@@ -356,6 +543,31 @@ Sections 1–3 explain the idea. This section is the technical reference: which 
 
 ### 4.1 Two processes: a dumb loop, and a fresh mind every cycle
 
+```mermaid
+sequenceDiagram
+  participant R as Runtime: run.ps1, no AI, lives for the whole run
+  participant I as Iteration: claude -p, lives for one cycle
+  Note over R: compile permissions, install hooks<br/>pick the model: Sonnet or Opus
+  R->>I: start one fresh process
+  Note over I: read the repo, remembering nothing<br/>plan, dispatch Workers, build, test, review<br/>one commit
+  Note over R: Watchdog: silent 20 min or past 90 min, end it
+  I-->>R: one status word, then exit
+  Note over R: record telemetry<br/>CONTINUE: start again, anything else: stop
+```
+
+*Two processes taking turns in one cycle.*
+
+**In one line:** The script lives for the whole run but never thinks; the AI thinks but lives for one cycle. The repository is the memory between them.
+
+**How to read it.**
+
+- Grey boxes are the Runtime (`run.ps1`), blue boxes the Iteration (`claude -p`). Read top down, in time order.
+- The arrow pointing right: the Runtime starts a brand-new AI process, with the permissions and model it just chose.
+- The AI starts by reading the repository because it remembers nothing from the last cycle. It ends with one commit and prints exactly one word.
+- While the AI works, the Watchdog watches: silent for 20 minutes or running past 90, and it is ended.
+- The arrow pointing left carries exactly one word back to the Runtime. The dashed line: on `CONTINUE` it goes back to the top with a new process; any other word stops.
+
+
 Foreman is two programs taking turns.
 
 | | The Runtime | The Iteration |
@@ -376,19 +588,76 @@ While it runs, the Runtime's **Watchdog** ends an Iteration that is silent for 2
 
 ### 4.2 The life of a run
 
+```mermaid
+flowchart LR
+  B["(1) Bootstrap<br/>Iteration 1, Opus<br/>reads the PRD, surveys the code,<br/>writes the DoD and the plan"]:::ai
+  Y["(2) You approve the DoD<br/>ESCALATE: the stop that always happens"]:::you
+  P["(3) Phase 1 … N<br/>one Phase per Iteration<br/>returns CONTINUE"]:::wk
+  V["(4) Verifier<br/>a fresh mind, Opus,<br/>re-proves every criterion"]:::chk
+  D(["(5) DONE<br/>or DONE_PARTIAL in Autonomous mode"]):::wk
+  B --> Y --> P --> V --> D
+  V -.->|a gap: filed as a new task| P
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
 ```
-Iteration 1   Bootstrap  read the PRD, survey the code, write DoD + plan   -> ESCALATE  (you approve the DoD)
-Iteration 2   Phase 1    Workers build tasks, one build+test, a review     -> CONTINUE
-Iteration 3   Phase 2    ...                                               -> CONTINUE
-   ...
-Iteration N   Verifier   a fresh mind re-proves every criterion            -> DONE  (or DONE_PARTIAL)
-```
+
+*The life of a run.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker. Solid arrows lead to the next step; dashed arrows go back.
+
+**In one line:** One run is: plan once, build many times, prove once.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. Bootstrap runs once, in the first cycle, on the strong model (Opus): it reads the PRD, surveys the code, writes the checklist and a plan split into Phases.
+2. Then it stops for you to approve the checklist. This is the only stop that always happens, in both modes.
+3. Each later cycle does one Phase: up to three tasks that share no file, one build and test, one review, then `CONTINUE`.
+4. When a cycle writes "every criterion looks met", the next one becomes the Verifier: a fresh AI proves everything again. The dashed line: a gap is filed as a new task and the run goes back to the Phases.
+5. With no gap left it ends `DONE`. In Autonomous mode, if something still blocks it (a task given up on, a check only a person can make), it ends `DONE_PARTIAL`.
 
 - **Bootstrap** happens once, when `.harness/run/` does not exist yet. It writes the Definition of Done, the plan (tasks grouped into Phases) and one file per task, then stops for your approval. This is the only stop that always happens.
 - **A Phase** is up to three tasks whose file lists do not overlap, so their Workers can run side by side. One Iteration runs one Phase.
 - **The Verifier** is an Iteration that starts when the previous one wrote "all criteria look satisfied" (`DONE-candidate`, or `PARTIAL-candidate` in Autonomous mode) into `STATE.md`. It did not write the code, so it re-proves everything.
 
 ### 4.3 One Iteration, step by step
+
+```mermaid
+flowchart TD
+  P["(1) Prepare<br/>recover if the last cycle crashed<br/>read your answers<br/>orient: reads no source code<br/>pick the Phase: up to 3 tasks"]:::ai
+  subgraph WK["(2) Build, side by side"]
+    w1["Worker A"]:::wk
+    w2["Worker B"]:::wk
+    w3["Worker C"]:::wk
+  end
+  SC["Script checks each Worker<br/>wrote only its own files"]:::code
+  T["(3) Check<br/>build and test once,<br/>on the combined result"]:::ai
+  RV["Reviewer reads the diff<br/>with a clean context"]:::chk
+  S["(4) Save<br/>reconcile: tasks, notes, questions<br/>one commit: code and notes<br/>print the status word, exit"]:::ai
+  P --> WK --> SC --> T --> RV --> S
+  T -.->|a failure: back to the Worker whose file it names| WK
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*One Iteration in four stages.* Colour says who acts: amber is you, grey a script, blue the orchestrating AI, green a Worker, violet a checker. Solid arrows lead to the next step; dashed arrows go back.
+
+**In one line:** Every cycle ends in exactly one commit, so the next one always starts from a clean state.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. **Prepare** (the orchestrator): if the last cycle crashed, keep what works or revert to the last commit; read your answers; orient without reading source code, so its context stays small and cheap; pick up to 3 tasks.
+2. **Build**: one Worker per task, A, B and C side by side, because the tasks share no file. Shared files (navigation, manifest) go to a Wiring Worker, alone, before or after. A script checks no Worker wrote outside its own files.
+3. **Check**: one build and test on the combined result, then a fresh Reviewer reads the diff. The dashed line: a failure goes back to the Worker that owns the failing file.
+4. **Save**: turn what was learned into tasks, notes or questions for you; one commit holds the code and the notes together; print the status word and exit.
+
 
 | Step | What happens | Who does it |
 |---|---|---|
@@ -429,6 +698,37 @@ Two tiers, mapped to models in one file, [`.harness/loop/models.json`](./.harnes
 |---|---|---|---|
 | **Fast** | `sonnet` | medium | Routine orchestration; every Worker unless its task is classified Capable |
 | **Capable** | `opus` | medium | Bootstrap (the plan), the Verifier, every Analyst, the Reviewer; Workers whose task needs it |
+
+```mermaid
+flowchart LR
+  O{"Orchestrator:<br/>which cycle?"}
+  O -->|"no .harness/run/ yet: Bootstrap"| Op1["Opus"]:::chk
+  O -->|"STATE.md has a DONE- or PARTIAL-candidate: Verifier"| Op1
+  O -->|otherwise| Sn1["Sonnet"]:::ai
+  W{"Worker:<br/>which task?"}
+  W -->|"classified Capable at planning"| Op2["Opus"]:::chk
+  W -->|"failed once, 3 attempts at most"| Op2
+  W -->|otherwise| Sn2["Sonnet"]:::ai
+  AR["Analyst, Reviewer"] -->|"always: judgement is their job"| Op3["Opus"]:::chk
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*Which model runs, and what decides it.*
+
+**In one line:** The expensive model (Opus) is for judgement: planning, reviewing, proving. The cheaper one (Sonnet) carries out a clear plan.
+
+**How to read it.**
+
+- Read each box top down: the first row that is true decides the model, shown on its right. Violet is Opus, blue is Sonnet.
+- Orchestrator: one process runs one model, so the Runtime picks it before starting, from files in the repository alone.
+- Worker: the model is chosen at planning time, never by the Worker. When a task fails, that task's remaining attempts go to Opus; the next task starts on Sonnet again.
+- Why: on Kanso, the same Phase 1 cost $4.43 in 44 minutes with Workers on Opus, and $1.87 in 12 minutes on Sonnet (table below).
 
 **How the Orchestrator's model is chosen.** One model is fixed for a whole `claude -p` process, so the Runtime chooses it before starting: **Capable** when `.harness/run/` does not exist (Bootstrap) or `STATE.md` records a DONE- or PARTIAL-candidate (Verifier), **Fast** otherwise.
 
@@ -484,6 +784,34 @@ Measured on the Kanso runs:
 What the numbers do not show yet: a full run end to end on these rules, and whether Opus planning pays for itself on a larger requirement. The Opus bootstrap cost $6.36 against $2.18, mostly because it ran three Analysts instead of one.
 
 ### 4.8 The files a run writes
+
+```mermaid
+flowchart LR
+  Y["(1) Yours<br/>the engine may not write them<br/>─────<br/>PRD.md<br/>.harness/run/DECISIONS.md<br/>.harness/knowledge/DOMAIN.md"]:::you
+  R["(2) This run<br/>removed from the branch tip on DONE<br/>─────<br/>.harness/run/: DoD.md, PLAN.md,<br/>TASKS/, STATE.md, RESUME.md,<br/>HISTORY.md, evidence/"]:::ai
+  F["(3) Forever<br/>every later run reads them<br/>─────<br/>.harness/knowledge/<br/>.harness/ISSUES.md<br/>.harness/TELEMETRY.tsv"]:::wk
+  N["(4) Rebuilt, never committed<br/>every cycle or every launch<br/>─────<br/>FOREMAN.html<br/>.harness/org/"]:::code
+  Y ~~~ R ~~~ F ~~~ N
+  classDef you fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef code fill:#E9ECF1,stroke:#6B7380,color:#1B1E24
+  classDef ai fill:#DCEBFF,stroke:#3D7FD9,color:#0E2A52
+  classDef wk fill:#DDF5E7,stroke:#2E9E62,color:#0F3B23
+  classDef chk fill:#ECE3FF,stroke:#7E57D9,color:#2A1659
+  classDef warn fill:#FDF0D6,stroke:#D98C10,color:#3A2600
+  classDef bad fill:#FFE3E0,stroke:#D9534A,color:#4A0F0A
+```
+
+*Where the files live, and for how long.*
+
+**In one line:** Foreman's memory lives in the repository; only two things never reach git.
+
+**How to read it.** The numbers match the numbers in the diagram.
+
+1. **Yours**: the AI is denied writing these. `PRD.md` is your requirement, `DECISIONS.md` your answers, `DOMAIN.md` the domain rules only you may change.
+2. **This run**: one run's working notebook in `.harness/run/`: checklist, plan, tasks, progress, evidence. On `DONE` the final commit removes them from the branch tip; they stay in git history.
+3. **Forever**: what is worth keeping across runs: lessons, known defects, cost figures. Every later run reads them, so each lesson is paid for once.
+4. **Rebuilt, never committed**: `FOREMAN.html` is rebuilt after every cycle; `.harness/org/` is your organisation's Foreman-Knowledge, pinned again at every launch.
+
 
 | File | Written by | Read by | Lives |
 |---|---|---|---|
