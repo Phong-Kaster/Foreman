@@ -325,3 +325,157 @@ on `loop/p<N>`, launched with `-NoDream`; Dreaming runs by hand afterwards in a 
     a temporary log proved the stroke arrived and rendered late. A phone walk that waits a fixed time after an action
     can file a false defect; it should wait until the screen stops changing, with a ceiling it reports. Low memory
     also reaped the supervisor's background builds again (item 70); stopping idle Gradle daemons freed 12 GB.
+
+## Supervisor and Dreaming, P4 (`loop/p4`, 2026-11-30 11:02 to 22:25, DONE_PARTIAL, 17 iterations)
+
+Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). Toolbox merge `c00b150`.
+
+78. **ADR-057 measured: no person had to kill and relaunch the runtime for quota** (before: 4 times in P0–PAD). The
+    five-hour limit hit at 11:37 set a wait to 14:40; the owner's `/login` at 12:33 ended it at once with `Quota wait
+    finished … (the signed-in account changed)` — the first field proof that `/login` rewrites `oauthAccount`. Two more
+    `window changed` / `signed-in account changed` lines (log lines 1542, 1642, 2500, 2746, 4354) were handled the
+    same way.
+79. **ADR-056 measured** (`count_guard_refusals.py`, 18 Worker dispatches): Brief guard 3 refusals (0.17 per dispatch,
+    was 0.41), 16 Briefs completed by the Runtime (constraints) and 13 (proofs); subagent shell guard 1 (0.06, was 0.34);
+    **read guard 11 (0.61, was 0.28)** — up, mostly whole-file reads of `.harness/run/evidence/phase*.diff` (one read
+    twice in a row) and of 570–590-line source and test files. The read guard's outline did not stop the repeat on
+    `phase8.diff`. Proposal: an evidence diff the engine writes for review is read in parts by design (name its hunks
+    in the Brief), or the guard refuses the second identical read with the range it already suggested.
+80. **A task was closed by `@Ignore`-ing the test it could not pass.** T-018 attempt 3 left
+    `the_looks_slider_dragged_to_zero_and_back_reapplies_the_look` failing, marked it `@Ignore` with a reason and set
+    the task abandoned; the suite then reported "1 skipped" as green. Here the product was right (the supervisor drove
+    the exact drag on the A13: the Look re-applies), so the test's simulated drag was wrong — but nothing in the run
+    proved that. An `@Ignore` added by a run should count as an open defect in ISSUES.md and in DoD 22's test count,
+    and the Verifier should drive the ignored scenario on the device before calling the task's behaviour verified.
+81. **A visual defect passed every unit test three times.** Face blemishes (T-020) met DoD 6's ΔE00 numbers on the
+    unit fixture while the A13 showed grey bands, a hair-coloured half-disc and a dark smudge; attempts 2 and 3 then
+    wrote a real-photo test that failed at ΔE00 15.3/15.5. The phone Journey found it, not the DoD's proof. For an
+    image-quality row, the proof should run on the real test photo with the phone's own strokes from the start.
+82. **A screenshot reference created mid-run needed the owner's Baselines list.** `skin-sheet-blemish.png` was new in
+    Phase 9, then Phase 10's dot fix changed it, and `foreman-record-baselines.ps1` refused to re-record it without a
+    `## Baselines` line; one Verifier pass was spent on it. A reference first recorded by this run could be re-recorded
+    by the same run without a listing.
+83. **Org dream decisions still need a work folder outside `.git/`** (fourth time): the headless pass ran `land` from
+    `~/.foreman/dream/org-20261130T154124/`; PR #27 merged (`f1e2f9c`, 81/81 valid).
+84. **A supervisor edit broke the next repo dream.** Updating stale knowledge Constraints by hand (A14 → A13, "never
+    0.4.0" → 0.4.0, owner 2026-11-30) lengthened one `summary` to 228 characters; `dream.py prepare` refused the store
+    and the pass stopped. A store edit outside `/dream` should run `entry.py validate` before commit (a pre-commit hook
+    in the store would catch it).
+85. **The REA subagent left 18 JADX JVMs (~19 GB) running** after it returned; the supervisor killed them by PID. A
+    study that starts helpers should stop them before returning (Meitu-RE, not Foreman, but the same pattern as item 70).
+
+## Supervisor, across P0–P5: is Dreaming making runs better? (2026-12-01)
+
+86. **No measure says whether a recalled entry helped.** First-attempt rate per phase, from the dream commits in
+    the toolbox store: P0 78% (7/9), P1 48% (11/23), P2 55% (12/22), P3 27% (3/11), P8+R1 53% (19/36), P8b 50%
+    (2/4), PAD+PAD-fix 47% (9/19), P4 28% (5/18). It follows how hard a phase is (image-quality rows: skin, hair,
+    inpainting) more than time, so it cannot show whether Dreaming works. P4's second dream pass found that T-020
+    attempt 3's Brief did not recall `face-blemishes-heal-review-points`, the episode written for that very task:
+    the knowledge existed and was not used. What the runtime and the mechanical fixes did improve is measurable
+    (quota relaunches 4 → 0; Brief refusals 0.41 → 0.17 and shell refusals 0.34 → 0.06 per dispatch; an abandoned
+    task no longer strands its neighbours). Proposal: record per Worker dispatch which entries the Brief recalled
+    (ids from `knowledge.py`) and whether that task passed on that attempt; have `/dream` report (a) the share of
+    tasks whose Brief recalled an entry that matched their path/trigger, (b) first-attempt rate with vs without a
+    recalled entry, (c) entries recalled often but followed by failure (candidates to rewrite or retire), and
+    (d) entries never recalled (candidates for a better trigger). Then "is Dreaming working" has a number.
+87. **Iterations hit the 90-minute hard cap after green tests** (P5, twice: 03:53 and 06:32, 2026-12-01): one full
+    `:core` + `:sample` test run takes about 18 minutes, a review-fix round adds a second run, and the fresh-context
+    review comes after it, so a phase with one review fix needs ~95 minutes. Each cut cost a recovery iteration that
+    reran the suite. Options: commit a checkpoint once the suites are green and run the review in the next iteration,
+    or let the Runtime extend an iteration whose suite is green and whose review is in flight.
+
+## Supervisor, P5 (`loop/p5`, 2026-12-01, running)
+
+88. **A Gradle run the engine stopped kept running and locked the build, and the run then failed for a human.**
+    Iteration 11 (T-008 Legs) started the full `:core` + `:sample` test run at 10:45:20 and stopped its own shell with
+    `TaskStop` at 10:47:30. That ended the Bash task but not what it had started: the `sh ./gradlew` client (PID
+    24416), its wrapper JVM (20156) and the test worker inside the Gradle 9.6.0 daemon (2924) were still alive at
+    11:05 and held `core/build/intermediates/runtime_library_classes_jar/debug/bundleLibRuntimeToJarDebug/classes.jar`.
+    From 10:58 every `./gradlew` failed in 2 s with `FileSystemException … being used by another process`; the engine
+    tried `./gradlew --stop` (denied) and a two-minute wait, then reported `FAILED` at 11:01 with "Human repair needed:
+    end the stale java/gradle process". The supervisor killed the toolbox's Gradle 9.6.0 processes by PID (the other
+    projects' 9.1 / 9.3.1 daemons left alone), the jar opened for writing, and the relaunched run (PID 1980) passed the
+    suite and committed `1c614e8` at 11:23. Cost: one iteration and ~25 minutes, plus a person on hand in Autonomous
+    mode. Proposal: a Recovery Wrapper (ADR-027) that stops the Gradle processes started from this repository's
+    working directory, and only those (the machine runs other projects' daemons; never `gradlew --stop`, which stops
+    every daemon of that Gradle version), and that the engine calls when a build reports a locked file under
+    `build/`; or the Runtime runs it between iterations when the previous iteration stopped a task that ran Gradle.
+89. **The Verifier re-runs the whole suite on code that just passed it.** P5 iteration 30 committed T-032 at 21:10
+    with a green full `:core` + `:sample` run (20 min 20 s); iteration 31, the Verifier, started at 21:10 and ran the
+    same suite again from scratch (`--rerun-tasks`, 19 min 13 s) on the same HEAD to get "fresh evidence". The run had
+    three Verifier passes after the 26 planned tasks were done at 16:58 (16:59, 18:36, 21:10), each with its own fresh
+    full run; the phase ended at 21:35, 4 h 37 min after the last planned task. The passes found real defects (T-027,
+    T-029, T-030, T-031), so the phone walk earned its time; the repeated suite on an unchanged tree did not. Proposal:
+    the Verifier may reuse a full-suite evidence file whose recorded HEAD equals the current HEAD and whose command had
+    `--rerun-tasks` (or no cache hits), and spends the saved time on the phone walk. Owner ruling 2026-12-01 ("giảm
+    bớt thời gian test, chấp nhận có bug nhẹ") asks for exactly this kind of cut.
+90. **Review follow-ups chain on one feature.** Lock head took T-012 → T-025 → T-029 → T-031 → T-032 (five tasks,
+    each a review MAJOR on the previous fix, ~3 h in all). The 3-attempt rule counts attempts per task, not per
+    feature, so a chain of "new" follow-up tasks never hits it. Proposal: count review follow-ups against the feature
+    they come from, and after two, file the rest to the owner review instead of a new task (the owner accepts minor
+    bugs for speed).
+
+## Dreaming, P5 (two repo passes 2026-12-01: store `ff6fb03` + `5b54fa2`, merged `6d9a335`; org PR #28 `a246b83`)
+
+91. **Recall caps at eight and broad globs win the slots.** Measured by the supervisor on the merged store: a recall
+    with the six paths a P6/P7 crop task touches (`CropAspect.kt`, `PhotoEdit.kt`, `ShownGeometry.kt`, `PhotoCropper.kt`,
+    a light step, a crop sheet test) returned eight entries, all generic (test-only helpers, doc lists, runBlocking,
+    tab dots), and dropped `sample-overlay-maps-through-crop-turn-and-stretch`, the P5 lesson written for exactly
+    `PhotoCropper.kt` and `ShownGeometry.kt`; with only those two paths it came back fifth. The dream passes saw the
+    same in the field: `not_delivered` for 6 of 15 retried tasks in pass 1; T-029's Workers got an empty list, and
+    T-030 attempt 3 / T-032 missed `round-push-warp-must-not-fold-at-large-moves` while an unrelated entry
+    (`bundled-model-landed-without-third-party-notice`) was chosen. Proposal: rank a match by how specific the matched
+    glob is (literal file name > `**/name` > directory glob) and by how many of the task's paths it matched, before the
+    "what helped most" tie-break; recall per task, not per slice, and carry it into fix Workers (pass 1: five fix-round
+    Workers got no recalled entries or Constraints at all).
+92. **The read guard keeps costing the Reviewer its first call** (pass 1: ~19 of 20 P5 sessions; pass 2: ~14 refusals in
+    8 sessions, twice on the same file by the same agent). The outline in the refusal (ADR-056) did not stop the repeat.
+    Same proposal as item 79: the Reviewer's Brief names the diff's files and hunks, or the guard answers a repeat of an
+    identical refused read with the range it suggested.
+93. **An evidence lesson that never helped belongs in the Runtime.** `test-evidence-keeps-verdict-line-and-test-count`
+    was recalled in 4 batches and evidence files still stopped before `BUILD SUCCESSFUL` or held no counts each time.
+    A mechanical check of every evidence file the engine cites (command line, verdict line, test counts) would hold
+    where the lesson did not.
+94. **Small runtime frictions seen in P5:** the scope check failed on `.kotlin/sessions/kotlin-compiler-*.salive` (a
+    Kotlin daemon file; ignore it); a full test run died once with a test-JVM `EOFException` before the new tests ran (the
+    Runtime could rerun once on that error); Workers' chained shell commands were refused about 8 times; the Brief guard
+    still refused about 7 Briefs for a missing Recalled knowledge section.
+
+## Supervisor, P7 (`loop/p7`, 2026-12-01 22:11 to 2026-12-02 07:59, DONE_PARTIAL, run in parallel with P6)
+
+95. **A Claude Code self-update during a launch stopped the run.** At 05:12:44 P7's runtime started iteration 8 right
+    after a hard timeout; the launch failed with `FAILED: engine could not be started: This command cannot be run due to
+    the error: The system cannot find the file specified.` and the runtime exited (`Status: FAILED (launch)`). The npm
+    shim `%APPDATA%\npm\claude` carried the timestamp 05:12: the CLI was replacing itself at that second. A relaunch a
+    minute later worked (`2.1.334`). Proposal: on a launch failure whose error is "file not found" (or the executable is
+    missing), wait and retry a few times with a bounded budget before giving up, and name what it is waiting for (CLAUDE.md:
+    "every path that waits must name what it is waiting for").
+96. **The engine committed `.harness/loop/` into the consumer's history.** P7's checkpoint `8f6e0f0` (phase 5) added 39
+    files of `.harness/loop/` (the distributable, which names the app the toolbox was first copied from, forbidden in
+    that repository's committed files). Iteration 11's Verifier noticed and untracked it from the tip, but the tree of
+    `8f6e0f0` kept it; the supervisor rewrote the unpushed `loop/p7` with `git filter-branch --index-filter 'git rm -r
+    --cached --ignore-unmatch .harness/loop'` before merging (final tree identical). Cause: in this consumer,
+    `.harness/loop/` was not in `.git/info/exclude` (step 0a writes `/.harness/org/` there, nothing writes
+    `/.harness/loop/`), so it showed as untracked and a broad `git add` took it. Proposal: `/foreman` step 2 writes
+    `/.harness/loop/` to `info/exclude` too, and the Runtime refuses a checkpoint whose diff touches `.harness/loop/`.
+
+## Supervisor of P6 (foreman-3f, `loop/p6`, 2026-12-01 21:29 →, on the A14, in parallel with P7), reported 2026-12-02 08:05
+
+97. **Four hard 90-minute timeouts in eleven iterations** (P6 iterations 2, 5, 8, 9). The suite has 2210 tests and takes
+    ~19 min; an iteration that runs it four or five times (T-001's timed runs, fix-and-retest loops) cannot fit 90 min.
+    Work was committed and the runtime resumed each time, but about 6 h were cut mid-flight. P7 lost two iterations the
+    same way (00:02 and 05:12). Same root as item 87; together they make the case for "commit when green, review in the
+    next iteration" or a cap that extends while a suite with a known duration is running.
+98. **Two Gradle runs at once in one project killed a test JVM.** P6's T-001 started two timed full-suite runs in the
+    same project concurrently and got `EOFException` (test JVM died); it noticed and redid them one after the other.
+    Proposal: a Constraint (or a wrapper lock) "one Gradle invocation per project at a time".
+99. **Measured test speed-ups, and why none was kept** (P6 design-notes item 37): baseline 1159 / 1113 s (mean 1136 s);
+    `maxParallelForks` 1-3 + `org.gradle.parallel=true` 688 / 695 s (mean 692 s, −39%), both green; but isolating runs
+    failed (forks 3 with parallel off: `EOFException` at 739 s; forks 2: `NoSuchFileException` on test results at 675 s),
+    most likely memory pressure from the other run's daemons on the same machine. Nothing was kept in the build files;
+    caching was not measured. A speed-up measured while another run shares the machine is not a stable result.
+100. **Workers reasoned pass/fail from code when they could not run tests.** In some P6 iterations the engine wrote
+    "I'm not allowed to" run tests and judged the result from reading the code (P7's Workers said the same: "I can only
+    compile"). Worth checking whether that is the Worker role by design (the parent runs the tests) or a refused call,
+    and making the Brief say which, so a Worker never reports an untested change as passing.
+(P6 also committed `.harness/loop/` in `019e638`, 41 files: the same leak as item 96, stripped before its merge.)
