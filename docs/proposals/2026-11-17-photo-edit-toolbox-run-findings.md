@@ -1,5 +1,7 @@
 # Findings from the Photo-Edit-Toolbox roadmap runs (P0–P9), kept for later
 
+**Ranked to-fix list (items 78–100):** [`2026-12-02-foreman-fixes-by-severity.md`](./2026-12-02-foreman-fixes-by-severity.md).
+
 **Status:** collected 2026-11-17 to 2026-11-26 while Foreman was frozen for the roadmap (owner, 2026-11-17:
 "không cần sửa foreman bây giờ nhưng hãy lưu lại các góp ý"), merged into `main` on 2026-11-27. Each entry names
 where it was seen; an entry earns a change only once reproduced (the Ratchet). Entries acted on carry a bold
