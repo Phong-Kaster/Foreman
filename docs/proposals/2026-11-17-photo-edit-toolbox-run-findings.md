@@ -458,3 +458,24 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     `.harness/loop/` was not in `.git/info/exclude` (step 0a writes `/.harness/org/` there, nothing writes
     `/.harness/loop/`), so it showed as untracked and a broad `git add` took it. Proposal: `/foreman` step 2 writes
     `/.harness/loop/` to `info/exclude` too, and the Runtime refuses a checkpoint whose diff touches `.harness/loop/`.
+
+## Supervisor of P6 (foreman-3f, `loop/p6`, 2026-12-01 21:29 →, on the A14, in parallel with P7), reported 2026-12-02 08:05
+
+97. **Four hard 90-minute timeouts in eleven iterations** (P6 iterations 2, 5, 8, 9). The suite has 2210 tests and takes
+    ~19 min; an iteration that runs it four or five times (T-001's timed runs, fix-and-retest loops) cannot fit 90 min.
+    Work was committed and the runtime resumed each time, but about 6 h were cut mid-flight. P7 lost two iterations the
+    same way (00:02 and 05:12). Same root as item 87; together they make the case for "commit when green, review in the
+    next iteration" or a cap that extends while a suite with a known duration is running.
+98. **Two Gradle runs at once in one project killed a test JVM.** P6's T-001 started two timed full-suite runs in the
+    same project concurrently and got `EOFException` (test JVM died); it noticed and redid them one after the other.
+    Proposal: a Constraint (or a wrapper lock) "one Gradle invocation per project at a time".
+99. **Measured test speed-ups, and why none was kept** (P6 design-notes item 37): baseline 1159 / 1113 s (mean 1136 s);
+    `maxParallelForks` 1-3 + `org.gradle.parallel=true` 688 / 695 s (mean 692 s, −39%), both green; but isolating runs
+    failed (forks 3 with parallel off: `EOFException` at 739 s; forks 2: `NoSuchFileException` on test results at 675 s),
+    most likely memory pressure from the other run's daemons on the same machine. Nothing was kept in the build files;
+    caching was not measured. A speed-up measured while another run shares the machine is not a stable result.
+100. **Workers reasoned pass/fail from code when they could not run tests.** In some P6 iterations the engine wrote
+    "I'm not allowed to" run tests and judged the result from reading the code (P7's Workers said the same: "I can only
+    compile"). Worth checking whether that is the Worker role by design (the parent runs the tests) or a refused call,
+    and making the Brief say which, so a Worker never reports an untested change as passing.
+(P6 also committed `.harness/loop/` in `019e638`, 41 files: the same leak as item 96, stripped before its merge.)
