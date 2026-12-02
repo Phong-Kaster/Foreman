@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status · Foreman</title>
+<meta name="description" content="You say what you want. A robot builds it while you go do something else. You check the result at the end.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%96%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/guide.css">
+<script>(function(){var l='vi';try{var s=localStorage.getItem('foreman-guide-lang');if(s==='vi'||s==='en')l=s;else if((navigator.language||'').toLowerCase().indexOf('vi')!==0)l='en';}catch(e){}document.documentElement.setAttribute('data-ui-lang',l);document.documentElement.setAttribute('lang',l);})();</script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#7DB5FF" fill-opacity=".14" stroke="#7DB5FF" stroke-opacity=".55"/><path d="M7 16.5V7.5h10M7 12h7" stroke="#7DB5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Foreman</a>
+    <div class="topbar-actions">
+      <select id="lang-select" aria-label="Ngôn ngữ / Language">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">English</option>
+      </select>
+      <a class="gh-link" href="https://github.com/Phong-Kaster/Foreman" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <span class="gh-text">GitHub</span>
+      </a>
+      <button class="iconbtn menu-toggle" id="menu-toggle" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Guide"><nav class="booknav" id="booknav"></nav></aside>
+
+  <main class="content" id="content">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Foreman</a><span class="sep" aria-hidden="true"></span><span data-lang="vi">Trạng thái</span><span data-lang="en">Status</span></nav>
+    <header class="doc-head"><h1><span data-lang="vi">Trạng thái</span><span data-lang="en">Status</span></h1></header>
+    <section class="sec" id="status">
+
+      <p class="reveal" data-lang="vi"><strong>V1 hoạt động trên dự án thật, đã kiểm chứng hai lần:</strong></p>
+      <p class="reveal" data-lang="en"><strong>V1 works on real projects, validated twice:</strong></p>
+
+      <div class="card reveal">
+        <div class="status-item">
+          <span class="status-badge done" data-lang="vi">Đã xác nhận</span><span class="status-badge done" data-lang="en">Validated</span>
+          <div>
+            <p data-lang="vi"><strong>Một dự án tiêu thụ thật</strong> (Android Jetpack Compose, 2026-07-08, cài thủ công). Mọi hợp đồng đều kích hoạt đúng — kể cả việc engine từ chối tự tuyên bố công việc của chính nó đã xong và nhường lại cho một verifier sạch, không cần nhắc.</p>
+            <p data-lang="en"><strong>A real consumer project</strong> (Android Jetpack Compose, 2026-07-08, manual install). Every contract fired correctly — including the engine refusing to declare its own work finished and deferring to a clean verifier, unprompted.</p>
+          </div>
+        </div>
+        <div class="status-item">
+          <span class="status-badge done" data-lang="vi">Đã xác nhận</span><span class="status-badge done" data-lang="en">Validated</span>
+          <div>
+            <p data-lang="vi"><strong>Đóng gói skill, đầu tới cuối</strong> (repo scratch, 2026-07-15). Cài → chạy → stream trực tiếp → hai câu hỏi thật được trả lời trong chat → <code>DONE</code> → tóm tắt, không cần mở một file nào bằng tay. Tìm và sửa một lỗi thật trên đường đi: skill cần <code>disable-model-invocation: true</code>, nếu không một engine lồng bên trong cùng repo có thể tự kích hoạt launcher của chính nó.</p>
+            <p data-lang="en"><strong>Skill packaging, end to end</strong> (scratch repo, 2026-07-15). Install → run → live streaming → two real questions answered in chat → <code>DONE</code> → summary, without opening a single file by hand. Found and fixed one real bug on the way: the skill needed <code>disable-model-invocation: true</code>, or a nested engine run in the same repo could trigger the launcher on itself.</p>
+          </div>
+        </div>
+      </div>
+
+      <p class="reveal" data-lang="vi" style="margin-top:26px"><strong>Những góc cạnh thô đã biết, đang được xử lý:</strong></p>
+      <p class="reveal" data-lang="en" style="margin-top:26px"><strong>Known rough edges, being worked on:</strong></p>
+
+      <div class="card reveal">
+        <div class="status-item">
+          <span class="status-badge wip" data-lang="vi">Đang xử lý</span><span class="status-badge wip" data-lang="en">In progress</span>
+          <p data-lang="vi">Lệnh shell hợp thành (compound) có thể bị từ chối dù lệnh gốc đã được duyệt (ví dụ <code>cd X && node …</code>). Engine đã lách qua cả hai lần gặp phải, nhưng tốn một lượt retry — định dạng quyền cần được siết chặt lại.</p>
+          <p data-lang="en">Compound shell commands can be denied even when the base command is approved (e.g. <code>cd X && node …</code>). The engine worked around it both times it happened, but it costs a retry — the permission format needs tightening.</p>
+        </div>
+        <div class="status-item">
+          <span class="status-badge wip" data-lang="vi">Chưa đo</span><span class="status-badge wip" data-lang="en">Unmeasured</span>
+          <p data-lang="vi">Chi phí cố định tính theo Phase, không theo task: nhiều task dùng chung một lần build, một lần chạy test và một lần review, nên chia việc nhỏ không còn phải trả overhead cho từng task. Chưa đo trên một yêu cầu rất nhỏ, nơi bootstrap cộng Verifier vẫn có thể tốn hơn một phiên chat thông thường (xem Khi nào KHÔNG nên dùng).</p>
+          <p data-lang="en">Plan granularity is per Phase, not per task: several tasks share one build, one test run and one review, so splitting work finely no longer pays the overhead once per task. Not yet measured on a very small requirement, where bootstrap plus the Verifier may still cost more than a normal chat session (see When <em>not</em> to use it).</p>
+        </div>
+        <div class="status-item">
+          <span class="status-badge done" data-lang="vi">Đã sửa</span><span class="status-badge done" data-lang="en">Fixed</span>
+          <p data-lang="vi">Một log file-lock từng giết chết cả một lần chạy. Ghi log giờ ở chế độ shared và fail-silent, và chỉ một loop được chạy mỗi repo. Observability không bao giờ được phép giết execution.</p>
+          <p data-lang="en">A log file-lock once killed an entire run. Log writes are now shared-mode and fail-silent, and only one loop may run per repository. Observability must never be able to kill execution.</p>
+        </div>
+        <div class="status-item">
+          <span class="status-badge wip" data-lang="vi">Thẩm mỹ</span><span class="status-badge wip" data-lang="en">Cosmetic</span>
+          <p data-lang="vi">Bộ đếm chu kỳ của engine và của script lệch nhau khi trên nhánh của run có một commit không phải iteration (skill tự cập nhật giữa chừng, hoặc một commit làm tay). Script đếm mọi commit kể từ khi DoD được viết, và ngân sách iteration dùng chính con số này; còn engine chỉ đánh số các iteration của nó trong HISTORY.md.</p>
+          <p data-lang="en">The engine's and the script's cycle counters disagree when a commit that is not an iteration lands on the run's branch (a skill update during a run, or a commit by hand). The script counts every commit since the DoD was written, which is what the iteration budget uses; the engine numbers only its own iterations in HISTORY.md.</p>
+        </div>
+        <div class="status-item">
+          <span class="status-badge wip" data-lang="vi">Phạm vi</span><span class="status-badge wip" data-lang="en">Scope</span>
+          <p data-lang="vi">Khả năng chuyển sang các AI CLI khác (Codex, Gemini) được gói gọn trong một bề mặt adapter duy nhất bên trong <code>run.ps1</code> — xem <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-006-engine-adapter-boundary.md" target="_blank" rel="noopener">ADR-006</a>.</p>
+          <p data-lang="en">Portability to other AI CLIs (Codex, Gemini) is confined to a single adapter surface inside <code>run.ps1</code> — see <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/adr/ADR-006-engine-adapter-boundary.md" target="_blank" rel="noopener">ADR-006</a>.</p>
+        </div>
+      </div>
+
+      <p class="reveal" style="margin-top:22px" data-lang="vi">Repo này cố tình giữ nhỏ. Cấu trúc mới phải kiếm được chỗ đứng của nó qua việc dùng thật, không phải sự phức tạp dự đoán trước. Mọi thứ cố tình bị hoãn lại — và điều gì sẽ khiến phải xem lại — được liệt kê trong <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md §12</a>.</p>
+      <p class="reveal" style="margin-top:22px" data-lang="en">This repo stays deliberately small. New structure has to earn its place through real use, not anticipated complexity. Everything deliberately postponed — and what would make us revisit it — is listed in <a href="https://github.com/Phong-Kaster/Foreman/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md §12</a>.</p>
+    </section>
+
+    <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+
+    <footer class="pagefoot">
+      <p data-lang="vi">Trang này là một bản trình bày song song của <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README vẫn là file được GitHub render ở trang chủ repo và không đổi vai trò. Theo quy ước, mỗi khi README.md đổi, trang này cũng được cập nhật theo trong cùng một lần thay đổi.</p>
+      <p data-lang="en">This page is a parallel presentation of <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README stays the file GitHub renders on the repo's home page and does not change role. By convention, whenever README.md changes, this page is updated alongside it in the same change.</p>
+      <p class="sync">Foreman © 2026 — <span data-lang="vi">đồng bộ lần cuối với README ngày 02-12-2026.</span><span data-lang="en">last synced with README on 2026-12-02.</span></p>
+    </footer>
+  </main>
+
+  <aside class="toc" id="toc" aria-label="On this page"></aside>
+</div>
+
+<script src="assets/guide.js"></script>
+</body>
+</html>

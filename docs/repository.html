@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's in this repo · Foreman</title>
+<meta name="description" content="You say what you want. A robot builds it while you go do something else. You check the result at the end.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%96%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/guide.css">
+<script>(function(){var l='vi';try{var s=localStorage.getItem('foreman-guide-lang');if(s==='vi'||s==='en')l=s;else if((navigator.language||'').toLowerCase().indexOf('vi')!==0)l='en';}catch(e){}document.documentElement.setAttribute('data-ui-lang',l);document.documentElement.setAttribute('lang',l);})();</script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#7DB5FF" fill-opacity=".14" stroke="#7DB5FF" stroke-opacity=".55"/><path d="M7 16.5V7.5h10M7 12h7" stroke="#7DB5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Foreman</a>
+    <div class="topbar-actions">
+      <select id="lang-select" aria-label="Ngôn ngữ / Language">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">English</option>
+      </select>
+      <a class="gh-link" href="https://github.com/Phong-Kaster/Foreman" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <span class="gh-text">GitHub</span>
+      </a>
+      <button class="iconbtn menu-toggle" id="menu-toggle" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Guide"><nav class="booknav" id="booknav"></nav></aside>
+
+  <main class="content" id="content">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Foreman</a><span class="sep" aria-hidden="true"></span><span data-lang="vi">Nội dung repo</span><span data-lang="en">What's in this repo</span></nav>
+    <header class="doc-head"><h1><span data-lang="vi">Nội dung repo này</span><span data-lang="en">What's in this repo</span></h1></header>
+    <section class="sec" id="repo-structure">
+      <h2 class="reveal" data-lang="vi">Cấu trúc repo Foreman</h2>
+      <h2 class="reveal" data-lang="en">Foreman's own structure</h2>
+
+      <pre class="reveal treeblock"><code>Foreman/
+├── skills/engineering/foreman/       ← <span data-lang="vi">SKILL — thứ installer cài vào</span><span data-lang="en">THE SKILL — what the installer installs</span>
+│   ├── SKILL.md                      <span data-lang="vi">chỉ dẫn riêng của skill</span><span data-lang="en">the skill's own instructions</span>
+│   ├── ENGINE.md                     <span data-lang="vi">hợp đồng vận hành của AI</span><span data-lang="en">the AI's operating contract</span>
+│   ├── POLICIES.md                   <span data-lang="vi">chính sách kỹ thuật (retry, review, bằng chứng, tier model)</span><span data-lang="en">engineering policy (retries, reviews, evidence, model tiers)</span>
+│   ├── models.json                   <span data-lang="vi">mỗi tier chạy model nào (Fast = sonnet, Capable = opus)</span><span data-lang="en">which model each tier runs (Fast = sonnet, Capable = opus)</span>
+│   ├── agents/                       <span data-lang="vi">các vai người phụ: worker, reviewer, analyst</span><span data-lang="en">the helper roles: worker, reviewer, analyst</span>
+│   ├── bin/                          <span data-lang="vi">các script wrapper và guard (compile, scope, device, push, ...)</span><span data-lang="en">the wrapper and guard scripts (compile, scope, device, push, ...)</span>
+│   ├── capabilities/baseline.json    <span data-lang="vi">chùm chìa khoá khởi điểm — chỉ những thứ an toàn</span><span data-lang="en">the starter keyring — safe stuff only</span>
+│   ├── dependencies.json             <span data-lang="vi">những gì Foreman cài, cho chính nó và cho repo của bạn</span><span data-lang="en">what Foreman installs, for itself and for your repo</span>
+│   ├── packs/                        <span data-lang="vi">kiến thức theo nền tảng đi kèm runtime (Roborazzi)</span><span data-lang="en">stack knowledge that ships with the runtime (Roborazzi)</span>
+│   ├── templates/                    <span data-lang="vi">bản thiết kế cho .harness/run/, .harness/knowledge/ và FOREMAN.html</span><span data-lang="en">blueprints for .harness/run/, .harness/knowledge/ and FOREMAN.html</span>
+│   └── scripts/run.ps1               <span data-lang="vi">script chạy loop</span><span data-lang="en">the loop script</span>
+│
+├── skills/knowledge/                 ← <span data-lang="vi">STACK PACK TUỲ CHỌN — kiến thức nền tảng, do người curate,</span><span data-lang="en">OPT-IN STACK PACKS — platform knowledge, human-curated,</span>
+│   ├── android/compose-visual-testing/  <span data-lang="vi">không bao giờ tự động promote vào .harness/loop/ (ADR-019)</span><span data-lang="en">never auto-promoted into .harness/loop/ (ADR-019)</span>
+│   ├── android/device-verification/   <span data-lang="vi">điều khiển điện thoại hoặc emulator cho Verifier</span><span data-lang="en">driving a phone or emulator for the Verifier</span>
+│   └── general/library-docs/          <span data-lang="vi">tài liệu thư viện mới nhất qua Context7, dùng khi build hỏng (ADR-032)</span><span data-lang="en">current library docs via Context7, used when a build fails (ADR-032)</span>
+│       <span data-lang="vi">(một thư mục con cho mỗi nền tảng; hiện có android/ và general/)</span><span data-lang="en">(one subfolder per platform; today android/ and general/)</span>
+│
+├── .harness/loop/                    ← <span data-lang="vi">Y HỆT, độc lập — cho cài đặt thủ công</span><span data-lang="en">THE SAME THING, standalone — for manual installs</span>
+├── tests/                            ← <span data-lang="vi">Pester test cho run.ps1, chạy bằng một `claude` giả</span><span data-lang="en">Pester tests for run.ps1, driven by a fake `claude` stub</span>
+├── docs/
+│   ├── index.html                    <span data-lang="vi">chính trang này, dưới dạng site song ngữ (GitHub Pages)</span><span data-lang="en">the same page as a bilingual site (GitHub Pages)</span>
+│   ├── architecture.md               <span data-lang="vi">thiết kế đầy đủ</span><span data-lang="en">the complete design</span>
+│   ├── consumer-guide.md             <span data-lang="vi">sổ tay vận hành cài đặt thủ công</span><span data-lang="en">manual-install operating manual</span>
+│   ├── field-trial-*.md              <span data-lang="vi">những gì các lần chạy thật cho thấy</span><span data-lang="en">what real runs showed</span>
+│   └── adr/                          <span data-lang="vi">vì sao mỗi quyết định lớn được đưa ra</span><span data-lang="en">why each big decision was made</span>
+├── CONTEXT.md                        <span data-lang="vi">glossary</span><span data-lang="en">the glossary</span>
+└── README.md                         <span data-lang="vi">chính file này</span><span data-lang="en">this file</span></code></pre>
+    </section>
+    <section class="sec" id="your-repo">
+      <h2 class="reveal" data-lang="vi">Những gì xuất hiện trong repo <em>của bạn</em> khi dùng nó</h2>
+      <h2 class="reveal" data-lang="en">What appears in <em>your</em> repo when you use it</h2>
+
+      <pre class="reveal treeblock"><code>your-repo/
+├── .claude/skills/foreman/   ← <span data-lang="vi">skill đã cài</span><span data-lang="en">the installed skill</span>
+├── .claude/skills/&lt;name&gt;/    ← <span data-lang="vi">các skill mặc định của Foreman (của Matt Pocock), làm mới mỗi lần /foreman</span><span data-lang="en">Foreman's default skills (Matt Pocock's), refreshed on every /foreman</span>
+├── .harness/loop/            ← <span data-lang="vi">runtime, làm mới mỗi lần /foreman</span><span data-lang="en">the runtime, refreshed on every /foreman</span>
+├── PRD.md                    ← <span data-lang="vi">của bạn. điều bạn muốn.</span><span data-lang="en">yours. what you want.</span>
+├── FOREMAN.html              ← <span data-lang="vi">trang duy nhất bạn đọc: việc cần bạn, mọi</span><span data-lang="en">the one page you read: what needs you, every</span>
+│                               <span data-lang="vi">checklist, lần chạy này, gợi ý. Runtime dựng lại</span><span data-lang="en">checklist, this run, suggestions. Rebuilt by the</span>
+│                               <span data-lang="vi">sau mỗi vòng; không bao giờ được commit.</span><span data-lang="en">runtime after every cycle; never committed.</span>
+└── .harness/
+    ├── run/                  ← <span data-lang="vi">ghi chú làm việc của robot cho lần chạy này. Bị xoá khỏi</span><span data-lang="en">the robot's working notes for this run. Removed from</span>
+    │                           <span data-lang="vi">đầu nhánh khi lần chạy kết thúc DONE; được giữ lại sau</span><span data-lang="en">the branch tip when the run finishes DONE; kept after</span>
+    │                           <span data-lang="vi">DONE_PARTIAL để bạn đọc được báo cáo.</span><span data-lang="en">DONE_PARTIAL so the report can be read.</span>
+    ├── knowledge/            ← <span data-lang="vi">sống sót qua mọi lần chạy:</span><span data-lang="en">survives every run:</span>
+    │   ├── PROJECT.md        ← <span data-lang="vi">những gì nó học về repo của bạn: các Constraint, lệnh</span><span data-lang="en">what it learned about your repo: Constraints, verified</span>
+    │   │                       <span data-lang="vi">build/test đã kiểm chứng, và mục lục của reference/.</span><span data-lang="en">build/test commands, and an index of reference/.</span>
+    │   ├── reference/        ← <span data-lang="vi">mỗi topic một file (quy ước, thông tin môi trường),</span><span data-lang="en">one file per topic (conventions, environment facts),</span>
+    │   │                       <span data-lang="vi">đọc theo từng phần.</span><span data-lang="en">read in parts.</span>
+    │   ├── DOMAIN.md         ← <span data-lang="vi">quy tắc và công thức của domain bạn. Tuỳ chọn. Chỉ BẠN</span><span data-lang="en">your domain rules and formulas. Optional. Only YOU</span>
+    │   │                       <span data-lang="vi">được ghi nó. THỰC THI nó; nó thắng code.</span><span data-lang="en">write it. IMPLEMENT it; it beats the code.</span>
+    │   ├── lessons/ episodes/ ← <span data-lang="vi">các Knowledge Entry, khi Dreaming đã chuyển</span><span data-lang="en">Knowledge Entries, once Dreaming has moved your</span>
+    │   │   solutions/          <span data-lang="vi">Knowledge của bạn sang đó; khi ấy PROJECT.md được sinh ra.</span><span data-lang="en">Knowledge into them; PROJECT.md is then generated.</span>
+    │   └── capabilities.json ← <span data-lang="vi">các quyền bạn đã duyệt cho repo này.</span><span data-lang="en">permissions you approved for this repository.</span>
+    ├── org/                  ← <span data-lang="vi">Foreman-Knowledge ở commit /foreman đã ghim:</span><span data-lang="en">Foreman-Knowledge at the commit /foreman pinned:</span>
+    │                           <span data-lang="vi">các entry của tổ chức bạn và knowledge.py.</span><span data-lang="en">your organisation's entries and knowledge.py.</span>
+    │                           <span data-lang="vi">Thay mới mỗi lần khởi động; không bao giờ commit.</span><span data-lang="en">Replaced every launch; never committed.</span>
+    ├── ISSUES.md             ← <span data-lang="vi">Issues Report: task bị bỏ, quyết định còn mở,</span><span data-lang="en">the Issues Report: abandoned tasks, open decisions,</span>
+    │                           <span data-lang="vi">bước kiểm chờ một người. Viết lại mỗi chu kỳ.</span><span data-lang="en">checks awaiting a person. Rewritten every cycle.</span>
+    ├── SUGGESTIONS.md        ← <span data-lang="vi">bài học nó nghĩ nên đưa vào chính Foreman.</span><span data-lang="en">lessons it thinks belong in Foreman itself.</span>
+    ├── TELEMETRY.tsv         ← <span data-lang="vi">mỗi chu kỳ một dòng: thời điểm, model, chi phí.</span><span data-lang="en">one row per cycle: time, model, cost.</span>
+    └── archive/              ← <span data-lang="vi">các issue đã xử lý xong của những lần chạy trước.</span><span data-lang="en">earlier runs' settled issues.</span></code></pre>
+    </section>
+
+    <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+
+    <footer class="pagefoot">
+      <p data-lang="vi">Trang này là một bản trình bày song song của <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README vẫn là file được GitHub render ở trang chủ repo và không đổi vai trò. Theo quy ước, mỗi khi README.md đổi, trang này cũng được cập nhật theo trong cùng một lần thay đổi.</p>
+      <p data-lang="en">This page is a parallel presentation of <a href="https://github.com/Phong-Kaster/Foreman/blob/main/README.md" target="_blank" rel="noopener">README.md</a> — README stays the file GitHub renders on the repo's home page and does not change role. By convention, whenever README.md changes, this page is updated alongside it in the same change.</p>
+      <p class="sync">Foreman © 2026 — <span data-lang="vi">đồng bộ lần cuối với README ngày 02-12-2026.</span><span data-lang="en">last synced with README on 2026-12-02.</span></p>
+    </footer>
+  </main>
+
+  <aside class="toc" id="toc" aria-label="On this page"></aside>
+</div>
+
+<script src="assets/guide.js"></script>
+</body>
+</html>
