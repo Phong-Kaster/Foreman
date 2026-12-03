@@ -481,3 +481,40 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     compile"). Worth checking whether that is the Worker role by design (the parent runs the tests) or a refused call,
     and making the Brief say which, so a Worker never reports an untested change as passing.
 (P6 also committed `.harness/loop/` in `019e638`, 41 files: the same leak as item 96, stripped before its merge.)
+
+## Supervisor, P9 and P6 on the A14 (2026-12-03; P9 `loop/p9` closed `cf53a4a`, P6 `loop/p6` closed `c1704cd`, both merged into `feature/v0.4.0`)
+
+101. **A dream pass reverts a hand edit to `PROJECT.md`, because `PROJECT.md` is rebuilt from the entries.** The owner
+    moved the toolbox to the Galaxy A14 on 2026-12-03; the supervisor fixed the device Constraint in `PROJECT.md` by
+    hand (`e1bc7eb`, `fc977c3`), and P9's dream pass 2 and P6's dream pass 1 both put the A13 line back. The source is
+    the entry `lessons/use-device-but-galaxy-a13-r58w1120qva.md`; only rewriting that entry through the scripts held
+    (P6 pass 2, `69963e3`). Proposal: the dream warns when `PROJECT.md` differs from what the entries would generate,
+    and a supervisor-facing command rewrites a Constraint entry (an owner ruling should never need a dream pass).
+102. **The dream's `prepare` builds from the store's `main`, even when the checked-out branch is ahead.** P6's store
+    copy kept its work on branch `p6`, 21 commits ahead of `main` (P4 state); the pass analysed all 19 sessions, then
+    stopped to ask before landing on the old `main` (duplicates and 8 conflicts otherwise). Fixed by fast-forwarding
+    `main`. Proposal: `prepare` uses HEAD, or refuses with that reason before the analysts run.
+103. **Brief recall still misses lessons that exist.** P6's first-attempt rate was 4 of 13 tasks (31%); in 5 of the
+    9 retried tasks the dream found a matching lesson that never reached the Brief (`not_delivered`). The dream's own
+    top suggestion is to fix how recall picks lessons for a Brief.
+104. **Guard refusals after ADR-056, measured on P9** (70 Worker dispatches, `count_guard_refusals.py` from
+    2026-12-02 08:50): Brief guard 2 (0.03 per dispatch, was 0.41; the Runtime completed 66 Constraints and 35
+    Proofs instead), subagent shell guard 1 (0.01, was 0.34), read guard 14 (0.20, was 0.28; 6 of them whole diff
+    files of 1100-3100 lines, 1 Glob of `environment.md`), Android guard 2. The Brief and shell fixes worked; the
+    read guard still costs a call on every large evidence diff.
+105. **Quota handling after ADR-057, seen live.** Two `/login` switches during a wait were caught at 12:41 and 12:42
+    (`Quota wait finished ... (the signed-in account changed)`: first field proof that `/login` rewrites the
+    account id), both new accounts were themselves limited (5-hour until 14:40, weekly until 13:00), and the wait
+    then ended by itself at 13:00 (`the window reset`). A switch during an iteration (15:02) dropped that iteration's
+    readings. Every `=== Quota ceiling:` line named a current period with its last reading at the peak. No person had
+    to kill or relaunch the runtime for quota (P0-PAD: 4 times).
+106. **A runner died silently during a quota wait.** P9's runner (PID 12968, launched through WMI) was gone at 11:03
+    while its log still showed `waiting for quota reset` from 10:33; no exit line, no crash line. Relaunched by hand
+    at 11:05. Cause unknown (the supervising session had ended before; WMI-launched runners survived that before).
+    Proposal: the runner writes a last line on any exit path, so a silent death can be told from a wait.
+107. **Two runs built in parallel from different bases needed a hand merge of the preview code.** P6 (from
+    `loop/p5`) and P9 (from `feature` after P7) both rewrote `PhotoPreview`'s layer drawing; 24 files conflicted,
+    and two "keep both" resolutions lost a KDoc opener because both sides of a hunk started inside the same `/**`
+    (caught by the compile). The merged behaviour (layers carried by P6's warp, P9's ink and loupe not) was a
+    supervisor decision no DoD covered. Parallel phases that touch the same rendering file need a merge task with
+    its own DoD, not a supervisor's merge commit.
