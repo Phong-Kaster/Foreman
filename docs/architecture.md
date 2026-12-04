@@ -62,6 +62,10 @@ The Constraint/Reference split inside `PROJECT.md` ([ADR-016](./adr/ADR-016-cons
 
 **Knowledge is reached through one port** ([ADR-051](./adr/ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md)). Foreman never reads or writes the Knowledge Entry format, which Foreman-Knowledge owns (ADR-050): it calls `knowledge.py` there in four commands. `constraints` gives every Brief and the Reviewer every Constraint verbatim, from a hand-written `PROJECT.md` or from entries alike; `recall` gives a Brief the summary of each Repository or Organisation entry whose trigger matches the task's files or its error; `add` files a draft entry the engine wrote and regenerates `PROJECT.md`; `check` runs every learned rule that names a check on the lines added since `HEAD`, and only the Worker's compile wrapper runs it ([ADR-052](./adr/ADR-052-a-worker-is-dispatched-only-with-a-complete-brief-and-its-compile-step-runs-the-learned-checks.md)). Once Dreaming has moved a repository into entries (`lessons/`, `episodes/`, `solutions/`), `PROJECT.md` is generated and denied to the engine, and so are the entry folders and `.harness/org/`. `/foreman` pins Foreman-Knowledge's `origin/main` into `.harness/org/` at launch and the page names the commit. An organisation entry may name a `scope` (`ads`, `imaging`, `media3`) and then reaches only a repository the owner declared with one of those names in `~/.foreman/config.json`; `/foreman` writes them to `.harness/org/SCOPES`, `recall` and `check` read that file, and a repository that declared nothing gets only unscoped entries ([ADR-058](./adr/ADR-058-an-organisation-entry-may-name-the-kinds-of-app-it-holds-in.md)). Knowledge flows back the other way at the end of a run: after `DONE` or `DONE_PARTIAL` the Runtime starts `/dream`, which proposes the run's lessons as a pull request of its own, from a worktree, never on the Loop Branch or the default branch ([ADR-054](./adr/ADR-054-a-run-ends-by-proposing-what-it-taught-as-a-pull-request-of-its-own.md)). Without `.harness/org/`, a run keeps `PROJECT.md` by hand exactly as above.
 
+`PROJECT.md` is generated from the entries and ends in a fingerprint of what was generated; a hand edit stops the next
+regeneration, naming the entry each changed Constraint comes from, instead of being silently undone
+([ADR-061](./adr/ADR-061-a-regeneration-never-undoes-a-hand-edit-to-project-md.md)).
+
 Neither is a home for knowledge about a technology stack in general (platform API behaviour, framework idioms): that is not truth about *this* repository, nothing here can verify it, and it rots with no mechanism to correct it. Stack knowledge belongs in a separate opt-in, human-curated pack — never auto-promoted into `.harness/loop/`.
 
 Consequences that fall out mechanically:
@@ -141,6 +145,19 @@ The runtime owns exactly two safety bounds, both mechanical and judgment-free:
 
 - **Watchdog** — an engine cannot supervise its own death; the crash counter resets on any reported status.
 - **Iteration budget** (default 50/run, plus an optional `-MaxHours` wall-clock bound) — stops an engine looping `CONTINUE` forever on an impossible goal. Budget exhaustion produces a deterministic report (exit 5), never an interpretation of task failure. Counted from commits already on the Loop Branch, not a process-local variable, so it survives a restart across `ESCALATE`, a Crash-limit, or a quota wait ([ADR-024](./adr/ADR-024-the-iteration-budget-is-counted-from-commits-not-a-process-variable.md)).
+
+The edges of those bounds lose no work and stay visible ([ADR-059](./adr/ADR-059-a-run-does-not-lose-work-or-go-silent-at-the-edge-of-a-bound.md)). Each Iteration's prompt names
+the time the hard cap ends it, and `ENGINE.md` §6.8 has the engine persist green work and leave the review for
+the next Iteration when fewer than 30 minutes remain. A launch whose executable is missing (a Claude Code
+self-update) is waited for up to `-LaunchRetries` times before it counts as `FAILED (launch)`. The run log opens
+with `=== Runner started: PID n ===` and ends with `=== Runner exit: <outcome> ===` on every exit the process
+lives through, so a log without that last line, and a dead PID, means the runner was killed from outside.
+
+The runtime copy never enters the consumer's history ([ADR-060](./adr/ADR-060-the-runtime-copy-never-enters-the-consumers-history.md)).
+At launch `run.ps1` excludes `/.harness/loop/` and `/.harness/org/` through `.git/info/exclude` when HEAD does not
+track them, so a checkpoint's `git add -A` leaves them out, and after every Iteration it stops the run `FAILED`
+if a commit tracks `.harness/loop/` anyway. A repository that tracks it on purpose, like the Proving Ground, is
+left alone.
 
 Between Iterations the runtime also checks the **quota ceiling** on every usage window (ADR-012, ADR-027). A reading counts only for the window it was taken in, one account's five-hour or seven-day period named by its `resetsAt`: a newer period or another signed-in account replaces it, and a `/login` during a quota wait ends the wait ([ADR-057](./adr/ADR-057-a-quota-reading-belongs-to-one-window-of-one-account.md)).
 

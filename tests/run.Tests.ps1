@@ -560,6 +560,146 @@ Describe "run.ps1 engine invocation contract" {
     }
 }
 
+Describe "run.ps1 tells the engine when the Iteration ends (ADR-059)" {
+
+    # Photo-Edit-Toolbox P5, P6, P7 and P9: nine Iterations cut at the 90-minute cap after their tests had
+    # gone green. The engine can persist in time only if it knows the deadline.
+    It "names the Iteration's start and the time the hard cap ends it, in the prompt" {
+        $repo = New-TestRepo
+        try {
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-MaxIterationMinutes", "75") | Out-Null
+            $recorded = Get-Content $argLog -Raw
+            $recorded | Should Match 'This Iteration started at \d\d:\d\d and the Runtime ends it at \d\d:\d\d \(local time, 75 minutes\)'
+            $m = [regex]::Match($recorded, 'started at (\d\d):(\d\d) and the Runtime ends it at (\d\d):(\d\d)')
+            $start = [int]$m.Groups[1].Value * 60 + [int]$m.Groups[2].Value
+            $end = [int]$m.Groups[3].Value * 60 + [int]$m.Groups[4].Value
+            ((($end - $start) + 1440) % 1440) | Should Be 75
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "the build Stage's spec tells the engine to persist green work before the deadline" {
+        $spec = Get-Content (Join-Path $RepoRootDir ".harness/loop/ENGINE.md") -Raw
+        $spec | Should Match 'The prompt names the time the Runtime ends this Iteration'
+        $spec | Should Match 'With fewer than 30 minutes\s+left, do not start the step'
+        $spec | Should Match 'a deferred review \(§6\.8\), that review is the Phase'
+    }
+}
+
+Describe "run.ps1 writes when its runner starts and when it exits (ADR-059)" {
+
+    # P9, 2026-12-03: the runner's log ended at "waiting for quota reset" at 10:33 and the process was gone
+    # at 11:03. Nothing in the log could tell a wait from a death.
+    It "opens the log with the runner's PID and closes it with how the run ended" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            $lines = @(Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) | Where-Object { $_.Trim() -ne "" })
+            @($lines | Where-Object { $_ -match '^=== Runner started: PID \d+ ===' }).Count | Should Be 1
+            $lines[$lines.Count - 1] | Should Match '^=== Runner exit: DONE \(PID \d+\) ==='
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "closes the log with the outcome on a stop the engine did not choose" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("CONTINUE|one", "CONTINUE|two")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Should Be 5
+            $lines = @(Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) | Where-Object { $_.Trim() -ne "" })
+            $lines[$lines.Count - 1] | Should Match '^=== Runner exit: BUDGET \(PID \d+\) ===.*Iteration budget \(2\) exhausted'
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+}
+
+Describe "The runtime copy never enters the consumer's history (ADR-060)" {
+
+    # A consumer that does not track .harness/loop/, as every /foreman install leaves it.
+    function New-UntrackedLoopRepo {
+        $repo = New-TestRepo
+        Push-Location $repo
+        try {
+            & git rm -r -q --cached .harness/loop 2>$null | Out-Null
+            & git -c user.email=test@local -c user.name=LoopTest commit --quiet -m "untrack the runtime copy" 2>$null | Out-Null
+        } finally { Pop-Location }
+        return $repo
+    }
+
+    function Get-Exclude([string]$repo) {
+        $file = Join-Path $repo ".git/info/exclude"
+        if (Test-Path $file) { return @(Get-Content $file) } else { return @() }
+    }
+
+    function Get-TrackedLoop([string]$repo) {
+        Push-Location $repo
+        try { return @(& git ls-tree -r --name-only HEAD -- .harness/loop 2>$null) } finally { Pop-Location }
+    }
+
+    # Photo-Edit-Toolbox P7 (8f6e0f0) and P6 (019e638): a checkpoint staged with `git add -A` committed the
+    # 41-file runtime copy, because nothing excluded it.
+    It "excludes .harness/loop/ and .harness/org/ at launch, so a checkpoint leaves them out" {
+        $repo = New-UntrackedLoopRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("COMMIT|CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            $exclude = Get-Exclude $repo
+            ($exclude -contains "/.harness/loop/") | Should Be $true
+            ($exclude -contains "/.harness/org/") | Should Be $true
+            (Get-TrackedLoop $repo).Count | Should Be 0
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "stops FAILED when the runtime copy is committed anyway, before more commits pile on it" {
+        $repo = New-UntrackedLoopRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("FORCEADD:.harness/loop/ENGINE.md|COMMIT|CONTINUE|forced", "DONE|must not be reached")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 4
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match 'distributable guard: \.harness/loop/ committed in [0-9a-f]+ \(1 files\)'
+            $log | Should Match '=== Runner exit: FAILED .*git rm -r --cached \.harness/loop'
+            @(Get-Content (Join-Path $repo "queue.txt") | Where-Object { $_.Trim() -ne "" }).Count | Should Be 1
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # A worktree reads only the common .git/info/exclude; .git/worktrees/<name>/info/exclude is never read, so
+    # an exclude written there did nothing (2026-12-03, planning the Proving Ground trial in a worktree).
+    It "writes the exclude git reads, also from a worktree" {
+        $repo = New-UntrackedLoopRepo
+        $wt = Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-wt-" + [System.Guid]::NewGuid().ToString("N").Substring(0, 12))
+        try {
+            Push-Location $repo
+            try { & git worktree add -q -b trial $wt 2>$null | Out-Null } finally { Pop-Location }
+            New-Item -ItemType Directory -Path (Join-Path $wt ".harness/loop") -Force | Out-Null
+            Set-Content -Path (Join-Path $wt ".harness/loop/ENGINE.md") -Value "# fake engine spec for tests"
+            Set-FakeClaudeQueue -TestRepo $wt -Directives @("COMMIT|CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $wt -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            ((Get-Exclude $repo) -contains "/.harness/loop/") | Should Be $true
+            (Get-TrackedLoop $wt).Count | Should Be 0
+        } finally {
+            Push-Location $repo
+            try { & git worktree remove --force $wt 2>$null | Out-Null } finally { Pop-Location }
+            Remove-TestRepo -TestRepo $wt
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    # The Proving Ground commits the Foreman under test on its trial branch (f38b808, 36c42a9).
+    It "leaves alone a repository that tracks .harness/loop/ on purpose" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("TOUCH:.harness/loop/ENGINE.md|COMMIT|CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            ((Get-Exclude $repo) -contains "/.harness/loop/") | Should Be $false
+            (Get-TrackedLoop $repo).Count | Should Be 1
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+}
+
 Describe "run.ps1 engine stdin" {
 
     It 'hands the engine a FINITE stdin, so the npm shim cannot block draining it' {
@@ -703,17 +843,52 @@ Describe "run.ps1 classifies a launch failure" {
             try {
                 $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $RunPs1,
                           "-ClaudeCommand", "claude-does-not-exist-on-this-machine",
-                          "-QuietEngine", "-MaxIterations", "5", "-CrashBackoffSeconds", "0")
+                          "-QuietEngine", "-MaxIterations", "5", "-CrashBackoffSeconds", "0", "-LaunchRetrySeconds", "0")
                 & powershell @args | Out-Null
                 $exit = $LASTEXITCODE
             } finally { Pop-Location }
 
-            # 4, not 2: a missing binary cannot appear between attempts. And the queued DONE must be
-            # untouched, which is what proves it stopped on the first attempt rather than retrying.
+            # 4, not 2: the Watchdog's crash budget is never spent on it. A missing executable is waited
+            # for within its own named budget (ADR-059) - three tries, each logged - and then fails. The
+            # queued DONE must be untouched: no engine ever ran.
             $exit | Should Be 4
             $remaining = @(Get-Content (Join-Path $repo "queue.txt") | Where-Object { $_.Trim() -ne "" })
             $remaining.Count | Should Be 1
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            ([regex]::Matches($log, '=== Launch failed, executable missing: waiting 0 s for it to come back, try \d of 3 ===')).Count | Should Be 3
+            $log | Should Match '=== Status: FAILED \(launch\) ==='
+            $log | Should Not Match 'Crash detected'
         } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # P7, 2026-12-02 05:12:44: a Claude Code self-update replaced the executable at the moment of a launch,
+    # the run stopped FAILED (launch), and a launch a minute later worked. The stand-in here is an engine
+    # whose file appears a few seconds after the first try.
+    It "waits for an engine executable that comes back, and runs it" {
+        $repo = New-TestRepo
+        $job = $null
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ran once the executable was back")
+            $late = Join-Path $repo "late-claude.ps1"
+            $job = Start-Job -ScriptBlock { param($from, $to) Start-Sleep -Seconds 4; Copy-Item $from $to } -ArgumentList $FakeClaude, $late
+            Push-Location $repo
+            try {
+                $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $RunPs1,
+                          "-ClaudeCommand", $late, "-QuietEngine", "-NoDream", "-MaxIterations", "3",
+                          "-LaunchRetries", "4", "-LaunchRetrySeconds", "2")
+                & powershell @args | Out-Null
+                $exit = $LASTEXITCODE
+            } finally { Pop-Location }
+            $exit | Should Be 0
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match '=== Launch failed, executable missing: waiting 2 s for it to come back, try 1 of 4 ==='
+            $log | Should Match '=== Status: DONE ==='
+            # The waits spend no iteration: the one that ran is Iteration 1.
+            $log | Should Not Match '=== Iteration 2 / 3 ==='
+        } finally {
+            if ($job) { Remove-Job $job -Force -ErrorAction SilentlyContinue }
+            Remove-TestRepo -TestRepo $repo
+        }
     }
 }
 
