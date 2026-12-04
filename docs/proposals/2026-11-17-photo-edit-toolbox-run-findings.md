@@ -518,3 +518,58 @@ Foreman `main` `7214b43` (ADR-056 guard fix and ADR-057 quota fix both live). To
     (caught by the compile). The merged behaviour (layers carried by P6's warp, P9's ink and loupe not) was a
     supervisor decision no DoD covered. Parallel phases that touch the same rendering file need a merge task with
     its own DoD, not a supervisor's merge commit.
+
+## Supervisor, ODM run and the 0.4.0 release (2026-12-04; `loop/odm` closed `b8abcbb`, merged `c29fa92`; 0.4.0 published, tag `v0.4.0`)
+
+The first toolbox run on Foreman `main` `41e9c3e` (ADR-059, ADR-060) and Foreman-Knowledge `123577e` (ADR-061). PRD
+`docs/plans/foreman/ODM.md`: the three large models became three on-demand Play packs with a consent dialog. Ten tasks,
+none dropped, seven Iterations, `DONE_PARTIAL` (DoD 21, 25, 26, 27 for a person).
+
+108. **The engine looked for a tool the PRD named with Git Bash's `find /`, which never reaches the D: drive.** The
+    PRD gave `D:\Astronex\_tools\bundletool\bundletool-all-1.18.3.jar` twice; the engine ran
+    `find / -iname "bundletool*"` (and looked in the Gradle cache and the SDK), concluded "bundletool is absent", and
+    measured the "before" and "after" sizes from the AAB's module totals instead of `bundletool get-size`. An
+    Iteration later it read the path in its own task file and ran the jar. In Git Bash `/` is the Git install, not
+    the machine. Proposal: when a PRD names a path for a tool, check that path (`ls`) before any search; a search
+    for a file on Windows names the drive.
+109. **A release-build journey is beyond the engine, and only it showed a real defect.** The release bundle
+    installed with `--local-testing` is not debuggable, so `foreman-device.ps1` refuses it (exit 3), and it has no
+    debug-only test-photo entry, so a photo comes only through the system picker, another app's screen (ENGINE §12).
+    DoD 21 and 25 went to "Awaiting a person"; the supervisor drove them on the A14 and found that Body failed on a
+    1333x2000 photo (`ImageFrame must store data contiguously`: MediaPipe float masks need a width that is a
+    multiple of 4), a defect older than the run that every debug journey missed because the test photos are
+    2400 px wide. Proposals: test photos of odd widths in a consumer's photo set; a debuggable "release-like"
+    variant for local-testing journeys, or a per-repository allowance for the system photo picker.
+110. **ADR-059 seen live.** Every Iteration's prompt carried its deadline; Iterations 2 to 6 committed between 21
+    and 76 minutes before the cap, and the run had no hard timeout (P6 had four in eleven Iterations). Every runner
+    log opened with `Runner started: PID n` and closed with `Runner exit: ESCALATE` or `Runner exit: DONE_PARTIAL`
+    and its reason. The missing-executable wait was not needed.
+111. **ADR-060 seen live.** `/.harness/loop/` was excluded at launch; no commit of the run tracked it (0 files under
+    `.harness/loop` at the merge), and the distributable guard never had to stop the run.
+112. **ADR-061 seen live.** The first dream pass after the change stamped the store's `PROJECT.md` with its
+    fingerprint; the owner's A14-only device Constraint came through unchanged.
+113. **Quota after ADR-057.** One five-hour ceiling at 93% (12:33), a named wait until the reset (13:10), and the
+    run resumed by itself; no relaunch for quota.
+114. **Guard refusals on the ODM run** (`count_guard_refusals.py`, 19 Worker dispatches): Brief guard 1 (0.05 per
+    dispatch), subagent shell guard 1 (0.05), read guard 8 (0.42); the Runtime completed 13 Proofs and 15
+    Constraints. The read guard rose against P9 (0.20): six of the eight were Reviewers or Workers reading a phase
+    diff (1597, 1675, 2049 lines), a design-notes file (1789 lines) or a 956-line test whole, and one repeat (the
+    same Worker refused twice on `.harness/run/evidence/sizes.txt`, which ADR-040 denies). Same proposal as item
+    104: name the diff's files and hunks in the Reviewer's Brief; put the evidence numbers a Worker needs into its
+    Brief.
+115. **The dream's "For Foreman" notes of 2026-12-04** (store `cf6519d`): the first Worker that wrote T-001's Gradle
+    script got no recalled entry (the `.gradle.kts` lambda lesson reached only the retry); the evidence lesson
+    (`test-evidence-keeps-verdict-line-and-test-count`) again did not reach the evidence writer (phase logs without
+    the BUILD line or the test count); a Worker's Grep ran with "ripgrep not found on PATH", and a nested glob was
+    not understood twice.
+116. **Moving the owner's folders broke the dream skill without a word.** The owner moved Foreman-Knowledge, Kanso
+    and Foreman-Proving-Ground from `D:\Valve\Personal\` to `D:\Valve\` (15:22). `~/.claude/skills/dream` is a
+    junction to the old path, so `/dream` became "Unknown skill"; `~/.foreman/config.json` still named the old
+    `knowledge_path`, two `repositories` and two `scopes`. The supervisor repointed the junction and the config.
+    `/foreman` step 0a would have asked for the path, but nothing checks the dream skill's link. Proposal: a check
+    that every Foreman skill link resolves (in step 0c, or when `/dream` cannot start), and the config's paths
+    checked at the same time.
+117. **A dream cannot run on the supervisor's own session.** `/dream` in the Foreman folder refuses (".harness\knowledge
+    on main is not converted"): the supervisor session of a consumer run lives under the Foreman checkout, which has
+    no store by design, so its lessons reach no store; this file is where they go. Proposal (open): let `/dream`
+    take a session folder and a target store, so a supervisor session can be dreamed into the consumer's store.
