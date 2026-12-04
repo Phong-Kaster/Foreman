@@ -102,6 +102,11 @@ without a search first. A file with nothing to outline gets the refusal as befor
   at the attempt after a refusal, and at the Worker's first attempt through `loop-worker.md`. Whether their
   counts fall is unmeasured. The next Photo-Edit-Toolbox run is where to read them again, counting
   **repeat** refusals (a refusal followed by another in the same subagent), the part this change targets.
+- **Measured on two later toolbox runs.** P9 (70 Worker dispatches): Brief 0.03, subagent shell 0.01, read 0.20
+  refusals per dispatch, against 0.41, 0.34 and 0.28 before this change (item 104 of the findings file). ODM
+  (2026-12-04, 19 dispatches): Brief 0.05, shell 0.05, read 0.42, with one repeat read refusal on a file ADR-040
+  denies (item 114). The Brief and shell guards stay down; the read guard does not, because Reviewers still read
+  whole phase diffs.
 - **Not solved:** the other guard findings of the same file stay open — the Android guard's missing logcat,
   meminfo and wait forms (items 43, 56, 66), and the 30-minute test guard ending a legitimate 35–50-minute
   render (item 68).

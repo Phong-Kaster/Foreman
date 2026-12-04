@@ -97,6 +97,9 @@ reading is visible in the log line itself, instead of only in the raw stream.
 - **Not solved:** that `/login` rewrites `oauthAccount.accountUuid` in `~/.claude.json` is inferred from the
   file's structure, not observed. The next account switch during a run is the check: the log should say
   `the signed-in account changed`.
+- **Seen live on later toolbox runs:** P9 handled two `/login` switches during a wait and one during an Iteration
+  (item 105 of the findings file); ODM waited once on a current five-hour reading (93%, until the reset at 13:10)
+  and resumed by itself (item 113). No relaunch for quota since this change.
 - **Not solved:** the PAD case would now stop on the seven-day window if that reading was at or above 90%
   (the event read 0.90 when rounded). That stop would be correct for the ceiling as set. It also shows that the
   seven-day window, which resets in days, is the next limit a long roadmap meets.
