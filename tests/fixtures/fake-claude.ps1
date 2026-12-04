@@ -37,6 +37,8 @@
                                   signed in as <id>, as a `/login` does, then behaves as <directive>
       COMMIT|<directive>       -> writes .harness/run/STATE.md, commits everything (a Stable
                                   Checkpoint), then behaves as <directive>
+      FORCEADD:<path>|<directive> -> stages <path> with `git add -f`, past .git/info/exclude, then
+                                  behaves as <directive>. Chain it before COMMIT to commit it.
       SETMODE:<mode>|<directive> -> rewrites <git-dir>/foreman-mode, as the Skill does to switch a
                                   live run, then behaves as <directive>
       TOUCH:<path>|<directive> -> appends a byte to <path> (relative to the repo root), as anything
@@ -262,6 +264,12 @@ if ($directive -match '^TICK:([^|]+)\|(.+)$') {
     $tickPath = Join-Path (Get-Location) $Matches[1]
     $directive = $Matches[2]
     Set-Content -Path $tickPath -Value ((Get-Content $tickPath) -replace '^(\s*[-*]\s+)\[ \]', '$1[x]')
+}
+
+# FORCEADD: stages a path past .git/info/exclude, the one way an excluded file still reaches a commit.
+if ($directive -match '^FORCEADD:([^|]+)\|(.+)$') {
+    & git add -f -- $Matches[1] 2>$null | Out-Null
+    $directive = $Matches[2]
 }
 
 # COMMIT: stands in for the engine's Stable Checkpoint - stage everything and commit, exactly as a

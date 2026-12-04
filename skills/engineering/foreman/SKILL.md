@@ -217,6 +217,10 @@ Never touch `.harness/run/`, `.harness/knowledge/`, or `PRD.md` — those are pe
 the distributable, and must survive across skill updates untouched. `.harness/org/` is step 0a's, not
 part of the distributable either.
 
+`.harness/loop/` is never the repository's to commit. `run.ps1` adds `/.harness/loop/` (and `/.harness/org/`) to
+`git rev-parse --git-path info/exclude` on every launch when HEAD does not track it, and stops the run `FAILED` if a
+checkpoint commits it anyway (ADR-060). Never stage it yourself, and never undo that exclude.
+
 ## 3. Resolve the PRD input
 
 Take the input left after step 0 removed any flags, trimmed.

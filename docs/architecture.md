@@ -149,6 +149,12 @@ self-update) is waited for up to `-LaunchRetries` times before it counts as `FAI
 with `=== Runner started: PID n ===` and ends with `=== Runner exit: <outcome> ===` on every exit the process
 lives through, so a log without that last line, and a dead PID, means the runner was killed from outside.
 
+The runtime copy never enters the consumer's history ([ADR-060](./adr/ADR-060-the-runtime-copy-never-enters-the-consumers-history.md)).
+At launch `run.ps1` excludes `/.harness/loop/` and `/.harness/org/` through `.git/info/exclude` when HEAD does not
+track them, so a checkpoint's `git add -A` leaves them out, and after every Iteration it stops the run `FAILED`
+if a commit tracks `.harness/loop/` anyway. A repository that tracks it on purpose, like the Proving Ground, is
+left alone.
+
 Between Iterations the runtime also checks the **quota ceiling** on every usage window (ADR-012, ADR-027). A reading counts only for the window it was taken in, one account's five-hour or seven-day period named by its `resetsAt`: a newer period or another signed-in account replaces it, and a `/login` during a quota wait ends the wait ([ADR-057](./adr/ADR-057-a-quota-reading-belongs-to-one-window-of-one-account.md)).
 
 ---

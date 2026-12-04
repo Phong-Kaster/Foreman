@@ -1454,10 +1454,14 @@ function ConvertFrom-LedgerMarkdown([string]$markdown) {
     return ($out -join "`n")
 }
 
+# The exclude file git reads: the common one, `.git/info/exclude`, also from a worktree. `--absolute-git-dir`
+# names `.git/worktrees/<name>/` there, whose info/exclude git never reads, so every exclude written that way
+# did nothing in a worktree (found 2026-12-03 planning ADR-060's Proving Ground trial; ADR-060).
 function Add-GitExclude([string]$pattern) {
-    $gitDir = & git rev-parse --absolute-git-dir 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $gitDir) { return }
-    $exclude = Join-Path $gitDir.Trim() "info/exclude"
+    $exclude = $null
+    try { $exclude = & git rev-parse --path-format=absolute --git-path info/exclude 2>$null } catch { return }
+    if ($LASTEXITCODE -ne 0 -or -not $exclude) { return }
+    $exclude = $exclude.Trim()
     New-Item -ItemType Directory -Path (Split-Path $exclude) -Force | Out-Null
     if ((Test-Path $exclude) -and (@(Get-Content $exclude) -contains $pattern)) { return }
     Add-Content -Path $exclude -Value $pattern
@@ -1977,6 +1981,36 @@ function Assert-BaselinesUnmoved {
     $script:BaselineSnapshot = $now
 }
 
+# ---------- Distributable guard (ADR-060) ----------
+# The runtime copy in .harness/loop/ is the skill's, rewritten on every /foreman: it never belongs in the
+# consumer's history. Photo-Edit-Toolbox P7 (8f6e0f0) and P6 (019e638) committed it, 41 files each, because
+# nothing excluded it and a checkpoint stages with `git add -A`; in that repository it named the app the code
+# was first copied from, which the repository forbids, and both branches had to be rewritten before merging.
+# A repository that tracks it on purpose (the Proving Ground installs the Foreman under test that way) is
+# left alone: the guard compares with what HEAD tracked at launch.
+# How many files of .harness/loop/ HEAD tracks, or -1 when git cannot say. A count, not the list: a
+# PowerShell function returning an empty array returns $null, which read as "git failed".
+function Get-TrackedDistributable {
+    try {
+        $files = @(& git ls-tree -r --name-only HEAD -- ".harness/loop" 2>$null)
+        if ($LASTEXITCODE -ne 0) { return -1 }
+        return $files.Count
+    } catch { return -1 }
+}
+
+function Assert-DistributableUntracked {
+    if ($script:DistributableTrackedAtLaunch) { return }
+    $now = Get-TrackedDistributable
+    if ($now -le 0) { return }
+    $sha = ""
+    try { $sha = ("" + (& git log -1 --diff-filter=A --format=%h HEAD -- ".harness/loop" 2>$null)).Trim() } catch {}
+    Write-Host "The runtime copy .harness/loop/ entered the branch's history ($now files, commit $sha)." -ForegroundColor Red
+    Write-RunLog "distributable guard: .harness/loop/ committed in $sha ($now files)"
+    Stop-Run 4 "FAILED" ("The runtime copy .harness/loop/ was committed ($now files, $sha); it is the skill's and never " +
+        "belongs in this repository's history (ADR-060). Take it out of that commit before merging: " +
+        "git rm -r --cached .harness/loop, commit, then rewrite or squash $sha away; .git/info/exclude already lists it.")
+}
+
 # ---------- Checklist guard ----------
 # An unsigned item in .harness/ISSUES.md is a claim of "done" that nobody has checked yet, and it
 # leaves only by being ticked. Kanso's Run 2 (0670172) regenerated the Issues Report from its own run
@@ -2035,6 +2069,15 @@ function Assert-ChecklistKept {
 $consecutiveCrashes = 0
 $quotaWaits = 0
 $launchTries = 0   # tries spent on a missing executable since the last launch that worked (ADR-059)
+# The runtime copy and the organisation copy are never the consumer's to commit (ADR-060): excluded here,
+# on every launch, so `git add -A` at a checkpoint cannot take them. A repository that already tracks
+# .harness/loop/ keeps doing so; an exclude line does nothing to a tracked file.
+$tracked = Get-TrackedDistributable
+$script:DistributableTrackedAtLaunch = ($tracked -ne 0)
+if (-not $script:DistributableTrackedAtLaunch) {
+    Add-GitExclude "/.harness/loop/"
+    Add-GitExclude "/.harness/org/"
+}
 $priorIterations = Get-PriorIterationCount
 if ($priorIterations -gt 0) {
     Write-Host "Resuming: $priorIterations iteration(s) already checkpointed on this branch." -ForegroundColor DarkGray
@@ -2159,6 +2202,8 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     $status = Read-ExecutionStatus
     # Before anything else reacts to this iteration: a moved baseline is a changed exam.
     Assert-BaselinesUnmoved
+    # ...and the runtime copy is never part of the consumer's history (ADR-060).
+    Assert-DistributableUntracked
     # ...and an unsigned item that vanished is a question made to disappear.
     Assert-ChecklistKept
 

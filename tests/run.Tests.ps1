@@ -617,6 +617,89 @@ Describe "run.ps1 writes when its runner starts and when it exits (ADR-059)" {
     }
 }
 
+Describe "The runtime copy never enters the consumer's history (ADR-060)" {
+
+    # A consumer that does not track .harness/loop/, as every /foreman install leaves it.
+    function New-UntrackedLoopRepo {
+        $repo = New-TestRepo
+        Push-Location $repo
+        try {
+            & git rm -r -q --cached .harness/loop 2>$null | Out-Null
+            & git -c user.email=test@local -c user.name=LoopTest commit --quiet -m "untrack the runtime copy" 2>$null | Out-Null
+        } finally { Pop-Location }
+        return $repo
+    }
+
+    function Get-Exclude([string]$repo) {
+        $file = Join-Path $repo ".git/info/exclude"
+        if (Test-Path $file) { return @(Get-Content $file) } else { return @() }
+    }
+
+    function Get-TrackedLoop([string]$repo) {
+        Push-Location $repo
+        try { return @(& git ls-tree -r --name-only HEAD -- .harness/loop 2>$null) } finally { Pop-Location }
+    }
+
+    # Photo-Edit-Toolbox P7 (8f6e0f0) and P6 (019e638): a checkpoint staged with `git add -A` committed the
+    # 41-file runtime copy, because nothing excluded it.
+    It "excludes .harness/loop/ and .harness/org/ at launch, so a checkpoint leaves them out" {
+        $repo = New-UntrackedLoopRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("COMMIT|CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            $exclude = Get-Exclude $repo
+            ($exclude -contains "/.harness/loop/") | Should Be $true
+            ($exclude -contains "/.harness/org/") | Should Be $true
+            (Get-TrackedLoop $repo).Count | Should Be 0
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    It "stops FAILED when the runtime copy is committed anyway, before more commits pile on it" {
+        $repo = New-UntrackedLoopRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("FORCEADD:.harness/loop/ENGINE.md|COMMIT|CONTINUE|forced", "DONE|must not be reached")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 4
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log")) -Raw
+            $log | Should Match 'distributable guard: \.harness/loop/ committed in [0-9a-f]+ \(1 files\)'
+            $log | Should Match '=== Runner exit: FAILED .*git rm -r --cached \.harness/loop'
+            @(Get-Content (Join-Path $repo "queue.txt") | Where-Object { $_.Trim() -ne "" }).Count | Should Be 1
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+
+    # A worktree reads only the common .git/info/exclude; .git/worktrees/<name>/info/exclude is never read, so
+    # an exclude written there did nothing (2026-12-03, planning the Proving Ground trial in a worktree).
+    It "writes the exclude git reads, also from a worktree" {
+        $repo = New-UntrackedLoopRepo
+        $wt = Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-wt-" + [System.Guid]::NewGuid().ToString("N").Substring(0, 12))
+        try {
+            Push-Location $repo
+            try { & git worktree add -q -b trial $wt 2>$null | Out-Null } finally { Pop-Location }
+            New-Item -ItemType Directory -Path (Join-Path $wt ".harness/loop") -Force | Out-Null
+            Set-Content -Path (Join-Path $wt ".harness/loop/ENGINE.md") -Value "# fake engine spec for tests"
+            Set-FakeClaudeQueue -TestRepo $wt -Directives @("COMMIT|CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $wt -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            ((Get-Exclude $repo) -contains "/.harness/loop/") | Should Be $true
+            (Get-TrackedLoop $wt).Count | Should Be 0
+        } finally {
+            Push-Location $repo
+            try { & git worktree remove --force $wt 2>$null | Out-Null } finally { Pop-Location }
+            Remove-TestRepo -TestRepo $wt
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    # The Proving Ground commits the Foreman under test on its trial branch (f38b808, 36c42a9).
+    It "leaves alone a repository that tracks .harness/loop/ on purpose" {
+        $repo = New-TestRepo
+        try {
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("TOUCH:.harness/loop/ENGINE.md|COMMIT|CONTINUE|one", "DONE|two")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "5") | Should Be 0
+            ((Get-Exclude $repo) -contains "/.harness/loop/") | Should Be $false
+            (Get-TrackedLoop $repo).Count | Should Be 1
+        } finally { Remove-TestRepo -TestRepo $repo }
+    }
+}
+
 Describe "run.ps1 engine stdin" {
 
     It 'hands the engine a FINITE stdin, so the npm shim cannot block draining it' {
