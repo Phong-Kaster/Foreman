@@ -142,6 +142,13 @@ The runtime owns exactly two safety bounds, both mechanical and judgment-free:
 - **Watchdog** — an engine cannot supervise its own death; the crash counter resets on any reported status.
 - **Iteration budget** (default 50/run, plus an optional `-MaxHours` wall-clock bound) — stops an engine looping `CONTINUE` forever on an impossible goal. Budget exhaustion produces a deterministic report (exit 5), never an interpretation of task failure. Counted from commits already on the Loop Branch, not a process-local variable, so it survives a restart across `ESCALATE`, a Crash-limit, or a quota wait ([ADR-024](./adr/ADR-024-the-iteration-budget-is-counted-from-commits-not-a-process-variable.md)).
 
+The edges of those bounds lose no work and stay visible ([ADR-059](./adr/ADR-059-a-run-does-not-lose-work-or-go-silent-at-the-edge-of-a-bound.md)). Each Iteration's prompt names
+the time the hard cap ends it, and `ENGINE.md` §6.8 has the engine persist green work and leave the review for
+the next Iteration when fewer than 30 minutes remain. A launch whose executable is missing (a Claude Code
+self-update) is waited for up to `-LaunchRetries` times before it counts as `FAILED (launch)`. The run log opens
+with `=== Runner started: PID n ===` and ends with `=== Runner exit: <outcome> ===` on every exit the process
+lives through, so a log without that last line, and a dead PID, means the runner was killed from outside.
+
 Between Iterations the runtime also checks the **quota ceiling** on every usage window (ADR-012, ADR-027). A reading counts only for the window it was taken in, one account's five-hour or seven-day period named by its `resetsAt`: a newer period or another signed-in account replaces it, and a `/login` during a quota wait ends the wait ([ADR-057](./adr/ADR-057-a-quota-reading-belongs-to-one-window-of-one-account.md)).
 
 ---

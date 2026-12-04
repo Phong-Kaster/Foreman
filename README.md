@@ -300,7 +300,7 @@ iteration tier: fast -> sonnet
 === Status: CONTINUE === 2026-09-09T20:44:58.9930412+07:00
 ```
 
-New lines appearing = it's alive. The console it was launched from shows the same feed with friendlier headers — `started 20:35:30 | total elapsed 00:04:44` in place of the raw timestamps — and there's a `.raw.jsonl` beside the log holding the unfiltered event stream, for when something is genuinely weird.
+New lines appearing = it's alive. The log opens with `=== Runner started: PID n ===` and its last line is always `=== Runner exit: <how it ended> ===`: a log that stops without that line, while the PID is gone, means the runner was killed from outside, not that it is still waiting ([ADR-059](docs/adr/ADR-059-a-run-does-not-lose-work-or-go-silent-at-the-edge-of-a-bound.md)). The console it was launched from shows the same feed with friendlier headers — `started 20:35:30 | total elapsed 00:04:44` in place of the raw timestamps — and there's a `.raw.jsonl` beside the log holding the unfiltered event stream, for when something is genuinely weird.
 
 **You can kill it at any time.** Close the terminal, stop the skill, reboot — it's safe. Every cycle ends at a commit, so the next run picks up from the last one. If it died *mid*-cycle, the next run notices the dirty working tree and either salvages the work or throws it away — it never builds on top of unverified debris.
 
@@ -313,7 +313,7 @@ Seven ways a run ends. Only the first two need anything from you:
 | It stopped with | Meaning | What you do |
 |---|---|---|
 | `ESCALATE` (3) | A decision above its authority: approve the checklist, resolve an ambiguous requirement, grant a permission, or approve an architecture change. | Answer the question. That's it — the skill records your answer and restarts it. |
-| `FAILED` (4) | Execution itself is broken: build tool missing, disk full, repo corrupted. Not "the task was hard". | Fix the environment, then start it again. It resumes from the last commit. |
+| `FAILED` (4) | Execution itself is broken: build tool missing, disk full, repo corrupted. Not "the task was hard". A Claude Code executable that vanishes for a moment while it updates itself is waited for first, three times. | Fix the environment, then start it again. It resumes from the last commit. |
 | `DONE` (0) | A fresh verifier re-proved every item a command can check, and every item a person must check is signed. | Review and merge (below), then the Dreaming pull request. |
 | `DONE_PARTIAL` (7) | Autonomous mode only. Nothing left it can do and everything provable is re-proved, but something blocks "done": a task it gave up on, a check only a person can do, or a decision that changed what the requirement means. | Read the **This run** tab of `FOREMAN.html`. Overturn a decision or tick off a check by answering in chat, then continue. |
 | Watchdog (2) | The AI died without reporting, 3 times in a row. In Autonomous mode it doesn't stop; it waits longer and tries again. | Usually a transient CLI or network problem. Start it again. |

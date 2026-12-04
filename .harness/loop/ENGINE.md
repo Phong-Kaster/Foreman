@@ -237,6 +237,8 @@ Files shared between tasks — navigation tables, route registries, manifests, d
 
 If no task is executable, that is not a failure — go to §6.10 and report.
 
+When `STATE.md`'s Next Phase is a deferred review (§6.8), that review is the Phase: skip §6.5–6.7 and start at §6.8.
+
 ## 6.5 Dispatch Workers
 
 For each task in the Phase, dispatch one Worker subagent with a **Worker Brief** containing only:
@@ -311,6 +313,14 @@ On failure, attribute it: the error names a file, and the file maps to exactly o
 A failure that names no Worker's file — a dependency resolution error, or an interaction between two individually-correct changes — is **yours** to attribute, not to edit: dispatch a Worker with the error lines and the files they name as its scope. It counts against no task's attempts. If three such dispatches do not fix it, abandon the whole Phase, not one task.
 
 ## 6.8 Fresh-Context Review
+
+**The prompt names the time the Runtime ends this Iteration** (ADR-059). Before any step that would outlast it —
+this review, a fix round, another full-suite run — check the clock (`date +%H:%M`). With fewer than 30 minutes
+left, do not start the step: persist the tree that is already green (§6.10), set Next Phase in `STATE.md` and
+`RESUME.md` to `review of Phase <n>, <base sha>..HEAD` (or the fix round, with its findings), and report
+`CONTINUE`. The next Iteration runs that step on the committed diff, then §6.9 and §6.10 as usual. Earned on the
+Photo-Edit-Toolbox runs: nine Iterations cut at the 90-minute cap in P5, P6, P7 and P9 after their tests had gone
+green, each recovered by re-running a ~19-minute suite; P6 alone lost about six hours.
 
 Give the reviewer the **Constraints**, the same text every Brief carries (§6.5), and require it to check
 the combined diff against every entry. A Constraint violation is a **blocking** finding, not an opinion:

@@ -43,8 +43,14 @@ param(
     # A Gradle test JVM of this repository still running after this many minutes is ended, so a test that
     # never finishes fails the build instead of holding the iteration (Kanso, 2026-10-07).
     [double]$MaxTestWorkerMinutes = 30,
-    # Hard timeout: backstop for an invocation that emits events forever without converging.
+    # Hard timeout: backstop for an invocation that emits events forever without converging. Its
+    # deadline travels in the prompt, so the engine can persist green work before it (ADR-059).
     [int]$MaxIterationMinutes = 90,
+    # A launch that fails because the engine's executable is missing is retried this many times,
+    # waiting LaunchRetrySeconds x the attempt between tries: a Claude Code self-update replaces the
+    # file for a moment (P7, 2026-12-02 05:12; ADR-059). Any other launch error fails at once.
+    [int]$LaunchRetries = 3,
+    [int]$LaunchRetrySeconds = 60,
     # Quota ceiling: stop (or wait) at this utilization percentage, on WHICHEVER usage window
     # trips first - the account has more than one (five_hour and seven_day).
     [int]$QuotaStopPercent = 90,
@@ -238,6 +244,10 @@ function Write-RawLog([string]$line) {
 }
 if (-not $Page) {
     Write-Host "Foreman starting. PID: $PID" -ForegroundColor Cyan
+    # The pair to the exit line the finally block writes: a log whose last runner line is a start, with
+    # that PID gone, was ended from outside (ADR-059). P9's runner vanished mid-wait on 2026-12-03 and
+    # its log could not say whether it was still waiting.
+    Write-RunLog "=== Runner started: PID $PID === $(Get-Date -Format o)"
     Write-Host "Activity log: $RunLog"
     Write-Host "Watch live from another terminal:  Get-Content `"$RunLog`" -Wait -Tail 20"
     Write-Host "Raw engine events (debugging): $RawLog"
@@ -2024,6 +2034,7 @@ function Assert-ChecklistKept {
 # ---------- The loop ----------
 $consecutiveCrashes = 0
 $quotaWaits = 0
+$launchTries = 0   # tries spent on a missing executable since the last launch that worked (ADR-059)
 $priorIterations = Get-PriorIterationCount
 if ($priorIterations -gt 0) {
     Write-Host "Resuming: $priorIterations iteration(s) already checkpointed on this branch." -ForegroundColor DarkGray
@@ -2061,7 +2072,10 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # The mode travels in the prompt too, because the engine reads it there (ENGINE.md 14). The spec
     # is cut to this Stage and Mode (ADR-046); both stay fixed across a run's build Iterations, so the
     # cached spec prefix stays byte-identical across them.
-    $prompt = "$IterationPrompt Run Mode: $($script:RunMode)."
+    # The hard cap's deadline, so the engine can persist green work before the Runtime ends it (ADR-059).
+    # In the prompt, not the spec: the spec's cached prefix stays byte-identical across Iterations.
+    $deadline = $IterStart.AddMinutes($MaxIterationMinutes)
+    $prompt = "$IterationPrompt Run Mode: $($script:RunMode). This Iteration started at $($IterStart.ToString('HH:mm')) and the Runtime ends it at $($deadline.ToString('HH:mm')) (local time, $MaxIterationMinutes minutes)."
     $stage = Get-EngineStage
     $stageSpec = $null
     $specPath = $EngineSpecPath
@@ -2139,6 +2153,7 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # Invoke the engine. Its exit code is irrelevant; only the persisted status counts.
     $script:IterationAccount = Get-SignedInAccount
     $timeoutKind = Invoke-EngineOnce -EngineArgs $claudeArgs -IterStart $IterStart -Stream (-not $QuietEngine)
+    if ($null -eq $script:LaunchError) { $launchTries = 0 }
     if ($stageSpec) { Remove-Item $stageSpec.Path -Force -ErrorAction SilentlyContinue }
 
     $status = Read-ExecutionStatus
@@ -2173,11 +2188,28 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # can clear. A missing CLI or an over-long argument list clears only when a human acts, so three
     # retries burn the budget and then report the failure as "probably transient, start it again".
     # The distinguishing fact - the exception fired before the process ran - is already in hand.
+    # ...except a missing executable, which a Claude Code self-update causes for a moment: P7's launch at
+    # 2026-12-02 05:12:44 failed while the npm shim carried that very minute, and a launch a minute later
+    # worked (ADR-059). Waited for within a named budget, and named while waiting.
+    if ($null -eq $status -and $null -ne $script:LaunchError -and
+        $script:LaunchError -match 'cannot find the file specified' -and $launchTries -lt $LaunchRetries) {
+        $launchTries++
+        $wait = $LaunchRetrySeconds * $launchTries
+        Write-Host "The engine's executable is missing ($script:LaunchError). Waiting $wait s for it to come back (a Claude Code update replaces it), try $launchTries of $LaunchRetries." -ForegroundColor Yellow
+        Write-RunLog "=== Launch failed, executable missing: waiting $wait s for it to come back, try $launchTries of $LaunchRetries === $(Get-Date -Format o) | $script:LaunchError"
+        if ($wait -gt 0) { Start-Sleep -Seconds $wait }
+        $iteration--   # this iteration never executed; do not spend it from the budget
+        continue
+    }
     if ($null -eq $status -and $null -ne $script:LaunchError) {
         Write-Host ""
         Write-Host "The engine could not be started." -ForegroundColor Red
         Write-Host "  $script:LaunchError"
-        Write-Host "This is not a crash, so it is not retried: another invocation would fail the same way."
+        if ($launchTries -gt 0) {
+            Write-Host "Waited for the executable $launchTries times; it did not come back."
+        } else {
+            Write-Host "This is not a crash, so it is not retried: another invocation would fail the same way."
+        }
         Write-Host "Repair the environment, then start the run again. It resumes from the last Stable Checkpoint."
         Write-RunLog "=== Status: FAILED (launch) === $(Get-Date -Format o)"
         Write-RunLog "FAILED: engine could not be started: $script:LaunchError"
@@ -2289,6 +2321,9 @@ Stop-Run 5 "BUDGET" "Iteration budget ($MaxIterations) exhausted - a Runtime saf
         $final = Write-ForemanPage -Outcome $script:Outcome -Reason $script:OutcomeReason
         if ($final) { Write-Host "Foreman page: $final" -ForegroundColor Cyan }
     } catch { Write-Warning "Could not render FOREMAN.html ($_)." }
+    # The last line of every run's log, on every exit path the process lives through (ADR-059). Only a
+    # process killed from outside never writes it, so its absence is the evidence of that.
+    if (-not $Page) { Write-RunLog "=== Runner exit: $($script:Outcome) (PID $PID) === $(Get-Date -Format o) | $($script:OutcomeReason)" }
     # Cleanup always runs, even on exit: release the log writers and the run lock.
     if ($null -ne $script:LogWriter) { try { $script:LogWriter.Dispose() } catch {} }
     if ($null -ne $script:RawWriter) { try { $script:RawWriter.Dispose() } catch {} }
