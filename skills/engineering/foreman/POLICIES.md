@@ -154,7 +154,7 @@ in parts:
 | `PROJECT.md` | the Constraints, the verified commands, and the **Reference index** | the Iteration, every time |
 | `reference/<topic>.md` | one topic of Reference: a module's conventions, an API digest, an environment fact | whoever's task touches the topic |
 | `DOMAIN.md` | human-owned domain truth | as before |
-| `lessons/`, `episodes/`, `solutions/` | one Knowledge Entry per file, once Dreaming has moved the repository into entries (ADR-050) | a Worker, when its Brief recalls one |
+| `lessons/`, `episodes/`, `solutions/`, `topics/` | one Knowledge Entry per file, once Dreaming has moved the repository into entries (ADR-050); `topics/` holds a topic's rule and its cases (ADR-062) | a Worker, when its Brief recalls one |
 | `dreaming/`, `dreaming.json`, `repository.md` | Dreaming's pass reports, its watermark, and the repository class `PROJECT.md` is generated with | Dreaming; never the engine |
 | `.harness/org/` | Organisation Knowledge: Foreman-Knowledge at the commit `/foreman` pinned, excluded from git and replaced every launch | a Worker, when its Brief recalls an entry; **read-only to everyone** |
 | `.harness/archive/` | settled sections of earlier runs' `ISSUES.md` | a person; never the engine |
@@ -170,12 +170,13 @@ in parts:
 
 The read guard enforces the reading side (ADR-040): a subagent may open `reference/` and `DOMAIN.md`,
 never `PROJECT.md` itself, so a Reference left in `PROJECT.md` is invisible to the Workers it was written for.
-It also lets a Worker open the entries under `lessons/`, `episodes/`, `solutions/` and `.harness/org/entries/`
-that its Brief recalls (ADR-051).
+It also lets a Worker open the entries under `lessons/`, `episodes/`, `solutions/`, `topics/` and
+`.harness/org/entries/` that its Brief recalls (ADR-051, ADR-062).
 
 **Knowledge is reached through one port** (ADR-051). Foreman never parses or writes the entry format:
 Foreman-Knowledge's `knowledge.py` does, in four commands — `constraints` (every Constraint, verbatim, in
-order), `recall` (the entries a task's files or error trigger), `add` (file a draft entry, validated,
+order), `recall` (the entries a task's files, error or Topics trigger, a topic with its rule; the Brief
+guard runs it for every Worker, ADR-062), `add` (file a draft entry, validated,
 and regenerate `PROJECT.md`) and `check` (every learned rule that names a check, run on the lines added
 since `HEAD`; only the Worker's compile wrapper runs it, ADR-052). Once a repository's Knowledge is kept as entries, **`PROJECT.md` is a
 generated file**: the Constraints block, the repository class, the Reference index and a one-line
@@ -255,7 +256,7 @@ failure.
 ## Worker Standards
 
 - A Worker implements exactly one task, writes only files inside its Declared File Scope, and holds **no git and no test capability**. It holds one compile check (`bin/foreman-compile.ps1`) and compiles until clean before it reports; a Runtime hook refuses a subagent every other command (ADR-044). Where Foreman-Knowledge is pinned, "clean" includes the port's `check` on the lines it added (ADR-052).
-- **A Worker writes the Proof's tests first.** Its Brief quotes each cited criterion with its `Proof:` line, and it tests exactly those cases, through the entry point a user would use, before it writes the code. Where `.harness/org/` exists, `bin/foreman-brief-guard.ps1` refuses a Worker dispatch whose Brief lacks the Recalled knowledge section, and appends verbatim any Constraint or cited criterion's Proof it lacks (ADR-056). Earned by the Proving Ground's Calculator run (2026-11-13): 8 of 12 Briefs held no Constraint, none recalled anything, and T-004 existed only because a Worker tested other cases than the Proof's (ADR-052).
+- **A Worker writes the Proof's tests first.** Its Brief quotes each cited criterion with its `Proof:` line, and it tests exactly those cases, through the entry point a user would use, before it writes the code. Where `.harness/org/` exists, `bin/foreman-brief-guard.ps1` writes the Brief's Recalled knowledge section from the port (ADR-062), and appends verbatim any Constraint or cited criterion's Proof it lacks (ADR-056). Earned by the Proving Ground's Calculator run (2026-11-13): 8 of 12 Briefs held no Constraint, none recalled anything, and T-004 existed only because a Worker tested other cases than the Proof's (ADR-052).
 - A Worker's Brief carries the *status* of other tasks, never their content or implementation reasoning, plus pointers to interfaces earlier Phases created. It reads the repository itself when it needs an interface.
 - A Worker's report is a **manifest, not a payload**: files written, behavior now working, what it could not do, what it learned. The Iteration reads the diff from git, never from the report.
 - Scope is verified, not trusted: reported file sets must be pairwise disjoint, contained in their Declared File Scope, and their union must match `git status`. A violation means the plan was wrong to call the tasks independent.

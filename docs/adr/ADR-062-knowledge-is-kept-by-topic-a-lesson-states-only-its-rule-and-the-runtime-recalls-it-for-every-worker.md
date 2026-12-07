@@ -1,6 +1,6 @@
 # Knowledge is kept by topic, a lesson states only its rule, and the Runtime recalls it for every Worker
 
-**Status:** accepted by the owner on 2026-12-07; not built yet. The build order, files and tests are in
+**Status:** accepted by the owner on 2026-12-07; built the same day on Foreman-Knowledge `feat/topic-knowledge` and Foreman `docs/runtime-supplies-recall`, not merged; no store has been regrouped yet. The build order, files and tests are in
 [the plan](../proposals/2026-12-07-topic-knowledge-plan.md). Revises
 [ADR-051](./ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md) (recall
 gains `--topics`, the port keeps three commands),

@@ -164,7 +164,7 @@ If `.harness/run/` does not exist, this invocation is the Bootstrap. Do not impl
      Whether existing code stays is decided here, by the human, at the one gate they always see —
      never later as an Assumption. Earned by Calendar-Note `loop/music-player` (2026-09-24): a music player built on a pristine skeleton kept its Home and Setting screens, a posts API, a weather API, Room, Ktor and location and exact-alarm permissions — 61 of 99 Kotlin files unreachable from the feature — because nothing here ever asked what the PRD makes unnecessary.
    - `PLAN.md` — your execution strategy, including the **Phase grouping** produced by the conflict analysis and each task's **Declared File Scope** and **Model Tier**.
-   - `TASKS/` — one file per task; each task is a checkpoint of demonstrably working behavior, not an internal component (see `POLICIES.md` § Task Decomposition). Each fills **Follow** from the survey: the existing files its Worker copies the shape of, one for every kind of test it writes (`POLICIES.md`, Worker Standards).
+   - `TASKS/` — one file per task; each task is a checkpoint of demonstrably working behavior, not an internal component (see `POLICIES.md` § Task Decomposition). Each fills **Follow** from the survey: the existing files its Worker copies the shape of, one for every kind of test it writes (`POLICIES.md`, Worker Standards). Where `PROJECT.md` lists `## Topics`, each also fills **Topics**: the topics whose rule its Worker must follow, `-` when none (ADR-062).
    - `STATE.md` — initialized from the template. Note its field is `Stage`, not `Phase`: `Phase` means a group of tasks.
    - `RESUME.md` — the Resume Block (§9).
    - `AMENDMENTS.md`, `HISTORY.md`, `ESCALATION.md` — empty logs.
@@ -253,13 +253,12 @@ For each task in the Phase, dispatch one Worker subagent with a **Worker Brief**
   summarised, not judged relevant — you do not get to decide which traps a Worker needs. That judgement
   is exactly what shipped a delete icon rendered invisible against its own background, one commit after
   the trap had been written down correctly.
-- when `.harness/org/` exists, the **recalled knowledge**: the whole output of `python -I
-  .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge --org .harness/org/entries --paths
-  <every file of its Declared File Scope>`, with `--error-file <the failing output under .harness/run/evidence/>`
-  on a re-dispatch, plus the path of any entry in `PROJECT.md`'s Knowledge index whose `tasks` names this
-  kind of work. The Worker opens an entry only when it applies. Earned on Kanso (ADR-051): the same
-  `'when' expression must be exhaustive` failure came back after HSL, CURVES and LIGHTNESS, each Worker
-  meeting it fresh, while its 34 KB `PROJECT.md` reached every Brief whole
+- when `.harness/org/` exists, the task's **Topics** line, copied from its task file, and under `## Recalled
+  knowledge` the path of any entry in `PROJECT.md`'s Knowledge index whose `tasks` names this kind of work.
+  You do not run `recall` for a Worker: the Runtime runs it over the Brief's Declared File Scope, Topics and
+  `Previous attempt failed with:` text, and writes its output into that section (ADR-062). Earned on the
+  Photo-Edit-Toolbox roadmap: 65% of 889 Briefs had no recall over their own files, because one recall was
+  reused for slices, fix rounds and neighbouring tasks, and 147 Briefs dropped entries from it
 - the task's **Follow** list, copied from its task file
 - the **paths** of the reference topics this task touches (`.harness/knowledge/reference/<topic>.md`), from
   `PROJECT.md`'s index — those you may filter, and the Worker reads them itself
@@ -267,17 +266,18 @@ For each task in the Phase, dispatch one Worker subagent with a **Worker Brief**
 - every open item of `.harness/ISSUES.md` that names a file in its scope, quoted
 
 Lay the Brief out as `.harness/loop/templates/WORKER-BRIEF.template.md` does, never free-form. **Where
-`.harness/org/` exists, the Runtime checks it** (ADR-052): `bin/foreman-brief-guard.ps1` refuses a
-`loop-worker` dispatch whose prompt lacks a `## Recalled knowledge` section with the output under it: add
-it and dispatch again. A Constraint `constraints` prints (whitespace folded) or the Proof of a criterion it
-cites that the prompt lacks, it appends verbatim under a heading of its own and lets the dispatch go
-(ADR-056): 182 refusals across the Photo-Edit-Toolbox runs each quoted what was then pasted back. Earned on the Proving Ground's Calculator run
+`.harness/org/` exists, the Runtime completes it** (ADR-052, ADR-056, ADR-062): `bin/foreman-brief-guard.ps1`
+writes the recall, and appends verbatim any Constraint `constraints` prints (whitespace folded) or Proof of a
+cited criterion that the prompt lacks, then lets the dispatch go: 182 refusals across the Photo-Edit-Toolbox
+runs each quoted what was then pasted back. It refuses only a Brief with no Declared File Scope or Topics it
+can read and no `## Recalled knowledge` section: add one and dispatch again. Earned on the Proving Ground's Calculator run
 (2026-11-13): 8 of 12 free-form Briefs held none of the 8 Constraints, none recalled anything, T-002 went
 back from review for a Constraint its Brief lacked, and the Verifier opened T-004 because the Worker tested
 other cases than the Proof's.
 
-The port has **four commands**: `constraints`, `recall` and `add`, which you run, and `check`, which only
-the Worker's compile wrapper runs, on the lines added since `HEAD`, once its code compiles (ADR-052).
+The port has **four commands**: `constraints` and `add`, which you run, `recall`, which the Brief guard runs
+for each Worker (you may run it to plan), and `check`, which only the Worker's compile wrapper runs, on the
+lines added since `HEAD`, once its code compiles (ADR-052).
 
 That is everything a Worker gets from `.harness/`. The Runtime's read guard refuses a subagent every other
 file there — `DoD.md`, `PLAN.md`, `PROJECT.md`, `ISSUES.md`, the task files, the archive — and rewrites a

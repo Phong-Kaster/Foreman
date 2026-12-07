@@ -1,5 +1,9 @@
 # Foreman reaches Knowledge only through Foreman-Knowledge's three-command port, and never reads or writes the entry format itself
 
+> **Revised in part, 2026-12-07, by [ADR-062](./ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md):** `recall` also takes `--topics` and prints a Topic's rule
+> verbatim, and the Brief guard runs it for every Worker instead of the engine. The port keeps its
+> commands and its meaning; the reasoning below for reaching Knowledge only through it stands.
+
 Until now every Worker Brief carried "every Constraint from `PROJECT.md`, verbatim", and the Iteration
 met that by copying the file. On Kanso that file is 34 KB, almost all of it Constraints, and it went
 into every Brief whole: recall was "everything, every time". It still did not reach the agents that

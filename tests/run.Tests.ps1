@@ -4029,7 +4029,8 @@ Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" 
     $AlwaysDenied = @("Edit(.harness/org/**)", "Write(.harness/org/**)",
         "Edit(.harness/knowledge/lessons/**)", "Write(.harness/knowledge/lessons/**)",
         "Edit(.harness/knowledge/episodes/**)", "Write(.harness/knowledge/episodes/**)",
-        "Edit(.harness/knowledge/solutions/**)", "Write(.harness/knowledge/solutions/**)")
+        "Edit(.harness/knowledge/solutions/**)", "Write(.harness/knowledge/solutions/**)",
+        "Edit(.harness/knowledge/topics/**)", "Write(.harness/knowledge/topics/**)")
 
     It "grants the engine the three commands, each bound to this repository's Knowledge, and nothing else of the port" {
         $rules = @($Baseline.entries | ForEach-Object { $_.allow } | Where-Object { "$_" -match 'knowledge\.py' })
@@ -4104,7 +4105,8 @@ Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" 
             return $code
         }
         foreach ($p in @(".harness/knowledge/lessons/enum-when.md", ".harness/knowledge/episodes/e.md",
-                         ".harness/knowledge/solutions/s.md", ".harness/org/entries/code-style/kotlin-no-trailing-lambda.md")) {
+                         ".harness/knowledge/solutions/s.md", ".harness/org/entries/code-style/kotlin-no-trailing-lambda.md",
+                         ".harness/knowledge/topics/test-evidence.md", ".harness/knowledge/topics/test-evidence/verdict-line.md")) {
             Test-Read "loop-worker" $p | Should Be 0
             Test-Read "loop-reviewer" $p | Should Be 0
         }
@@ -4165,12 +4167,14 @@ Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" 
         $Skill | Should Match 'continue to step 0a'
     }
 
-    It "has the engine take Constraints, recall and new entries from the port, and keep today's behaviour without it" {
+    # Since ADR-062 the engine no longer runs recall for a Worker: the Brief guard does, over the Brief's own
+    # scope, Topics and failure (its own block below runs the --paths, --topics and --error-file it passes).
+    It "has the engine take Constraints and new entries from the port, leave recall to the Runtime, and keep today's behaviour without it" {
         $Spec | Should Match ([regex]::Escape("$Port constraints .harness/knowledge"))
-        $Spec | Should Match ([regex]::Escape(".harness/org/entries --paths"))
         $Spec | Should Match ([regex]::Escape("$Port add .harness/knowledge <draft>"))
         $Spec | Should Match 'otherwise every\s+Constraint in `\.harness/knowledge/PROJECT\.md`'
-        $Spec | Should Match '--error-file'
+        $Spec | Should Match 'You do not run `recall` for a Worker: the Runtime runs it'
+        $Spec | Should Match '\*\*Topics\*\*'
     }
 }
 
@@ -4208,22 +4212,40 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
         "## Verification Evidence Required",
         "| 3 | machine | Proof: not a criterion's | n/a |") -join "`n"
 
-    function New-PythonShim([string[]]$checkOut = @(), [int]$checkExit = 0) {
+    # `recall` answers with $recallOut and exit $recallExit, and copies the file it is given as
+    # --error-file to error-copy.txt, so a test can see what the guard passed before it deleted it.
+    function New-PythonShim([string[]]$checkOut = @(), [int]$checkExit = 0,
+                            [string[]]$recallOut = @("(no entry matches this task's files or error)"), [int]$recallExit = 0) {
         $dir = Join-Path ([System.IO.Path]::GetTempPath()) ("pyshim-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir "constraints.txt"), $Constraints + "`n", $Utf8)
         [System.IO.File]::WriteAllText((Join-Path $dir "check.txt"), (($checkOut -join "`r`n") + "`r`n"), $Utf8)
+        [System.IO.File]::WriteAllText((Join-Path $dir "recall.txt"), (($recallOut -join "`r`n") + "`r`n"), $Utf8)
         Set-Content -Path (Join-Path $dir "check-exit.txt") -Value "$checkExit" -Encoding ascii
+        Set-Content -Path (Join-Path $dir "recall-exit.txt") -Value "$recallExit" -Encoding ascii
         Set-Content -Path (Join-Path $dir "python.cmd") -Encoding ascii -Value @(
             "@echo off",
             "echo %*>>""%~dp0calls.txt""",
             "if ""%3""==""check"" goto check",
+            "if ""%3""==""recall"" goto recall",
             "type ""%~dp0constraints.txt""",
             "exit /b 0",
             ":check",
             "type ""%~dp0check.txt""",
             "set /p CODE=<""%~dp0check-exit.txt""",
-            "exit /b %CODE%")
+            "exit /b %CODE%",
+            ":recall",
+            # `shift` moves %0 too, so the shim's own folder is kept before the loop shifts.
+            "set ""HERE=%~dp0""",
+            "type ""%HERE%recall.txt""",
+            ":scan",
+            "if ""%~1""=="""" goto done",
+            "if ""%~1""==""--error-file"" copy /y ""%~2"" ""%HERE%error-copy.txt"" >nul",
+            "shift",
+            "goto scan",
+            ":done",
+            "set /p RCODE=<""%HERE%recall-exit.txt""",
+            "exit /b %RCODE%")
         return $dir
     }
 
@@ -4385,6 +4407,116 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
             (Test-Path (Join-Path $shim "calls.txt")) | Should Be $false
             # Task is the Agent tool's older name, and is checked the same way.
             (Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoRecalled) "Task").Exit | Should Be 2
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # ADR-062: replaying the 889 Worker dispatches of the Photo-Edit-Toolbox roadmap, 65% of Briefs had no
+    # recall over their own Declared File Scope, and 147 dropped entries from the one they had (975 in all).
+    # The guard now runs recall itself and writes its output, as the port printed it.
+    $Dot = [string][char]0xB7; $Arrow = [string][char]0x2192
+    $RecallOut = @(
+        "- ``.harness/knowledge/topics/test-evidence.md`` $Dash topic $Dash Evidence keeps the BUILD line (matched: path app/src/test/x/EngineTest.kt)",
+        "  Rule: Keep the command, the BUILD line and the counts $Dash never a cut-off run.",
+        "- ``.harness/knowledge/topics/test-evidence/verdict-line.md`` $Dash case $Dash Keep the verdict line (matched: path app/src/test/x/EngineTest.kt)",
+        "  Other cases, open one if it fits:",
+        "    $Dot a filtered run keeps its class lines $Arrow ``.harness/knowledge/topics/test-evidence/filtered.md``",
+        "- ``.harness/org/entries/code-style/kotlin-no-trailing-lambda.md`` $Dash lesson $Dash No trailing lambdas (matched: path app/src/main/java/x/CalculatorKeypad.kt)")
+
+    function New-ScopedBrief([string[]]$Scope = @(), [string[]]$Task = @(), [string[]]$Recalled = $null) {
+        $b = @("# WORKER BRIEF - T-002", "", "## Your task", "", "Make the engine add and subtract decimals.") + $Task
+        if ($Scope.Count -gt 0) { $b += @("", "## Declared File Scope (write ONLY these)", "") + $Scope }
+        $b += @("", "## Constraints (binding, copied verbatim)", "",
+                "- **Never** pass a lambda after the closing parenthesis; name it inside them $Dash evidence: ``CalculatorKeypad.kt``",
+                "- Every function and class carries KDoc with ``@author Phong-Kaster``, because review sends back any declaration that lacks it.")
+        if ($null -ne $Recalled) { $b += @("", "## Recalled knowledge", "") + $Recalled }
+        $b += @("", "## Report back", "", "A manifest, not a payload.")
+        return ($b -join "`n")
+    }
+
+    It "runs recall over the Brief's own scope and writes its output verbatim in place of the engine's" {
+        $shim = New-PythonShim -recallOut $RecallOut; $repo = New-PortRepo -WithPort
+        try {
+            $brief = New-ScopedBrief -Scope @('- `app/src/main/java/x/CalculatorKeypad.kt`', '- `app/src/test/x/EngineTest.kt` (new)') -Recalled @(
+                '- `.harness/knowledge/topics/test-evidence/verdict-line.md` - keep the verdict (rewritten by the engine)',
+                '- `.harness/knowledge/lessons/kotlin-when-exhaustive.md` - picked by kind of work')
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" $brief
+            $r.Exit | Should Be 0
+            $r.Err | Should BeNullOrEmpty
+            $prompt = Get-UpdatedPrompt $r
+            $prompt | Should Match '## Recalled knowledge \(knowledge\.py recall over your Declared File Scope; added by the Runtime\)'
+            foreach ($line in $RecallOut) { $prompt.Contains($line) | Should Be $true }
+            # An entry the port printed is not repeated in the engine's words; one it did not print is kept.
+            $prompt | Should Not Match 'rewritten by the engine'
+            $prompt | Should Match '### Also named by the Iteration\s+- `\.harness/knowledge/lessons/kotlin-when-exhaustive\.md` - picked by kind of work'
+            ([regex]::Matches($prompt, '(?m)^## Recalled knowledge')).Count | Should Be 1
+            $prompt.IndexOf("## Recalled knowledge") -lt $prompt.IndexOf("## Report back") | Should Be $true
+            (Get-Content (Join-Path $shim "calls.txt") -Raw) | Should Match 'recall \.harness/knowledge --org \.harness/org/entries --paths app/src/main/java/x/CalculatorKeypad\.kt app/src/test/x/EngineTest\.kt'
+            # The completed Brief passes the guard as it stands: the same recall, nothing to change.
+            "$((Invoke-BriefGuard $repo $shim "loop-worker" $prompt).Out)".Trim() | Should BeNullOrEmpty
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "adds the section when the Brief has none, and reads scopes written loosely" {
+        $shim = New-PythonShim -recallOut $RecallOut; $repo = New-PortRepo -WithPort
+        try {
+            $absolute = ($repo -replace '/', '\') + '\app\src\main\java\x\Abs.kt'
+            $brief = New-ScopedBrief -Scope @('- app/src/main/java/x/Bare.kt (new)', '- src/...', "1. $absolute")
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" $brief
+            $r.Exit | Should Be 0
+            $prompt = Get-UpdatedPrompt $r
+            $prompt | Should Match '## Recalled knowledge \(knowledge\.py recall over your Declared File Scope; added by the Runtime\)'
+            $calls = Get-Content (Join-Path $shim "calls.txt") -Raw
+            $calls | Should Match '--paths app/src/main/java/x/Bare\.kt app/src/main/java/x/Abs\.kt\s*$'
+            $calls | Should Not Match 'src/\.\.\.'
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "recalls the topics a task names, even with no scope, and reads '-' as none" {
+        $shim = New-PythonShim -recallOut $RecallOut; $repo = New-PortRepo -WithPort
+        try {
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-ScopedBrief -Task @("", '- **Topics:** `test-evidence`, `public-api-docs`'))
+            $r.Exit | Should Be 0
+            (Get-UpdatedPrompt $r) | Should Match '## Recalled knowledge \(knowledge\.py recall over your Topics; added by the Runtime\)'
+            (Get-Content (Join-Path $shim "calls.txt") -Raw) | Should Match '--topics test-evidence,public-api-docs'
+            Remove-Item (Join-Path $shim "calls.txt")
+            # No scope, no topics, no section: nothing to recall over, refused as before.
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-ScopedBrief -Task @("", '- **Topics:** -'))
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'Recalled knowledge: the Brief has no'
+            (Get-Content (Join-Path $shim "calls.txt") -Raw) | Should Not Match ' recall '
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "hands the last attempt's failure to recall as an error file, and deletes it" {
+        $shim = New-PythonShim -recallOut $RecallOut; $repo = New-PortRepo -WithPort
+        try {
+            $failure = "e: CalculatorKeypad.kt:12: 'when' expression must be exhaustive $Dash add the branch"
+            $brief = New-ScopedBrief -Scope @('- `app/src/main/java/x/CalculatorKeypad.kt`') -Task @("", "- **Attempt:** 2 of 3", "- **Previous attempt failed with:** $failure", "- **Model Tier:** Capable")
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" $brief
+            $r.Exit | Should Be 0
+            (Get-UpdatedPrompt $r) | Should Match "over your Declared File Scope, the last attempt's failure; added by the Runtime"
+            [System.IO.File]::ReadAllText((Join-Path $shim "error-copy.txt"), $Utf8).Trim() | Should Be $failure
+            $errorFile = [regex]::Match((Get-Content (Join-Path $shim "calls.txt") -Raw), '--error-file (\S+)').Groups[1].Value
+            $errorFile | Should Not BeNullOrEmpty
+            (Test-Path -LiteralPath $errorFile) | Should Be $false
+            # The template's comment alone is not a failure.
+            Remove-Item (Join-Path $shim "calls.txt")
+            $brief = New-ScopedBrief -Scope @('- `app/src/main/java/x/CalculatorKeypad.kt`') -Task @("", "- **Previous attempt failed with:** <!-- error tail, when this is a re-dispatch -->")
+            (Invoke-BriefGuard $repo $shim "loop-worker" $brief).Exit | Should Be 0
+            (Get-Content (Join-Path $shim "calls.txt") -Raw) | Should Not Match '--error-file'
+        } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "falls back to checking the engine's section when the port's recall fails" {
+        $shim = New-PythonShim -recallOut @("Traceback: boom") -recallExit 1; $repo = New-PortRepo -WithPort
+        try {
+            $scope = @('- `app/src/main/java/x/CalculatorKeypad.kt`')
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-ScopedBrief -Scope $scope -Recalled @('- `.harness/knowledge/lessons/a.md` - a'))
+            $r.Exit | Should Be 0
+            "$($r.Out)".Trim() | Should BeNullOrEmpty
+            $r = Invoke-BriefGuard $repo $shim "loop-worker" (New-ScopedBrief -Scope $scope)
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'Recalled knowledge: the Brief has no'
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 

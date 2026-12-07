@@ -1,5 +1,10 @@
 # A guard supplies what a script can, and points at the tool for the rest
 
+> **Revised in part, 2026-12-07, by [ADR-062](./ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md):** recall was the one thing left that the guard refused
+> for rather than supplied, "because recall needs the task's Declared File Scope, which the guard cannot
+> know". It can: the scope is a section of the Brief, readable in 837 of 889 recorded toolbox Briefs. The
+> guard now supplies recall too.
+
 The Photo-Edit-Toolbox roadmap ran nine Autonomous runs (P0 to PAD-fix, `D:\Astronex\Photo-Edit-Toolbox`,
 `loop/p0` … `loop/pad-fix`, 2026-11-17 to 2026-11-26). Every Dreaming report of those runs named the same three
 guards again, and the findings file kept for later

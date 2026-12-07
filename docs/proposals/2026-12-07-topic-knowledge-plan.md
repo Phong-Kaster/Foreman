@@ -1,6 +1,6 @@
 # Plan: knowledge by topic, rules in the Brief, recall run by the Runtime
 
-**Status:** plan, 2026-12-07. Not started. Carries out
+**Status:** plan, 2026-12-07. K1 to K4 and F1 to F4 built the same day (see Progress at the end); R1 and the verification steps remain. Carries out
 [ADR-062](../adr/ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md),
 which holds the reasons. This file holds the build: formats, steps in order, files, tests, and how each step is
 checked. It replaces the change list of
@@ -219,3 +219,58 @@ Guard), `docs/architecture.md`, revision notes at the top of ADR-051, ADR-052 an
   owner's review. The store is a local git repository, so the regroup is one revert away.
 - **The 80 / 150 word limits are guesses.** If R1 finds more than a few topics whose rule cannot fit, raise the
   limit in `entry.py` once, in the same pull request, and say so.
+
+## Progress
+
+### 2026-12-07: K1 to K4 and F1 to F4 built
+
+**Foreman-Knowledge** `feat/topic-knowledge` (`47dc451`, pushed, no pull request yet):
+
+- `entry.py`: kind `topic`, field `topic`, the 80 / 150 word limits, no `T-\d{3}` task id, `folder_of()`, and
+  `store_entries()`, which reads every folder and refuses a misplaced case or an orphan.
+- `match.py`: `recall_slots()` and `render()`; `--topics` on both CLIs. A topic and its matched cases take one slot,
+  at most 4 topics. Only column-0 lines are counted as used.
+- `project.py` (`## Topics`), `confidence.py` (cases scored by folder; a retire candidate carries `evidence`),
+  `apply.py` (`topics/`, `topics/<topic>/`, `moved_from`, duplicate-id and orphan checks before any write),
+  `knowledge.py add`, `dream.py`, `dream_org.py`.
+- Prompts: "keep every example" replaced; topic-shaped writes; tell a wrong rule from a right one that keeps being
+  broken. Schema, README and the web guide (`delivery.html`, `confidence.html`, `add-a-rule.html`).
+- Tests: `tests/test_topics.py`, 18 cases; 127 of 127 pass. Three deliberate code breaks (topic cap, rule
+  indentation, case word limit) each failed the tests that should catch them.
+- Backward compatibility on a copy of the toolbox store (flat): 100 of 100 path sets print byte for byte what
+  `main` prints, and `PROJECT.md` renders identically.
+
+**Foreman** `docs/runtime-supplies-recall`:
+
+- `bin/foreman-brief-guard.ps1`: runs recall over the Declared File Scope (heading or bold label; backticked or
+  bare paths; absolute made relative; placeholders skipped), `Topics:` and `Previous attempt failed with:` (to a
+  temporary file, deleted after). Writes the section verbatim, keeps the engine's other entries under "Also named
+  by the Iteration", and falls back to the old check when it can read nothing or the port fails.
+- Not in the plan, needed by it: the read guard lets a Worker open `.harness/knowledge/topics/**`, and `run.ps1`
+  denies the engine `Edit`/`Write` there and treats `topics/` as a store kept as entries, as it does `lessons/`.
+- `ENGINE.md` (Topics at planning; the recall bullet; the guard paragraph; the four commands), `POLICIES.md`,
+  `TASK.template.md`, `WORKER-BRIEF.template.md`, copied to the skill. `ENGINE.md` grew 793 bytes (60,030 to
+  60,823): the Topics line at planning and the guard's new duty, less the recall command the engine no longer runs.
+- README, `how-to-use.html`, `how-it-works.html`, `CONTEXT.md` (Topic, Recall, Brief Guard), `architecture.md`,
+  revision notes on ADR-051, ADR-052 and ADR-056.
+- Pester: the Brief guard block, 16 of 16 (5 new cases); the port block, 11 of 11.
+- End to end, real guard and real port (this branch) over a copy of the toolbox store: 40 recorded Worker Briefs
+  picked at random, 39 rewritten with the Runtime's section, 0 refused; em dashes survive the round trip. 32 of the
+  39 kept engine lines under "Also named by the Iteration": the engine had recalled over a wider scope than the
+  Brief's own, as the 2026-12-04 replay found.
+
+### Found while building
+
+- **The toolbox store's `PROJECT.md` fingerprint does not match its content** (same text, different hash), so
+  `assert_kept` reports a hand edit there and every `apply` or `add` on that store stops. R1 must look at this first.
+- **Git Bash heredocs on this machine eat backslashes** (`\b`, `\n`, `\u` in Python written through `<<'EOF'`).
+  Two regexes and two print calls came out wrong and were caught by tests. Code with backslashes is written with
+  the Write tool.
+
+### Still to do
+
+1. R1, the regroup of the toolbox store, after the `PROJECT.md` fingerprint is understood.
+2. K3's dry dream pass over a real session (R1 exercises the same prompts).
+3. Foreman-Knowledge README's sequence diagram still shows the Orchestrator calling `recall`; change it when
+   Foreman's side merges.
+4. Pull requests for both branches, then the Proving Ground run (verification step 2).
