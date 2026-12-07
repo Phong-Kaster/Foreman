@@ -1,5 +1,10 @@
 # The Runtime recalls for every Worker from the Brief's own scope
 
+> **Superseded 2026-12-07** by [ADR-062](../adr/ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md)
+> (decision 5) and [the plan](./2026-12-07-topic-knowledge-plan.md) (step F1). The guard design below is kept as
+> written, and the plan adds `Topics:` to it. Its three questions take the recommended answers. Checking it with
+> the owner showed a second loss further down: Workers opened 6 of 2219 listed entries.
+
 **Status:** proposal, 2026-12-04, waiting for the owner's approval. No code is written until the owner
 agrees. Fixes row 7 of [`2026-12-02-foreman-fixes-by-severity.md`](./2026-12-02-foreman-fixes-by-severity.md)
 in part: the part that lives in Foreman (cause 3 below). It would become ADR-062 and revise ADR-052 and
