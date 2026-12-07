@@ -183,9 +183,11 @@ Guard), `docs/architecture.md`, revision notes at the top of ADR-051, ADR-052 an
    store's `main`.
 - **Done when** `knowledge.py check` passes, `PROJECT.md` regenerates, every old lesson id is present (as a case or
   as retired-merged), and a replay of the recorded Briefs' scopes through the new recall shows the section at most
-  1.6 times the old word count over all Briefs, none above 2 times. (The first budget, the old count ±25%, could
+  1.65 times the old word count over all Briefs, none above 2 times. (The first budget, the old count ±25%, could
   not hold once the rules themselves were added: 230 words a Brief of rules alone. Revised by the owner,
-  2026-12-07.)
+  2026-12-07, to 1.6; raised to 1.65 the same day, when the topics' `related` links measured 1.63: about 11
+  words a Brief for naming each topic's neighbours. A next raise needs a reason of its own, not another
+  0.05.)
 
 ## How it is verified
 
@@ -295,7 +297,8 @@ fixture carries a `Related:` line and the guard writes it verbatim.
 Store `a05f86e` (`regroup/2026-12-07`): the 18 topics get 35 links, written through `apply.py`, every topic at
 least one and none more than three. Replayed over the 597 Briefs, the section is **1.63 times** the old one
 (median 1.64, max 1.97), from 1.59 without links: about 11 words a Brief. That is over R1's "at most 1.6"
-criterion by 0.03, with none above 2; the owner decides whether the criterion moves or the links shrink. The
+criterion by 0.03, with none above 2. **Decided by the owner, 2026-12-07:** the criterion becomes 1.65 and the
+links stay. The
 toolbox is the only store with topics: the Proving Ground's 16 lessons and Kanso's store are flat, and
 organisation entries stay grouped by area (ADR-062, Open), so no other store has anything to link.
 
@@ -314,4 +317,3 @@ organisation entries stay grouped by area (ADR-062, Open), so no other store has
 3. Foreman-Knowledge README's sequence diagram still shows the Orchestrator calling `recall`; change it when
    Foreman's side merges.
 4. Pull requests for both branches, then the Proving Ground run (verification step 2).
-5. The owner rules on R1's budget criterion now that links make it 1.63 (above).

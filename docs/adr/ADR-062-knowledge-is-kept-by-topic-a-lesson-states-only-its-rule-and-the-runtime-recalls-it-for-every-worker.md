@@ -93,7 +93,9 @@ also follow: one way, topic to topic, never on a case. Recall prints the ids on 
 the rule, names and never their rules, so the Brief grows by a few words and the digest does not count a related
 topic as used. `PROJECT.md` adds them to the topic's line for the plan. `apply` and `add` refuse a pass that leaves
 a live topic linking to a missing or retired one, so a merge repoints its links in the same pass
-(Foreman-Knowledge `3b93cb7`). Three is a guess, not a measurement. **What would change this:** a run whose
+(Foreman-Knowledge `3b93cb7`). Three is a guess, not a measurement. Applied to the toolbox store (35 links on 18
+topics, store `a05f86e`), the 597-Brief replay went from 1.59 to 1.63 times the old section (max 1.97), and the
+owner raised R1's budget from 1.6 to 1.65 to keep the links. **What would change this:** a run whose
 Worker broke a related topic's rule after its Brief showed the id. That earns printing the related rules (the
 option rejected below), from the same field.
 
