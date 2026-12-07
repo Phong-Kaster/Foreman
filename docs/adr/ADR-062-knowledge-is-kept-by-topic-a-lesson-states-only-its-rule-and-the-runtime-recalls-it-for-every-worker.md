@@ -50,10 +50,18 @@ repository rules). Constraints stay where they are and still reach every Brief v
 ([ADR-016](./ADR-016-constraints-are-never-filtered.md)). Episodes and Solutions keep their
 folders.
 
-**2. A lesson states only its lesson.** A case body is at most 150 words in three parts: **Rule** ("Never X,
+**2. A lesson states only its lesson.** A case body is at most 600 words (and 4 KB) in three parts: **Rule** ("Never X,
 because Y; instead Z"), **Looks like** (one line showing what the failure looks like) and **How** (the steps or
 the command). The body holds no incident log, no task id and no phase name. A repeat of a failure adds to
 `evidence` and `sources` and goes in the dream report; the body changes only when the rule itself gets sharper.
+
+**Decided by the owner, 2026-12-07:** 600 words, not the 150 first built. At 150, R1's regroup of the toolbox store
+cut detail as well as history (the longest case came out at 146; a 526-word lesson lost its list of the places a new
+public member is forgotten), and a case with a code sample and its steps, such as asking for the notification
+permission on Android 13 and above, does not fit. The limit costs a Brief nothing, because a Brief prints a case's
+path, not its body (decision 3); the task-id check, not the word count, is what keeps an incident log out. **What
+would change this:** cases that grow toward 600 by telling the story of a failure, or Workers opening long cases and
+missing the rule in them; then the answer is to split the case, not to raise the limit again.
 `episodes/` keeps its job: one failure worth looking up next time, not the history of a lesson. Forgetting is
 unaffected. The four reasons a dream may retire an entry (a citation gone, its commit reverted, a new Constraint
 or Open Issue at the same code, used at least 5 times while helping less than 30%) all read frontmatter or the
@@ -94,7 +102,7 @@ Brief with no readable scope passes as it does today.
 
 **6. The dream writes this shape and keeps it.** The orchestrator prompt drops "keep every example". A new finding
 becomes a new case or sharpens an existing topic's rule. `entry.py` refuses a topic rule over 80 words, a case
-body over 150, and a body naming a task id (`T-\d+`). When the orchestrator judges a retire candidate, it is shown
+body over 600 words, and a body naming a task id (`T-\d+`). When the orchestrator judges a retire candidate, it is shown
 the entry's `evidence` counts, so that "the rule is wrong" can be told apart from "the rule is right and keeps
 being broken". The second answer means adding a `check`, as the existing "ignored twice" rule already says.
 

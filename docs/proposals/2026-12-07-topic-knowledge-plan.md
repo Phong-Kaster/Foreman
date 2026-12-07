@@ -63,7 +63,7 @@ result lines.
 
 - `kind` stays `lesson`, so `confidence.py`, `apply.py` and the retire path treat a case as they treat a lesson
   today. The new field is `topic`, and it must name an existing topic.
-- The body is at most 150 words, in the three parts, with no `T-\d+` task id. Phase names are left to the prompt,
+- The body is at most 600 words (raised from 150 by the owner, 2026-12-07), in the three parts, with no `T-\d+` task id. Phase names are left to the prompt,
   because a regex cannot tell "P5" from a product name.
 
 ### Recall output for a matched topic
@@ -105,7 +105,7 @@ new shape, then the one-off regroup.
 **K1. Schema and validation** (about 2 h)
 - `schema/knowledge-entry.md`: kind `topic`, field `topic` on a lesson, the folder layout, the word limits, and the
   three body parts.
-- `scripts/entry.py`: `KINDS` gains `topic`; validate the rule ≤ 80 words, a case body ≤ 150 words, no `T-\d+`, and
+- `scripts/entry.py`: `KINDS` gains `topic`; validate the rule ≤ 80 words, a case body ≤ 600 words (first 150), no `T-\d+`, and
   that `topic` names an existing topic file. A topic needs no `when`. Every other kind still needs one.
 - `scripts/project.py`: `KIND_DIRS` reads `topics/` (both levels); the Knowledge index lists each topic as
   `id — summary — N cases` before the flat entries.
@@ -220,7 +220,7 @@ Guard), `docs/architecture.md`, revision notes at the top of ADR-051, ADR-052 an
   flat store is the guard; merge K before the toolbox's next phase starts, not during one.
 - **A regroup that loses a rule.** Mitigated by R1's checks (every old id present, report list per entry) and the
   owner's review. The store is a local git repository, so the regroup is one revert away.
-- **The 80 / 150 word limits are guesses.** If R1 finds more than a few topics whose rule cannot fit, raise the
+- **The 80 / 150 word limits were guesses** (150 became 600 after R1, owner, 2026-12-07). If R1 finds more than a few topics whose rule cannot fit, raise the
   limit in `entry.py` once, in the same pull request, and say so.
 
 ## Progress
@@ -264,7 +264,7 @@ Guard), `docs/architecture.md`, revision notes at the top of ADR-051, ADR-052 an
 
 ### 2026-12-07: R1 regrouped the toolbox store
 
-Store branch `regroup/2026-12-07` (`5c50c95`, local, not merged into the store's `main`):
+Store branch `regroup/2026-12-07` (`5c50c95`, `d7e1709`, local, not merged into the store's `main`):
 
 - 87 lessons moved into 18 topics through `apply.py` (`moved_from`); bodies cut to Rule / Looks like / How
   (15,019 to 8,382 words, longest case 146). One merge: `nan-passes-coerce-in-then-throws` (proposed) into
@@ -273,6 +273,9 @@ Store branch `regroup/2026-12-07` (`5c50c95`, local, not merged into the store's
 - `knowledge.py check` exits 0; 100 of 100 old ids present; `PROJECT.md` regenerates with a `## Topics` section.
 - Budget replay, 597 Briefs: 3.9 times the old section as first built; 1.59 times after the owner chose rules and
   paths only (Foreman-Knowledge `cb55125`). The commit body lists each case with the dream reports naming it.
+- Then the owner raised the case limit to 600 words (Foreman-Knowledge `f1efafa`): `d7e1709` gives back the
+  detail the 150-word cut took from the ten cases cut hardest (285 to 392 words each, history still out).
+  A Brief prints a case's path, not its body, so the budget replay does not move.
 
 Foreman-Knowledge fixes found on the way (`feat/topic-knowledge`, pushed):
 

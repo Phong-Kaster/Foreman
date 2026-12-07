@@ -157,7 +157,7 @@ A Knowledge Entry describing how a recurring kind of work is done well — the s
 _Avoid_: Recipe, how-to, playbook
 
 **Topic**:
-A group of Lessons that share one rule, kept in a repository's `.harness/knowledge/topics/`: the Topic states the rule every case shares in at most 80 words, and each case is a Lesson of at most 150 words that states only its lesson (Rule, Looks like, How), never the history of meeting it. Recall puts a Topic's rule into a Brief verbatim; a task names the Topics its Worker must follow on its `Topics:` line ([ADR-062](./docs/adr/ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md)).
+A group of Lessons that share one rule, kept in a repository's `.harness/knowledge/topics/`: the Topic states the rule every case shares in at most 80 words, and each case is a Lesson of at most 600 words that states only its lesson (Rule, Looks like, How), never the history of meeting it. Recall puts a Topic's rule into a Brief verbatim; a task names the Topics its Worker must follow on its `Topics:` line ([ADR-062](./docs/adr/ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md)).
 _Avoid_: Category, folder (a Topic is a rule, not a place to file things)
 
 **Knowledge Port**:
