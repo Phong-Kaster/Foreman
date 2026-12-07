@@ -290,7 +290,14 @@ Foreman-Knowledge fixes found on the way (`feat/topic-knowledge`, pushed):
 Foreman-Knowledge `3b93cb7` (`feat/topic-knowledge`, pushed): a topic's `related` names up to three topics, one
 way; recall prints them as `  Related: a, b` under the rule; `PROJECT.md` adds ` · related: …`; `apply` and `add`
 refuse a link to a missing or retired topic. 136 Foreman-Knowledge tests pass (5 new); the Brief guard's
-fixture carries a `Related:` line and the guard writes it verbatim. No toolbox topic has links yet.
+fixture carries a `Related:` line and the guard writes it verbatim.
+
+Store `a05f86e` (`regroup/2026-12-07`): the 18 topics get 35 links, written through `apply.py`, every topic at
+least one and none more than three. Replayed over the 597 Briefs, the section is **1.63 times** the old one
+(median 1.64, max 1.97), from 1.59 without links: about 11 words a Brief. That is over R1's "at most 1.6"
+criterion by 0.03, with none above 2; the owner decides whether the criterion moves or the links shrink. The
+toolbox is the only store with topics: the Proving Ground's 16 lessons and Kanso's store are flat, and
+organisation entries stay grouped by area (ADR-062, Open), so no other store has anything to link.
 
 ### Found while building
 
@@ -307,4 +314,4 @@ fixture carries a `Related:` line and the guard writes it verbatim. No toolbox t
 3. Foreman-Knowledge README's sequence diagram still shows the Orchestrator calling `recall`; change it when
    Foreman's side merges.
 4. Pull requests for both branches, then the Proving Ground run (verification step 2).
-5. Give the toolbox store's 18 topics their `related` links (a dream pass, or by hand on `regroup/2026-12-07`).
+5. The owner rules on R1's budget criterion now that links make it 1.63 (above).
