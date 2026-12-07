@@ -285,6 +285,13 @@ Foreman-Knowledge fixes found on the way (`feat/topic-knowledge`, pushed):
 - `42984bb`: `apply` and `add` checked for hand edits again after writing, so a store with that old fingerprint
   stopped half-applied (found applying R1 to a copy first). They now check once, before any write.
 
+### 2026-12-07: links between topics (owner's option A)
+
+Foreman-Knowledge `3b93cb7` (`feat/topic-knowledge`, pushed): a topic's `related` names up to three topics, one
+way; recall prints them as `  Related: a, b` under the rule; `PROJECT.md` adds ` · related: …`; `apply` and `add`
+refuse a link to a missing or retired topic. 136 Foreman-Knowledge tests pass (5 new); the Brief guard's
+fixture carries a `Related:` line and the guard writes it verbatim. No toolbox topic has links yet.
+
 ### Found while building
 
 - **The toolbox store's `PROJECT.md` fingerprint does not match its content**: understood and fixed, above.
@@ -300,3 +307,4 @@ Foreman-Knowledge fixes found on the way (`feat/topic-knowledge`, pushed):
 3. Foreman-Knowledge README's sequence diagram still shows the Orchestrator calling `recall`; change it when
    Foreman's side merges.
 4. Pull requests for both branches, then the Proving Ground run (verification step 2).
+5. Give the toolbox store's 18 topics their `related` links (a dream pass, or by hand on `regroup/2026-12-07`).

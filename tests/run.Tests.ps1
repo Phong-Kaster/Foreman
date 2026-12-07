@@ -4413,10 +4413,12 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
     # ADR-062: replaying the 889 Worker dispatches of the Photo-Edit-Toolbox roadmap, 65% of Briefs had no
     # recall over their own Declared File Scope, and 147 dropped entries from the one they had (975 in all).
     # The guard now runs recall itself and writes its output, as the port printed it.
-    # The port's topic output as the owner chose it after R1's replay (2026-12-07): rule and paths, no summaries.
+    # The port's topic output as the owner chose it after R1's replay (2026-12-07): rule and paths, no summaries,
+    # and the ids of the topic's related topics (Foreman-Knowledge 3b93cb7), names only.
     $RecallOut = @(
         "- ``.harness/knowledge/topics/test-evidence.md`` $Dash topic (matched: path app/src/test/x/EngineTest.kt)",
         "  Rule: Keep the command, the BUILD line and the counts $Dash never a cut-off run.",
+        "  Related: dod-proof-matches-the-dod",
         "- ``.harness/knowledge/topics/test-evidence/verdict-line.md`` $Dash case (matched: path app/src/test/x/EngineTest.kt)",
         "- ``.harness/org/entries/code-style/kotlin-no-trailing-lambda.md`` $Dash lesson $Dash No trailing lambdas (matched: path app/src/main/java/x/CalculatorKeypad.kt)")
 

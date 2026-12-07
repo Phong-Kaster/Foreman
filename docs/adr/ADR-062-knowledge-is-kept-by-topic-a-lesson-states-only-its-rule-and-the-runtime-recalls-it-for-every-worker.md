@@ -85,6 +85,18 @@ enough; or a Brief section long enough to crowd the Worker's own context.
 Stores with flat `lessons/` keep working unchanged, because every consumer gets Foreman-Knowledge `main` the moment
 it merges.
 
+**Decided by the owner, 2026-12-07: a topic may link to up to three topics.** The owner asked how a topic with
+many special cases (notification permission) reaches the rules next to it: one permission sheet per session, a
+notification opening a cold start. Recall already brings a neighbour topic when the task touches one of its
+files, and nothing named it otherwise. A topic now carries `related`, at most three topic ids a reader of it must
+also follow: one way, topic to topic, never on a case. Recall prints the ids on an indented `Related:` line under
+the rule, names and never their rules, so the Brief grows by a few words and the digest does not count a related
+topic as used. `PROJECT.md` adds them to the topic's line for the plan. `apply` and `add` refuse a pass that leaves
+a live topic linking to a missing or retired one, so a merge repoints its links in the same pass
+(Foreman-Knowledge `3b93cb7`). Three is a guess, not a measurement. **What would change this:** a run whose
+Worker broke a related topic's rule after its Brief showed the id. That earns printing the related rules (the
+option rejected below), from the same field.
+
 **4. The plan names a task's topics.** The task file gains `Topics:`, written at planning time from the topic list
 in `PROJECT.md`'s Knowledge index (about eleven names per repository, few enough to choose from rather than to
 guess). Recall takes `--topics` and matches those topics whole. This is how the notification-permission rule
@@ -135,6 +147,11 @@ delivery was not the bottleneck, and the next lever is a script check per rule, 
   first version. `when.tasks` strings are written by the dream ("add a region tool", "DoD 33"), and the 2026-12-04
   replay showed the engine already struggles to pick entries by kind of work. A list of about eleven names, read
   once at planning time, is a choice. Matching free text is a guess.
+- **Recall prints the rules of a topic's related topics too.** Rejected for now (owner, 2026-12-07). Up to 80
+  words a related topic in every Brief its topic reaches, for a gap no run has shown: a neighbour whose files the
+  task touches is recalled already. The `related` field keeps this one step away.
+- **A free-text "See also" line in the topic's body.** Rejected. Nothing reads it, so a merged or renamed topic
+  leaves the line pointing nowhere and no check says so.
 - **Stronger wording in ENGINE.md for pasting recall whole.** Rejected in the 2026-12-04 proposal. §6.5 already
   says "the whole output", and 65% of Briefs had no recall over their own files. An instruction skipped under
   load is a wish ([ADR-002](./ADR-002-stateless-iteration-dumb-runtime.md)).
