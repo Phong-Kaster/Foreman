@@ -8,7 +8,7 @@
 # and, under .harness/, only what its role needs:
 #
 #   loop-worker    .harness/knowledge/reference/**, .harness/knowledge/DOMAIN.md, and the Knowledge
-#                  Entries a Brief's recall names: .harness/knowledge/lessons|episodes|solutions/**
+#                  Entries a Brief's recall names: .harness/knowledge/lessons|episodes|solutions|topics/**
 #                  and .harness/org/entries/** (ADR-051)
 #   loop-reviewer  the Worker's set, .harness/run/evidence/**, .harness/loop/POLICIES.md
 #   loop-analyst   everything under .harness/ except .harness/archive/**
@@ -122,10 +122,12 @@ if ($pattern) {
     $candidates += if ($rel) { "$rel/$($pattern -replace '\\', '/')" } else { ($pattern -replace '\\', '/') }
 }
 
-# A Brief names recalled entries by path and a Worker opens the ones that apply (ADR-051); the
+# A Brief names recalled entries by path and a Worker opens the ones that apply (ADR-051), a topic's other
+# cases among them (ADR-062); the
 # Constraints among them are already quoted in the Brief, so reading them again costs only tokens.
 $workerAllowed = @('.harness/knowledge/reference', '.harness/knowledge/reference/*', '.harness/knowledge/domain.md',
     '.harness/knowledge/lessons/*', '.harness/knowledge/episodes/*', '.harness/knowledge/solutions/*',
+    '.harness/knowledge/topics/*',
     '.harness/org/entries/*')
 $allowed = switch ($agent) {
     "loop-analyst"  { @('.harness/*') }

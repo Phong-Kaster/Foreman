@@ -1,5 +1,9 @@
 # A Worker is dispatched only with a complete Brief, and its compile step runs the learned checks
 
+> **Revised in part, 2026-12-07, by [ADR-062](./ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md):** the Brief guard now writes the Recalled knowledge
+> section itself, from `recall` over the Brief's Declared File Scope, Topics and last failure. It refuses
+> only a Brief in which it finds neither a scope, Topics nor a Recalled knowledge section.
+
 > **Revised in part, 2026-11-27, by [ADR-056](./ADR-056-a-guard-supplies-what-a-script-can-and-points-at-the-tool-for-the-rest.md):**
 > the Brief guard no longer refuses a Brief for a missing Constraint or a cited criterion's missing Proof;
 > it appends them verbatim and lets the dispatch go. Only a missing Recalled knowledge section is still

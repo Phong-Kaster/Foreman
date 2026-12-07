@@ -13,6 +13,10 @@
      one for the production code, one for every kind of test the task writes - its imports, its
      helpers, how it measures a size, a colour or a position. Written at bootstrap from the survey. -->
   - `path/to/ExistingTest.kt` - imports, the test rule, how a node's size is read in dp
+- **Topics:** `topic-id`, `other-topic-id` <!-- on this one line: the topic ids, from PROJECT.md's
+     "## Topics", whose rule this task's Worker must follow; "-" when none fits or PROJECT.md lists no
+     topics. The Runtime recalls each named topic whole, before the task touches any matching file
+     (ADR-062). -->
 
 ## Description
 

@@ -383,7 +383,9 @@ function Compile-PermissionSettings {
         "Edit(.harness/knowledge/episodes/**)",
         "Write(.harness/knowledge/episodes/**)",
         "Edit(.harness/knowledge/solutions/**)",
-        "Write(.harness/knowledge/solutions/**)"
+        "Write(.harness/knowledge/solutions/**)",
+        "Edit(.harness/knowledge/topics/**)",
+        "Write(.harness/knowledge/topics/**)"
     )
 
     # Once a repository's Knowledge is kept as entries, PROJECT.md is generated from them, and a hand
@@ -394,10 +396,10 @@ function Compile-PermissionSettings {
     # port is the writer only where entries exist, and a run that has entries but no port cannot keep
     # its Knowledge at all - it stops instead of guessing (ADR-051).
     $knowledgeDir = Join-Path $RepoRoot ".harness/knowledge"
-    $inEntries = @("lessons", "episodes", "solutions" | Where-Object { Test-Path (Join-Path $knowledgeDir $_) -PathType Container }).Count -gt 0
+    $inEntries = @("lessons", "episodes", "solutions", "topics" | Where-Object { Test-Path (Join-Path $knowledgeDir $_) -PathType Container }).Count -gt 0
     if ($inEntries) {
         if (-not (Test-Path (Join-Path $OrgDir "skills/dream/scripts/knowledge.py"))) {
-            $message = "This repository's Knowledge is kept as entries (.harness/knowledge/lessons/, episodes/, solutions/), and only Foreman-Knowledge's knowledge.py can read and write them, but .harness/org/ does not hold it. Launch through /foreman, which materializes Foreman-Knowledge into .harness/org/ (ADR-051)."
+            $message = "This repository's Knowledge is kept as entries (.harness/knowledge/lessons/, episodes/, solutions/, topics/), and only Foreman-Knowledge's knowledge.py can read and write them, but .harness/org/ does not hold it. Launch through /foreman, which materializes Foreman-Knowledge into .harness/org/ (ADR-051)."
             Write-Host $message -ForegroundColor Red
             Write-RunLog $message
             Stop-Run 4 "FAILED" $message

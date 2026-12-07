@@ -26,6 +26,8 @@ or the organisation already learned (`path:line: [entry] message`); fix those th
 - **Model Tier:** Fast | Capable <!-- assigned at planning; escalates to Capable after a failed Fast attempt -->
 - **Previous attempt failed with:** <!-- error tail, when this is a re-dispatch. Your scope has been
      reverted to the last checkpoint, so you are starting clean, not on top of the failed work. -->
+- **Topics:** <!-- the task file's Topics line, on this one line; "-" when none. The Runtime recalls these
+     topics for you (ADR-062). -->
 
 ## DoD criteria this task cites
 
@@ -100,16 +102,17 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 
 ## Recalled knowledge
 
-<!-- Only when .harness/org/ exists (ADR-051); omit the section otherwise. Where it exists, the Runtime
-     refuses a Worker dispatch without this heading and the port's output under it, and without every
-     Constraint above, verbatim (ADR-052). The whole output of
-     `python -I .harness/org/skills/dream/scripts/knowledge.py recall .harness/knowledge --org
-     .harness/org/entries --paths <every file of the Declared File Scope>`, with `--error-file <the failing
-     output>` on a re-dispatch, pasted as it came, plus the path of any entry in PROJECT.md's Knowledge
-     index whose `tasks` names this kind of work. Each line is one entry's summary: open the entry only
-     when it applies to what you are about to write. Repository entries live in .harness/knowledge/,
-     the organisation's in .harness/org/entries/; both are read-only to you. A repository's own CLAUDE.md
-     wins over an organisation entry that contradicts it - say so in your report. -->
+<!-- Only when .harness/org/ exists (ADR-051); omit the section otherwise. The Iteration writes here
+     only the path of any entry in PROJECT.md's Knowledge index whose `tasks` names this kind of work. The
+     Runtime then runs `knowledge.py recall` over the Declared File Scope, the Topics line and the
+     previous attempt's failure, and writes its output here verbatim, keeping the Iteration's lines that
+     name another entry under "Also named by the Iteration" (ADR-062). A topic's line comes with its rule:
+     follow it. A case or entry line is a summary: open the file only when you need its "How". Repository
+     entries live in .harness/knowledge/, the organisation's in .harness/org/entries/; both are read-only
+     to you. A repository's own CLAUDE.md wins over an organisation entry that contradicts it - say so in
+     your report. -->
+- `.harness/knowledge/topics/<topic>.md` — topic — <summary> (matched: path <file>)
+  Rule: <the topic's rule, verbatim>
 - `.harness/knowledge/lessons/<id>.md` — lesson — <summary> (matched: path <file>)
 
 ## Reference topics
