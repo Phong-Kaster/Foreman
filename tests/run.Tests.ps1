@@ -4413,13 +4413,11 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
     # ADR-062: replaying the 889 Worker dispatches of the Photo-Edit-Toolbox roadmap, 65% of Briefs had no
     # recall over their own Declared File Scope, and 147 dropped entries from the one they had (975 in all).
     # The guard now runs recall itself and writes its output, as the port printed it.
-    $Dot = [string][char]0xB7; $Arrow = [string][char]0x2192
+    # The port's topic output as the owner chose it after R1's replay (2026-12-07): rule and paths, no summaries.
     $RecallOut = @(
-        "- ``.harness/knowledge/topics/test-evidence.md`` $Dash topic $Dash Evidence keeps the BUILD line (matched: path app/src/test/x/EngineTest.kt)",
+        "- ``.harness/knowledge/topics/test-evidence.md`` $Dash topic (matched: path app/src/test/x/EngineTest.kt)",
         "  Rule: Keep the command, the BUILD line and the counts $Dash never a cut-off run.",
-        "- ``.harness/knowledge/topics/test-evidence/verdict-line.md`` $Dash case $Dash Keep the verdict line (matched: path app/src/test/x/EngineTest.kt)",
-        "  Other cases, open one if it fits:",
-        "    $Dot a filtered run keeps its class lines $Arrow ``.harness/knowledge/topics/test-evidence/filtered.md``",
+        "- ``.harness/knowledge/topics/test-evidence/verdict-line.md`` $Dash case (matched: path app/src/test/x/EngineTest.kt)",
         "- ``.harness/org/entries/code-style/kotlin-no-trailing-lambda.md`` $Dash lesson $Dash No trailing lambdas (matched: path app/src/main/java/x/CalculatorKeypad.kt)")
 
     function New-ScopedBrief([string[]]$Scope = @(), [string[]]$Task = @(), [string[]]$Recalled = $null) {

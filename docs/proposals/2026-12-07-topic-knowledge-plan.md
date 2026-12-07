@@ -1,6 +1,7 @@
 # Plan: knowledge by topic, rules in the Brief, recall run by the Runtime
 
-**Status:** plan, 2026-12-07. K1 to K4 and F1 to F4 built the same day (see Progress at the end); R1 and the verification steps remain. Carries out
+**Status:** plan, 2026-12-07. K1 to K4, F1 to F4 and R1 built the same day (see Progress at the end); the owner's review of R1 and
+the verification steps remain. Carries out
 [ADR-062](../adr/ADR-062-knowledge-is-kept-by-topic-a-lesson-states-only-its-rule-and-the-runtime-recalls-it-for-every-worker.md),
 which holds the reasons. This file holds the build: formats, steps in order, files, tests, and how each step is
 checked. It replaces the change list of
@@ -68,16 +69,16 @@ result lines.
 ### Recall output for a matched topic
 
 ```text
-- `.harness/knowledge/topics/test-evidence.md` — topic — Test evidence keeps the command, BUILD line and counts. (matched: path .harness/run/evidence/p3-test.txt)
+- `.harness/knowledge/topics/evidence-shows-the-run.md` — topic (matched: path .harness/run/evidence/p3-test.txt)
   Rule: <the topic's rule, verbatim>
-- `.harness/knowledge/topics/test-evidence/test-evidence-keeps-verdict-line-and-test-count.md` — case — <summary> (matched: path …)
-  Other cases, open one if it fits:
-    · a filtered run keeps per-class lines → `.harness/knowledge/topics/test-evidence/filtered-run-keeps-class-lines.md`
+- `.harness/knowledge/topics/evidence-shows-the-run/test-evidence-keeps-verdict-line-and-test-count.md` — case (matched: path …)
 ```
 
-- Column-0 `- \`` lines are the topic and the cases that matched. The digest counts those as `used`. Listed but
-  unmatched cases are indented, so they are not counted. A test in Foreman-Knowledge pins both.
-- A topic named by `--topics` with no case matched prints its line and rule, and lists every case indented.
+- Column-0 `- \`` lines are the topic and the cases that matched. The digest counts those as `used`. Unmatched
+  cases are not printed; the topic file lists them. A test in Foreman-Knowledge pins it.
+- A topic named by `--topics` with no case matched prints its line and its rule.
+- No summaries (decided by the owner, 2026-12-07, after R1's replay: with them the section was 3.9 times the old
+  one, without them 1.59 times; ADR-062 decision 3).
 - Slots: a topic and its matched cases take one slot, out of the existing eight, and topics take at most four
   slots. Episodes, Solutions, organisation entries and flat lessons fill the rest, ranked as today.
 - A store with no `topics/` prints byte-for-byte what it prints today.
@@ -181,8 +182,10 @@ Guard), `docs/architecture.md`, revision notes at the top of ADR-051, ADR-052 an
 5. The owner reviews the regroup diff, with the per-entry report list in its description, and merges it into the
    store's `main`.
 - **Done when** `knowledge.py check` passes, `PROJECT.md` regenerates, every old lesson id is present (as a case or
-  as retired-merged), and a replay of the 712 recorded Briefs' scopes through the new recall shows the Brief's
-  section within the old word count (sum of the eight summary lines, per Brief, ±25%).
+  as retired-merged), and a replay of the recorded Briefs' scopes through the new recall shows the section at most
+  1.6 times the old word count over all Briefs, none above 2 times. (The first budget, the old count ±25%, could
+  not hold once the rules themselves were added: 230 words a Brief of rules alone. Revised by the owner,
+  2026-12-07.)
 
 ## How it is verified
 
@@ -259,18 +262,38 @@ Guard), `docs/architecture.md`, revision notes at the top of ADR-051, ADR-052 an
   39 kept engine lines under "Also named by the Iteration": the engine had recalled over a wider scope than the
   Brief's own, as the 2026-12-04 replay found.
 
+### 2026-12-07: R1 regrouped the toolbox store
+
+Store branch `regroup/2026-12-07` (`5c50c95`, local, not merged into the store's `main`):
+
+- 87 lessons moved into 18 topics through `apply.py` (`moved_from`); bodies cut to Rule / Looks like / How
+  (15,019 to 8,382 words, longest case 146). One merge: `nan-passes-coerce-in-then-throws` (proposed) into
+  `public-data-class-nan-reaches-render-through-change`. The four lessons no dream report names keep their old
+  bodies in `episodes/regroup-2026-12-07-incidents-no-report-names.md`. The 12 Constraints are untouched.
+- `knowledge.py check` exits 0; 100 of 100 old ids present; `PROJECT.md` regenerates with a `## Topics` section.
+- Budget replay, 597 Briefs: 3.9 times the old section as first built; 1.59 times after the owner chose rules and
+  paths only (Foreman-Knowledge `cb55125`). The commit body lists each case with the dream reports naming it.
+
+Foreman-Knowledge fixes found on the way (`feat/topic-knowledge`, pushed):
+
+- `9d4796d`: **the toolbox `PROJECT.md` fingerprint** was taken over 14 carriage returns. The dream pass works in
+  a fresh `core.autocrlf=true` checkout, `render()` pasted CRLF `repository.md`, git stored LF. Now `render()`
+  returns LF, and a file that regenerating would not change is never a hand edit.
+- `42984bb`: `apply` and `add` checked for hand edits again after writing, so a store with that old fingerprint
+  stopped half-applied (found applying R1 to a copy first). They now check once, before any write.
+
 ### Found while building
 
-- **The toolbox store's `PROJECT.md` fingerprint does not match its content** (same text, different hash), so
-  `assert_kept` reports a hand edit there and every `apply` or `add` on that store stops. R1 must look at this first.
+- **The toolbox store's `PROJECT.md` fingerprint does not match its content**: understood and fixed, above.
 - **Git Bash heredocs on this machine eat backslashes** (`\b`, `\n`, `\u` in Python written through `<<'EOF'`).
   Two regexes and two print calls came out wrong and were caught by tests. Code with backslashes is written with
   the Write tool.
 
 ### Still to do
 
-1. R1, the regroup of the toolbox store, after the `PROJECT.md` fingerprint is understood.
-2. K3's dry dream pass over a real session (R1 exercises the same prompts).
+1. The owner reviews the store's `regroup/2026-12-07` and merges it into the store's `main`, only after
+   Foreman-Knowledge `feat/topic-knowledge` is merged (`main`'s port does not read `topics/`).
+2. K3's dry dream pass over a real session (R1 wrote the entries by hand, not through the prompts).
 3. Foreman-Knowledge README's sequence diagram still shows the Orchestrator calling `recall`; change it when
    Foreman's side merges.
 4. Pull requests for both branches, then the Proving Ground run (verification step 2).

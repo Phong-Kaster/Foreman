@@ -1,6 +1,7 @@
 # Knowledge is kept by topic, a lesson states only its rule, and the Runtime recalls it for every Worker
 
-**Status:** accepted by the owner on 2026-12-07; built the same day on Foreman-Knowledge `feat/topic-knowledge` and Foreman `docs/runtime-supplies-recall`, not merged; no store has been regrouped yet. The build order, files and tests are in
+**Status:** accepted by the owner on 2026-12-07; built the same day on Foreman-Knowledge `feat/topic-knowledge` and Foreman `docs/runtime-supplies-recall`, not merged; the Photo-Edit-Toolbox store regrouped into 18 topics on its own branch `regroup/2026-12-07`
+(`5c50c95`), awaiting the owner's review. The build order, files and tests are in
 [the plan](../proposals/2026-12-07-topic-knowledge-plan.md). Revises
 [ADR-051](./ADR-051-foreman-reaches-knowledge-only-through-foreman-knowledges-three-command-port.md) (recall
 gains `--topics`, the port keeps three commands),
@@ -58,12 +59,21 @@ unaffected. The four reasons a dream may retire an entry (a citation gone, its c
 or Open Issue at the same code, used at least 5 times while helping less than 30%) all read frontmatter or the
 sessions, never the body.
 
-**3. Recall delivers rules, not titles.** For each matched topic, `knowledge.py recall` prints the topic's line,
-its rule verbatim, the cases that matched as lines of their own, and the other cases indented, one line each, for
-the Worker to open if one fits. A topic takes one of the eight slots, and at most four slots go to topics. Within
-those limits a Brief carries about as many words as the eight summary lines do today, but it carries the rules.
-Only the topic line and the matched cases start at column 0, so the digest's existing `RECALLED` pattern counts
-them as used and does not count a case that was merely listed. That keeps `used` honest for the retire rule.
+**3. Recall delivers rules, not titles.** For each matched topic, `knowledge.py recall` prints the topic's path,
+its rule verbatim, and the path of each case that matched, as lines of their own. Unmatched cases are not printed:
+the topic file lists them. A topic takes one of the eight slots, and at most four slots go to topics. The topic
+line and the matched cases start at column 0, so the digest's existing `RECALLED` pattern counts them as used.
+That keeps `used` honest for the retire rule.
+
+**Decided by the owner, 2026-12-07:** the section carries the rules and the paths, no summaries. As first built it
+also printed each topic's and each matched case's summary and listed the unmatched cases indented. Replayed over
+the Declared File Scope of 597 recorded toolbox Briefs, with the store regrouped into 18 topics (R1), that made the
+section 1150 words a Brief against the 295 of the eight summary lines: 3.9 times, where this ADR had expected about
+the same. A topic took one slot but brought every matched case, 7.9 a Brief. Without the summaries and the list
+the section is 469 words, 1.59 times (median 1.61, max 1.93), still carrying 3.7 rules a Brief; the extra 60% is
+the rules themselves. **What would change this:** Workers opening the topic file for its cases often (an
+`opened.py` count well above the 0.3% of listed entries opened before), which would say the paths are not
+enough; or a Brief section long enough to crowd the Worker's own context.
 Stores with flat `lessons/` keep working unchanged, because every consumer gets Foreman-Knowledge `main` the moment
 it merges.
 
