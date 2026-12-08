@@ -117,6 +117,16 @@
         "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1*)",
         "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-compile.ps1*)"
       ]
+    },
+    {
+      "intent": "End a Gradle build this repository started and the Iteration stopped, whose JVMs keep build outputs open so every later build fails with 'being used by another process' (Photo-Edit-Toolbox P5, ADR-063). Stops only this repository's wrapper JVMs and workers, and with -Path a daemon holding that file that serves no other project; never --stop. Exits 1 naming any holder it may not stop.",
+      "command": "powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1 [-Path <locked file in the repository>]",
+      "scope": "java processes whose command line names this repository, and a Gradle daemon the Restart Manager reports holding a file of this repository",
+      "lifetime": "permanent",
+      "allow": [
+        "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1*)",
+        "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .harness/loop/bin/foreman-stop-gradle.ps1*)"
+      ]
     }
   ],
   "autonomous": {
