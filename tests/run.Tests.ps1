@@ -1727,6 +1727,160 @@ Describe "Recovery Wrappers (ENGINE.md 14.3, ADR-027)" {
     }
 }
 
+Describe "Gradle stop wrapper (ADR-063)" {
+
+    # Photo-Edit-Toolbox P5: a Gradle run the engine stopped kept its JVMs, they held classes.jar, and
+    # the run failed for a person. The wrapper stops what serves this repository and nothing else.
+    # Real Gradle is not needed: a copy of powershell.exe named java.exe, whose command line carries
+    # the marker a client, worker or daemon has, is what the wrapper sees. One fake holds the file; a
+    # daemon "serving another project" listens on loopback for another fake.
+
+    $Wrapper = Join-Path $RepoRootDir ".harness/loop/bin/foreman-stop-gradle.ps1"
+    $FakeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-fakejava-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Path $FakeDir -Force | Out-Null
+    $FakeJava = Join-Path $FakeDir "java.exe"
+    Copy-Item (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") $FakeJava
+
+    function Start-FakeJava([string]$body, [string]$marker) {
+        return Start-Process -FilePath $FakeJava -ArgumentList @('-NoProfile', '-Command', "`"$body # $marker`"") -PassThru -WindowStyle Hidden
+    }
+    function Test-Alive($p) { return [bool](Get-Process -Id $p.Id -ErrorAction SilentlyContinue) }
+    function Invoke-StopGradle([string]$repo, [string[]]$wrapperArgs) {
+        $ErrorActionPreference = 'Continue'
+        Push-Location $repo
+        try {
+            $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Wrapper @wrapperArgs 2>&1 | Out-String
+            return @{ Code = $LASTEXITCODE; Out = $out }
+        } finally { Pop-Location }
+    }
+    function Wait-Until([scriptblock]$condition) {
+        for ($i = 0; $i -lt 60 -and -not (& $condition); $i++) { Start-Sleep -Milliseconds 250 }
+    }
+    function New-HeldJar([string]$repo) {
+        $jar = Join-Path $repo "core\build\classes.jar"
+        New-Item -ItemType Directory -Path (Split-Path $jar) -Force | Out-Null
+        Set-Content -Path $jar -Value "x"
+        return $jar
+    }
+
+    It "stops this repository's client and worker, and leaves a sibling worktree's and another project's alone" {
+        $repo = New-TestRepo
+        $sibling = "$repo-wt"
+        New-Item -ItemType Directory -Path $sibling -Force | Out-Null
+        $fakes = @()
+        try {
+            $client = Start-FakeJava 'Start-Sleep 120' ("-Xmx64m -jar " + ("$repo\gradle\wrapper\gradle-wrapper.jar" -replace '\\', '/'))
+            $worker = Start-FakeJava 'Start-Sleep 120' "-Dorg.gradle.internal.worker.tmpdir=$repo\core\build\tmp\testDebugUnitTest\work"
+            $siblingClient = Start-FakeJava 'Start-Sleep 120' ("-jar " + ("$sibling\gradle\wrapper\gradle-wrapper.jar" -replace '\\', '/'))
+            $otherWorker = Start-FakeJava 'Start-Sleep 120' "-Dorg.gradle.internal.worker.tmpdir=$sibling\app\build\tmp\test\work"
+            $fakes = @($client, $worker, $siblingClient, $otherWorker)
+            Start-Sleep -Seconds 2
+
+            $r = Invoke-StopGradle $repo @()
+            $r.Code | Should Be 0
+            Test-Alive $client | Should Be $false
+            Test-Alive $worker | Should Be $false
+            Test-Alive $siblingClient | Should Be $true
+            Test-Alive $otherWorker | Should Be $true
+            $r.Out | Should Match ([regex]::Escape("Gradle client of $repo"))
+        } finally {
+            $fakes | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+            Remove-Item $sibling -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "frees a file a daemon with no other client holds, by stopping that daemon" {
+        $repo = New-TestRepo
+        $daemon = $null
+        try {
+            $jar = New-HeldJar $repo
+            $daemon = Start-FakeJava "`$f=[IO.File]::Open('$jar','Open','Read','None'); Start-Sleep 120" 'org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.6.0'
+            Wait-Until { try { $h = [IO.File]::Open($jar, 'Open', 'ReadWrite', 'None'); $h.Close(); $false } catch { $true } }
+
+            $r = Invoke-StopGradle $repo @('-Path', 'core/build/classes.jar')
+            $r.Code | Should Be 0
+            Test-Alive $daemon | Should Be $false
+            $r.Out | Should Match 'Released'
+        } finally {
+            if ($daemon) { Stop-Process -Id $daemon.Id -Force -ErrorAction SilentlyContinue }
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "leaves a daemon that also serves another project's client running, names that client, and exits 1" {
+        $repo = New-TestRepo
+        $sibling = "$repo-wt"
+        $fakes = @()
+        try {
+            $jar = New-HeldJar $repo
+            $port = 47000 + (Get-Random -Maximum 2000)
+            $daemon = Start-FakeJava "`$f=[IO.File]::Open('$jar','Open','Read','None'); `$l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$port); `$l.Start(); `$c=`$l.AcceptTcpClient(); Start-Sleep 120" 'org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.6.0'
+            $foreign = Start-FakeJava "while (-not `$c) { try { `$c=[Net.Sockets.TcpClient]::new('127.0.0.1',$port) } catch { Start-Sleep -Milliseconds 300 } }; Start-Sleep 120" ("-jar " + ("$sibling\gradle\wrapper\gradle-wrapper.jar" -replace '\\', '/'))
+            $fakes = @($daemon, $foreign)
+            Wait-Until { @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $_.RemotePort -eq $port -and $_.OwningProcess -eq $foreign.Id }).Count -gt 0 }
+
+            $r = Invoke-StopGradle $repo @('-Path', 'core/build/classes.jar')
+            $r.Code | Should Be 1
+            Test-Alive $daemon | Should Be $true
+            Test-Alive $foreign | Should Be $true
+            $r.Out | Should Match 'also serving'
+            $r.Out | Should Match ([regex]::Escape("Gradle client of $sibling"))
+        } finally {
+            $fakes | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "names a holder that is not Gradle, leaves it running, and exits 1" {
+        $repo = New-TestRepo
+        $editor = $null
+        try {
+            $jar = New-HeldJar $repo
+            $editor = Start-Process powershell -ArgumentList @('-NoProfile', '-Command', "`"`$f=[IO.File]::Open('$jar','Open','Read','None'); Start-Sleep 120`"") -PassThru -WindowStyle Hidden
+            Wait-Until { try { $h = [IO.File]::Open($jar, 'Open', 'ReadWrite', 'None'); $h.Close(); $false } catch { $true } }
+
+            $r = Invoke-StopGradle $repo @('-Path', 'core/build/classes.jar')
+            $r.Code | Should Be 1
+            Test-Alive $editor | Should Be $true
+            $r.Out | Should Match 'not a Gradle process'
+        } finally {
+            if ($editor) { Stop-Process -Id $editor.Id -Force -ErrorAction SilentlyContinue }
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "refuses a path outside the repository before stopping anything" {
+        $repo = New-TestRepo
+        $outside = Join-Path $env:TEMP ("foreman-outside-" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".jar")
+        $client = $null
+        try {
+            Set-Content -Path $outside -Value "y"
+            $client = Start-FakeJava 'Start-Sleep 120' ("-jar " + ("$repo\gradle\wrapper\gradle-wrapper.jar" -replace '\\', '/'))
+            Start-Sleep -Seconds 2
+
+            $r = Invoke-StopGradle $repo @('-Path', $outside)
+            $r.Code | Should Be 1
+            Test-Alive $client | Should Be $true
+        } finally {
+            if ($client) { Stop-Process -Id $client.Id -Force -ErrorAction SilentlyContinue }
+            Remove-Item $outside -Force -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "is granted in the baseline ledger and named in POLICIES.md, and nothing grants --stop" {
+        $ledger = Get-Content (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") -Raw | ConvertFrom-Json
+        $allow = @($ledger.entries | ForEach-Object { $_.allow })
+        ($allow -contains "Bash(powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1*)") | Should Be $true
+        @($allow | Where-Object { $_ -match '--stop' }).Count | Should Be 0
+        $policies = Get-Content (Join-Path $RepoRootDir ".harness/loop/POLICIES.md") -Raw
+        $policies | Should Match 'foreman-stop-gradle\.ps1'
+    }
+
+    Remove-Item $FakeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Describe "run.ps1 in Autonomous mode (ADR-027)" {
 
     function Get-CompiledSettings([string]$argLog) {

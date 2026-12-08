@@ -13,6 +13,7 @@
 - **Every failed attempt records its own evidence, at the moment it fails**: the command run and the tail of its error output, written into the task file. Successful work carries its evidence in the checkpoint commit; failed work is reverted and enters no commit, so this is the only place its detail survives. Cap the captured output (about 40 lines) so the Issues Report stays readable.
 - A build/test failure caused by a fixable defect in new code is a fix, not a retry — fix it within the iteration.
 - A failure attributable to no single Worker (dependency resolution, or an interaction between two individually-correct changes) belongs to the Iteration, not to a task. It counts against no task's attempts; three failures to resolve it abandon the whole Phase.
+- **Stopping a Gradle run does not stop Gradle.** `TaskStop` or a timeout ends the shell, not the wrapper JVM and test worker it started; they keep build outputs open and every later build fails with `being used by another process` (Photo-Edit-Toolbox P5: the run ended `FAILED` for a person to kill them, ADR-063). After stopping a Gradle run, and on that error for a file of this repository, run `powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1 [-Path <locked file>]` and build again; it stops only this repository's processes and a daemon no other project is using. Never `--stop`, and never end a Java process by PID yourself. If it exits 1, report `FAILED` with the processes it named.
 
 ## Task Decomposition
 
