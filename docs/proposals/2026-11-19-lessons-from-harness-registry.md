@@ -1,5 +1,10 @@
 # What Foreman can learn from the Harness Registry: five proposals, nothing built
 
+> **Updated 2026-12-11:** proposal 1 was built as
+> [ADR-058](../adr/ADR-058-an-organisation-entry-may-name-the-kinds-of-app-it-holds-in.md). Proposals 2, 3, 4 and 5
+> are taken up again, with new evidence and the owner's rulings, in
+> [2026-12-11-learned-checks-after-the-harness-registry.md](./2026-12-11-learned-checks-after-the-harness-registry.md).
+
 Written 2026-11-19. **Status: proposed, nothing built.** The question was the human's: if the goal is to
 improve Foreman, what can it learn from the way the team's Harness Registry is designed? This file keeps
 the comparison, the measurements and the five proposals so the work can be picked up later without
