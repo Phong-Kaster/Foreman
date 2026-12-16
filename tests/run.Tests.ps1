@@ -5254,6 +5254,22 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
         } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    It "carries a claim whose doc names the file without its section" {
+        $repo = New-ScopeRepo
+        try {
+            Set-DocsLedger $repo @("# Title", "## Features", "Save writes one photo to the gallery.")
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $l.criteria[1].deps.docs = @("README.md#Features")
+            foreach ($c in $l.claims) { $c.cites = @("app/src/main/java/t/other/Other.kt") }
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "section" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            @((Read-Scope $repo).claims)[0].carried | Should Be 1
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     It "treats a fenced block as one unit, so a changed line in a package tree is read again" {
         $repo = New-ScopeRepo
         try {

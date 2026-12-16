@@ -95,6 +95,25 @@ fix:
   are now UTF-8. This changes the hash of any criterion with a letter outside ASCII; no ledger outside the
   test branches exists yet.
 
+A second run the same day (`test/verifier-scope-065-done`, run branch `loop/initials-extension`), with both fixes
+and the screenshot check left out of its PRD, ended `DONE`: the gate accepted a Definition of Done whose third
+criterion contains "Đỗ Minh". It took three Verifier passes:
+
+| Iteration | Scope | Seconds | Turns | Tokens | Cost |
+|---|---|---|---|---|---|
+| 3 | FULL: 7 criteria, 8 of 8 units | 233 | 20 | 1,314,823 | $1.90 |
+| 5 | INCREMENTAL: 6 to prove, 1 carried, 8 of 8 units | 247 | 11 | 476,024 | $2.25 |
+| 7 | INCREMENTAL: 1 to prove, 6 carried, 1 of 8 units | 96 | 15 | 746,350 | $1.18 |
+
+The second pass saved nothing. Part of that is right, since the fix rewrote the helper four criteria rest on;
+the rest was a third defect. The first pass wrote its claims with `doc` as `README.md` where the criterion
+says `README.md#Features`, the script compared the two as text, and no claim matched. A claim now matches on
+the file and the sentence's hash, with its own test.
+
+That defect also bought something. Reading the whole README again, the second pass found two false folder
+notes in the package tree that the first pass had recorded as true, citing one file for the entire block.
+With the claim matched, that wrong `PASS` would have been carried to the end.
+
 The run also showed a gap that is not this ADR's: the Proving Ground's own lesson
 `kdoc-author-tag-on-every-function` still told every Brief to write KDoc, against
 [ADR-064](./ADR-064-foreman-writes-no-comment-in-code-unless-the-owner-allows-it.md); it was retired on the
@@ -165,10 +184,13 @@ sentences that changed. **What would overturn this:** a run on Foreman-Proving-G
 criteria wrongly `PASS` than the control, or shows no Verifier saving beyond the run-to-run spread; or the
 Verifier's `cites` turn out habitually empty or wrong, so that the saving is only ever the uncited low end.
 
-- **Not solved:** the saving is measured once, on a small run: a second Verifier pass at 54% of the first's
-  cost, with no FULL second pass to compare it against, and no five-hour points read. The effect on the quality
-  of the code that comes out is not known, and the `-Final` gate has not yet accepted a real `DONE`: the Proving
-  Ground run ended `DONE_PARTIAL`.
+- **Not solved:** the saving is measured on two small runs: a later Verifier pass cost between 54% and 119% of
+  the first, with no FULL later pass to compare it against, and no five-hour points read. The effect on the quality
+  of the code that comes out is not known, and the sums above
+  mix a smaller scope with smaller fixes.
+- **Not solved:** a wrong `PASS` is carried like a right one until a file it cites changes. The second run showed
+  one, on a package tree proved against a single cited file. Two such cases in real runs would justify making the
+  script refuse a block that cites fewer files than it names.
 - **Not solved:** the risk profile exists for Android and was checked against Kanso only; a stack with no
   profile is verified FULL every pass.
 - **Not solved:** nothing checks that a claim's `cites` are the files that actually decide the sentence. A

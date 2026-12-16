@@ -299,7 +299,7 @@ if ($ledger -and $profile) {
             $reread = New-Object System.Collections.ArrayList; $carriedUnits = 0
             foreach ($u in $docUnits) {
                 $claim = $null
-                foreach ($c in @($ledger.claims)) { if ("$($c.doc)" -eq $spec -and "$($c.unit)" -eq $u.Hash) { $claim = $c; break } }
+                foreach ($c in @($ledger.claims)) { if (("$($c.doc)" -split '#')[0] -eq ($spec -split '#')[0] -and "$($c.unit)" -eq $u.Hash) { $claim = $c; break } }
                 $why = ""
                 if (-not $claim) { $why = "new or changed sentence" }
                 elseif ("$($claim.status)" -ne "PASS") { $why = "claim status $($claim.status)" }
