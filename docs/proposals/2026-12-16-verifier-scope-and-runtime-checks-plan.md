@@ -1,5 +1,7 @@
 # Plan: the Verifier proves only what changed (#8), and the Runtime runs the checks (#10)
 
+**Built 2026-12-16:** #8 as ADR-065 (PR #56), #10 as ADR-066. What the runs showed is in those two ADRs.
+
 Written 2026-12-16, asked by the owner: "tớ muốn làm phần #8 … và #10 … lên kế hoạch để bắt đầu làm phần này".
 **Status: plan, nothing built yet.** It picks up
 [the 2026-10-21 proposals](./2026-10-21-hard-proposals-verify-scope-stage-prompt-runtime-verify.md) #8 and #10 and

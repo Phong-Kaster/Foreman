@@ -3,7 +3,8 @@ param(
     [switch]$Final,
     [string]$LedgerRef = "",
     [string]$ForceFull = "",
-    [string]$Units = ""
+    [string]$Units = "",
+    [string]$CommandResults = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -197,6 +198,26 @@ if ($Units) {
 
 if ($ForceFull) { [void]$full.Add("forced: $ForceFull") }
 if (-not $profile) { [void]$full.Add("no verification profile for this stack"); $uncertain = $true }
+$results = @{}; $pending = @()
+$resultsText = if ($CommandResults) { if (Test-Path $CommandResults) { Get-Content $CommandResults -Raw -Encoding UTF8 } else { "" } } else { Read-RepoText ".harness/run/evidence/verify-commands.json" }
+if ($resultsText) { try { foreach ($c in @(($resultsText | ConvertFrom-Json).results)) { if ($c.name) { $results["$($c.name)"] = $c } } } catch { } }
+
+$noImpact = @(".harness/**", ".claude/**", ".agents/**", ".gitignore", "skills-lock.json")
+function Get-CommandProblem([string]$name) {
+    if (-not $results.ContainsKey($name)) {
+        if ($CommandResults) { return "the Runtime did not run it; .harness/knowledge/verify-commands.json has no command of that name" }
+        $script:pending += $name
+        return ""
+    }
+    $c = $results[$name]
+    if ("$($c.status)" -ne "PASS") { return "$($c.status), $($c.reason)" }
+    if ($c.dirty) { return "it passed on uncommitted changes" }
+    $at = "$($c.sha)"
+    if (-not $at -or (Invoke-Git @("merge-base", "--is-ancestor", $at, "HEAD")).Code -ne 0) { return "it passed at $at, which is not an ancestor of HEAD" }
+    if (@(Get-Changes $at | Where-Object { -not (Test-Glob $_.Path $noImpact) -or -not (Test-Glob $_.Old $noImpact) }).Count -gt 0) { return "it passed at $at, and files changed since" }
+    return ""
+}
+
 if (-not $ledger) { [void]$full.Add("no ledger: no trustworthy baseline") }
 if ($dod.Count -eq 0) { [void]$full.Add("DoD.md has no criteria the scope can read"); $uncertain = $true }
 
@@ -218,6 +239,10 @@ if ($ledger -and $profile) {
         $r = $rows[$id]
         if ("$($r.proof_hash)" -ne (Get-TextHash $dod[$id].Text)) { Add-Scope $id "criterion text or Proof changed" }
         if (@("PASS", "SIGNED") -notcontains "$($r.status)") { Add-Scope $id "status $($r.status)" }
+        foreach ($name in @($r.command | Where-Object { $_ })) {
+            $problem = Get-CommandProblem $name
+            if ($problem) { Add-Scope $id "command ${name}: $problem" }
+        }
     }
     foreach ($id in $rows.Keys) { if (-not $dod.Contains($id)) { [void]$notes.Add("criterion $id is in the ledger but no longer in the DoD: archived, not proved") } }
 
@@ -351,11 +376,11 @@ if ($mode -eq "FULL") {
 foreach ($id in $dod.Keys) {
     if (-not $scope.Contains($id) -and $rows.ContainsKey($id)) { [void]$carried.Add(@{ id = $id; status = "$($rows[$id].status)"; proved_at = "$($rows[$id].proved_at)" }) }
 }
-$commandProofs = @($rows.Keys | Where-Object { $dod.Contains($_) -and "$($rows[$_].proof_kind)" -eq "command" })
+$commandProofs = @($rows.Keys | Where-Object { $dod.Contains($_) -and "$($rows[$_].proof_kind)" -eq "command" -and -not $rows[$_].command })
 
 $residual = @(
     "Dependencies are file-level plus one grep hop and declared components; impact through reflection, runtime configuration or generated code is not seen.",
-    "The full command set runs every pass; a behaviour no test or Proof command covers is only re-checked when its criterion is in scope."
+    "The Runtime's commands run on every change; a behaviour no test or Proof command covers is only re-checked when its criterion is in scope."
 )
 
 if ($Final) {
@@ -373,8 +398,19 @@ if ($Final) {
     foreach ($cr in $claimRows) {
         if ($cr.reread.Count -gt 0) { [void]$blockers.Add("criterion $($cr.id): $($cr.reread.Count) sentence(s) of $($cr.doc) not proved at HEAD") }
     }
+    foreach ($id in $dod.Keys) {
+        if (-not $rows.ContainsKey($id) -or -not $rows[$id].command) { continue }
+        foreach ($name in @($rows[$id].command | Where-Object { $_ })) {
+            $problem = Get-CommandProblem $name
+            if ($problem) { [void]$blockers.Add("criterion ${id}: command ${name}: $problem") }
+        }
+    }
     foreach ($l in $lint) { [void]$blockers.Add("criterion $($l.id): $($l.doc) line $($l.line) cites $($l.refs -join ', '), which resolves to no file") }
     $blockers = @($blockers | Select-Object -Unique)
+    $unseen = @($dod.Keys | Where-Object { $rows.ContainsKey($_) -and "$($rows[$_].proof_kind)" -eq "command" -and -not $rows[$_].command })
+    if ($unseen.Count -gt 0) { Write-Output "Proved by the Verifier's own run, no command named: $($unseen -join ', ')" }
+    $pending = @($pending | Select-Object -Unique)
+    if ($pending.Count -gt 0) { Write-Output "The Runtime runs these before it accepts DONE: $($pending -join ', ')" }
     if ($blockers.Count -eq 0) { Write-Output "PASS-valid at HEAD ${head}: every criterion's evidence holds."; exit 0 }
     Write-Output "Not PASS-valid at HEAD ${head}:"
     $blockers | ForEach-Object { Write-Output " - $_" }
@@ -406,7 +442,11 @@ $decision | ConvertTo-Json -Depth 6 | Out-File -FilePath (Join-Path $evidence "v
 $md = @("# Verification scope", "", "- **Mode:** $mode", "- **HEAD:** $head")
 if ($full.Count -gt 0) { $md += "- **Why FULL:**"; $md += @($full | ForEach-Object { "  - $_" }) }
 $md += "- **Prove ($($scope.Count)):** " + (@($scope.Keys | ForEach-Object { "$_ ($($scope[$_]))" }) -join "; ")
-$md += "- **Re-run every pass (command proofs):** " + ($commandProofs -join ", ")
+if ($commandProofs.Count -gt 0) { $md += "- **Run these proofs yourself, every pass (no listed command):** " + ($commandProofs -join ", ") }
+if ($results.Count -gt 0) {
+    $md += "- **The Runtime ran, do not run again:**"
+    foreach ($name in $results.Keys) { $c = $results[$name]; $md += "  - $name $($c.status) at $($c.sha)" + $(if ($c.reason) { " ($($c.reason))" }) + ", log $($c.log)" }
+}
 $md += "- **Carried, still valid ($($carried.Count)):** " + (@($carried | ForEach-Object { "$($_.id)@$($_.proved_at.Substring(0, [Math]::Min(7, $_.proved_at.Length)))" }) -join ", ")
 foreach ($cr in $claimRows) {
     if ($cr.missing) { $md += "- **Docs criterion $($cr.id), $($cr.doc):** missing; prove it whole."; continue }

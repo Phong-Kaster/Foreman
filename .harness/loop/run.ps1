@@ -308,6 +308,8 @@ function Compile-PermissionSettings {
         # (ADR-027).
         "Edit(.git/foreman-mode)",
         "Write(.git/foreman-mode)",
+        "Edit(.harness/run/evidence/verify-commands.json)",
+        "Write(.harness/run/evidence/verify-commands.json)",
         # Pushing is capability-gated (ADR-011) and scoped to the Loop Branch. These deny the
         # operations that would make the engine an author on shared history rather than a
         # contributor on its own branch - regardless of what any allow rule grants.
@@ -640,6 +642,35 @@ function Write-StageEngineSpec([string]$stage, [string]$mode) {
     return [pscustomobject]@{ Path = $path; Omitted = $omitted }
 }
 
+$script:CommandResults = Join-Path $env:TEMP ("loop-verify-commands-" + [System.Guid]::NewGuid().ToString("N") + ".json")
+
+function Invoke-VerifyCommands([string]$settings, [string]$ledgerRef = "") {
+    $script = Join-Path $LoopDir "bin/foreman-verify-commands.ps1"
+    if (-not (Test-Path $script)) { return }
+    $arguments = @("-RepoRoot", $RepoRoot, "-Out", $script:CommandResults, "-Prior", $script:CommandResults)
+    if ($settings) { $arguments += @("-SettingsPath", $settings) }
+    if ($ledgerRef) { $arguments += @("-LedgerRef", $ledgerRef, "-LogDir", ($script:CommandResults -replace '\.json$', '-logs')) }
+    Write-RunLog "verification commands: checking what must run at HEAD"
+    $out = ""
+    try {
+        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script @arguments 2>&1 | Out-String).Trim()
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $old
+    } catch { $code = 1; $out = "$_" }
+    if ($code -ne 0) {
+        Remove-Item $script:CommandResults -ErrorAction SilentlyContinue
+        $out = "verification commands: the script failed: $out"
+    }
+    Write-RunLog $out
+    if ($ledgerRef) { return }
+    $evidence = Join-Path $RunDir "evidence"
+    New-Item -ItemType Directory -Force $evidence | Out-Null
+    $copy = Join-Path $evidence "verify-commands.json"
+    Remove-Item $copy -ErrorAction SilentlyContinue
+    if (Test-Path $script:CommandResults) { Copy-Item $script:CommandResults $copy }
+}
+
 function Invoke-VerifyScope {
     $script = Join-Path $LoopDir "bin/foreman-verify-scope.ps1"
     if (-not (Test-Path $script)) { return }
@@ -659,7 +690,7 @@ function Invoke-VerifyScope {
     Write-RunLog $out
 }
 
-function Test-DoneGate {
+function Test-DoneGate([string]$settings = "") {
     $script = Join-Path $LoopDir "bin/foreman-verify-scope.ps1"
     if (-not (Test-Path $script)) { return "" }
     $hasDod = $false
@@ -670,10 +701,11 @@ function Test-DoneGate {
         $ErrorActionPreference = $old
     } catch { $hasDod = $false }
     if (-not $hasDod) { return "" }
+    Invoke-VerifyCommands $settings "HEAD~1"
     $out = ""
     try {
         $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $RepoRoot -Final -LedgerRef "HEAD~1" 2>&1 | Out-String).Trim()
+        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $RepoRoot -Final -LedgerRef "HEAD~1" -CommandResults $script:CommandResults 2>&1 | Out-String).Trim()
         $code = $LASTEXITCODE
         $ErrorActionPreference = $old
     } catch { $code = 1; $out = "$_" }
@@ -2227,7 +2259,10 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # no test" real rather than advisory.
     Publish-AgentDefinitions
     Ensure-DecisionsFile
-    if (Test-DoneCandidate) { Invoke-VerifyScope }
+    if (Test-DoneCandidate) {
+        Invoke-VerifyCommands $settingsPath
+        Invoke-VerifyScope
+    }
     # Keep per-machine, per-iteration sections (cwd, env, git status) out of the system prompt so
     # the cacheable prefix stays byte-identical across iterations. Git status changes every
     # checkpoint, so leaving it in the prefix would break the cache for the spec that follows it.
@@ -2356,7 +2391,7 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # the opposite. After DONE the only thing this does is drop the directory STATUS.md recreated,
     # if that is all it holds; anything else in it is the engine's to explain, not ours to delete.
     if ($status.Word -eq "DONE") {
-        $refused = Test-DoneGate
+        $refused = Test-DoneGate $settingsPath
         if ($refused -ne "") {
             Write-RunLog "DONE refused by the gate: $refused"
             Write-Host "DONE refused: the ledger does not show every criterion PASS-valid at HEAD." -ForegroundColor Red

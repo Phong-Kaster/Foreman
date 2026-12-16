@@ -5337,7 +5337,151 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
 
     It "runs before every Verifier invocation and gates DONE in run.ps1" {
         $src = Get-Content $RunPs1 -Raw
-        $src | Should Match 'if \(Test-DoneCandidate\) \{ Invoke-VerifyScope \}'
-        $src | Should Match '\$refused = Test-DoneGate'
+        $src | Should Match '(?s)if \(Test-DoneCandidate\) \{\s+Invoke-VerifyCommands \$settingsPath\s+Invoke-VerifyScope\s+\}'
+        $src | Should Match '\$refused = Test-DoneGate \$settingsPath'
+    }
+
+    $commandsScript = Join-Path $RepoRootDir ".harness/loop/bin/foreman-verify-commands.ps1"
+    function Set-Commands([string]$repo, $commands, $criterionCommand = "unit") {
+        Write-F $repo ".harness/knowledge/verify-commands.json" (@{ commands = @($commands) } | ConvertTo-Json -Depth 5)
+        $path = Join-Path $repo ".harness/run/verification.json"
+        $l = Get-Content $path -Raw | ConvertFrom-Json
+        $l.criteria[0] | Add-Member -NotePropertyName command -NotePropertyValue $criterionCommand -Force
+        Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+        return (Commit-All $repo "commands")
+    }
+    function Invoke-Commands([string]$repo, [string[]]$extra = @()) {
+        $results = Join-Path $repo ".harness/run/evidence/verify-commands.json"
+        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $commandsScript -RepoRoot $repo -Out $results -Prior $results @extra 2>&1 | Out-String)
+        $doc = if (Test-Path $results) { Get-Content $results -Raw | ConvertFrom-Json } else { $null }
+        return @{ Out = $out; Code = $LASTEXITCODE; Results = @($doc.results); Path = $results }
+    }
+    function Invoke-Gate([string]$repo, [string]$results) {
+        return (Invoke-Scope $repo @("-Final", "-LedgerRef", "HEAD", "-CommandResults", $results))
+    }
+
+    It "refuses DONE when a command fails, whatever status the ledger gives its criterion" {
+        $repo = New-ScopeRepo
+        try {
+            Set-Commands $repo @{ name = "unit"; command = "echo broken && exit 3" } | Out-Null
+            $r = Invoke-Commands $repo
+            $r.Results[0].status | Should Be "FAIL"
+            $r.Results[0].exit | Should Be 3
+            (Get-Content (Join-Path $repo ".harness/run/evidence/commands/unit.log") -Raw) | Should Match "broken"
+            $g = Invoke-Gate $repo $r.Path
+            $g.Code | Should Be 3
+            $g.Out | Should Match "criterion 1: command unit: FAIL, exit 3"
+            Invoke-Scope $repo | Out-Null
+            (@((Read-Scope $repo).prove | ForEach-Object { $_.id }) -join ",") | Should Be "1"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "does not run a green command twice on the same code, and runs it again once the code changes" {
+        $repo = New-ScopeRepo
+        try {
+            Set-Commands $repo @{ name = "unit"; command = "echo ran" } | Out-Null
+            $first = Invoke-Commands $repo
+            $first.Results[0].status | Should Be "PASS"
+            $first.Results[0].reused | Should Be $false
+            (Invoke-Gate $repo $first.Path).Code | Should Be 0
+
+            Commit-All $repo "evidence only" | Out-Null
+            (Invoke-Commands $repo).Results[0].reused | Should Be $true
+
+            Write-F $repo "app/src/main/java/t/other/Other.kt" "class Other2"
+            Commit-All $repo "code" | Out-Null
+            $g = Invoke-Gate $repo $first.Path
+            $g.Out | Should Match "command unit: it passed at .* and files changed since"
+            (Invoke-Commands $repo).Results[0].reused | Should Be $false
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "fails a piped command whose first part failed, and a criterion when any command it names fails" {
+        $repo = New-ScopeRepo
+        try {
+            Set-Commands $repo @(@{ name = "build"; command = "echo ok" }, @{ name = "unit"; command = "false | cat" }) @("build", "unit") | Out-Null
+            $r = Invoke-Commands $repo
+            (@($r.Results | ForEach-Object { $_.status }) -join ",") | Should Be "PASS,FAIL"
+            $g = Invoke-Gate $repo $r.Path
+            $g.Code | Should Be 3
+            $g.Out | Should Match "criterion 1: command unit: FAIL"
+            $g.Out | Should Not Match "command build"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "gives a command an empty stdin, since Gradle refuses the invalid one of a windowless run" {
+        $repo = New-ScopeRepo
+        try {
+            Set-Commands $repo @{ name = "unit"; command = "readlink /proc/self/fd/0" } | Out-Null
+            (Invoke-Commands $repo).Results[0].status | Should Be "PASS"
+            (Get-Content (Join-Path $repo ".harness/run/evidence/commands/unit.log") -Raw) | Should Match "/dev/null"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "fails a test command that ran no test, and stops one that outlasts its limit" {
+        $repo = New-ScopeRepo
+        try {
+            $glob = "app/build/test-results/**/*.xml"
+            Set-Commands $repo @(@{ name = "unit"; command = "echo ok"; test_results = $glob }, @{ name = "slow"; command = "sleep 60"; timeout_minutes = 0.05 }) | Out-Null
+            Write-F $repo ".gitignore" "app/build/"
+            $r = Invoke-Commands $repo
+            $r.Results[0].status | Should Be "FAIL"
+            $r.Results[0].reason | Should Match "zero tests"
+            $r.Results[1].status | Should Be "UNKNOWN"
+            $r.Results[1].seconds | Should BeLessThan 30
+
+            Write-F $repo "app/build/test-results/a/TEST-x.xml" "<testsuite><testcase name='a'/><testcase name='b'/></testsuite>"
+            $r = Invoke-Commands $repo
+            $r.Results[0].status | Should Be "PASS"
+            $r.Results[0].tests | Should Be 2
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "runs only what the engine's own permissions allow" {
+        $repo = New-ScopeRepo
+        try {
+            $settings = Join-Path $repo "settings.json"
+            Write-F $repo "settings.json" (@{ permissions = @{ allow = @("Bash(echo *)", "Bash(git status:*)", "Bash(adb *)"); deny = @("Bash(echo secret*)") } } | ConvertTo-Json -Depth 4)
+            Set-Commands $repo @(
+                @{ name = "allowed"; command = "echo yes && git status --short" }, @{ name = "unlisted"; command = "echo yes && touch made" },
+                @{ name = "denied"; command = "echo secret" }, @{ name = "redirect"; command = "echo yes > made" },
+                @{ name = "substitution"; command = 'echo $(touch made)' }, @{ name = "background"; command = "echo yes & touch made" },
+                @{ name = "device"; command = "adb install x.apk" }, @{ name = "masked"; command = "echo yes || echo no" }, @{ name = "sequence"; command = "echo yes; echo no" }) | Out-Null
+            $r = Invoke-Commands $repo @("-SettingsPath", $settings)
+            (@($r.Results | ForEach-Object { $_.status }) -join ",") | Should Be "PASS,REFUSED,REFUSED,REFUSED,REFUSED,REFUSED,REFUSED,REFUSED,REFUSED"
+            Test-Path (Join-Path $repo "made") | Should Be $false
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "ends a run FAILED when the engine reports DONE over a failing command, and DONE when it passes" {
+        foreach ($case in @(@("false", 4, "FAIL"), @("echo ok", 0, "PASS"))) {
+            $repo = New-ScopeRepo
+            try {
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/bin") (Join-Path $repo ".harness/loop/bin") -Recurse
+                Write-F $repo ".harness/knowledge/capabilities.json" '{"entries":[{"allow":["Bash(false)","Bash(echo *)"]}]}'
+                Write-F $repo ".harness/run/STATE.md" "- **DONE-candidate:** yes"
+                Set-Commands $repo @{ name = "unit"; command = $case[0] } | Out-Null
+                Write-F $repo ".harness/run/queue.txt" "COMMIT|DONE|every criterion is PASS"
+                $env:FAKE_CLAUDE_QUEUE = Join-Path $repo ".harness/run/queue.txt"
+                $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "20")
+                $log = Get-Content (Join-Path $env:TEMP "loop-run-$(Split-Path $repo -Leaf).log") -Raw
+                "exit $exit`n$log" | Should Match "^exit $($case[1])\n"
+                $log | Should Match "verification commands: 1 run, 0 reused"
+                if ($case[1] -eq 4) { $log | Should Match "DONE refused by the gate: (?s).*criterion 1: command unit: FAIL, exit 1" }
+                else { $log | Should Match "verification commands: 0 run, 1 reused, 1 PASS" }
+            } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "lets the Verifier's own -Final pass on a command the Runtime has yet to run, and the gate not" {
+        $repo = New-ScopeRepo
+        try {
+            Set-Commands $repo @{ name = "unit"; command = "echo ran" } | Out-Null
+            $own = Invoke-Scope $repo @("-Final")
+            $own.Code | Should Be 0
+            $own.Out | Should Match "runs these before it accepts DONE: unit"
+            $missing = Join-Path $repo "nothing.json"
+            (Invoke-Gate $repo $missing).Code | Should Be 3
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
