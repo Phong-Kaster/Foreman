@@ -499,10 +499,11 @@ under 2 KB of context a pass, and each fresh reader raised the bar.
    Unusable are gaps; a Note goes to `ISSUES.md` and never fails the run. A defect in code a criterion
    covers is a gap even if no criterion names it. On a re-check, a new finding counts only if the changes
    since the last pass caused it or it is False or Unusable: the bar the first pass set is not raised.
-5. **Update the ledger** for every criterion you proved: `status`, `proved_at` (HEAD), `proof_hash` (from
+5. **Update the ledger as you prove each criterion**, not at the end: the Runtime ends this Iteration at the
+   time the prompt names (ADR-059), and a proof the ledger does not hold is proved again. Write `status`, `proved_at` (HEAD), `proof_hash` (from
    the script's output), `evidence`, `proof_kind`, and `deps` - the files the proof read, the components
-   it depends on, the profile tags, the test classes. Dependencies you leave out are changes the next
-   scope will not see. For a docs criterion also write a `claims` row per sentence you read
+   it depends on, the profile tags, the test classes; a criterion a Journey drove also lists its
+   `journeys/<criterion-id>.xml`. Dependencies you leave out are changes the next scope will not see. For a docs criterion also write a `claims` row per sentence you read
    (`bin/foreman-verify-scope.ps1 -Units <doc>` prints each sentence's `unit`): `status`, `proved_at`, and
    `cites`, the files whose code you read for it - a claim citing nothing is read again every pass. Record a sign-off the person gave as `SIGNED` with what they approved, its scope
    and revision; a criterion the script lists under sign-offs to ask again becomes `UNKNOWN`. Append the
@@ -677,7 +678,8 @@ Never report `ESCALATE` except for the DoD approval. When no executable task rem
   inside the DONE-candidate line) and report `CONTINUE`. The next
   invocation is the Verifier: it proves the criteria the Runtime's scope lists and drives each
   `machine-then-human` one in it as §11 says, files tasks
-  for any gap it can still close, and otherwise reports `DONE_PARTIAL` — without a Cleanup Commit, so
+  for any gap it can still close, and otherwise reports `DONE_PARTIAL`, naming each criterion
+  `bin/foreman-verify-scope.ps1 -Final` lists as not proved at HEAD — without a Cleanup Commit, so
   `.harness/run/` survives for the report and for any later run.
 
 ## 14.5 The Run Report

@@ -4040,6 +4040,18 @@ Describe "run.ps1 sends each Stage only the ENGINE.md sections it uses (ADR-046)
         } finally { Remove-TestRepo -TestRepo $repo }
     }
 
+    It "keeps the Verification Ledger's instructions out of a build Iteration and gives them to the Verifier" {
+        $real = [System.IO.File]::ReadAllLines((Join-Path $RepoRootDir ".harness/loop/ENGINE.md"))
+        foreach ($case in @(@("- **DONE-candidate:** no", $false), @("- **DONE-candidate:** yes", $true))) {
+            $repo = New-StageRepo $case[0] $real
+            try {
+                $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+                $spec.Contains("foreman-verify-scope.ps1 -Final") | Should Be $case[1]
+                $spec.Contains("Update the ledger as you prove each criterion") | Should Be $case[1]
+            } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
     It "gives the Verifier Final Verification and its children, and still no Bootstrap" {
         $repo = New-StageRepo "- **DONE-candidate:** yes" $SyntheticSpec
         try {

@@ -107,8 +107,12 @@ The rule set governing who may change what: Tier 1 = engine amends tasks freely 
 Per-task review performed by a clean-context subagent that receives only the diff, the task description, the Definition of Done, project standards, and evidence (build/test output) — never the implementation reasoning, because that reasoning may contain the original mistake. Findings flow into Reconcile.
 _Avoid_: Self-review, code review (generic)
 
+**Verification Ledger**:
+`.harness/run/verification.json`, written by the Verifier: per DoD criterion its status (`PASS`, `FAIL`, `UNKNOWN`, `SIGNED`), the commit it was proved at, and what the proof depended on; per document sentence the same, with the files it cites. `bin/foreman-verify-scope.ps1` reads it to decide what the next Verifier pass proves again (FULL, INCREMENTAL or EXPANDED), and with `-Final` whether a `DONE` stands ([ADR-065](./docs/adr/ADR-065-the-verifier-proves-only-what-changed-and-a-ledger-gates-done.md)).
+_Avoid_: VERIFICATION.md (the Markdown table it replaced), checklist
+
 **DONE-Candidate**:
-The state recorded when the engine believes the Goal is complete. The iteration that completed the last task may never emit DONE; the next, fresh iteration re-verifies every DoD criterion against evidence and alone may emit DONE. The builder creates, the reviewer challenges, the verifier confirms.
+The state recorded when the engine believes the Goal is complete. The iteration that completed the last task may never emit DONE; the next, fresh iteration re-verifies every DoD criterion against evidence and alone may emit DONE; a later pass re-verifies only what the Verification Ledger shows changed (ADR-065). The builder creates, the reviewer challenges, the verifier confirms.
 _Avoid_: Done, complete (before fresh verification)
 
 **Knowledge**:
