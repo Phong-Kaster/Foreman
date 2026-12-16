@@ -116,6 +116,8 @@ If `.harness/run/` does not exist, this invocation is the Bootstrap. Do not impl
    **Then read `.harness/loop/dependencies.json`'s `consumer` entries for the repository's stack.** In an Android app, Roborazzi is the default UI check (ADR-036; read `.harness/loop/packs/android/roborazzi.md`). If the build lacks the `default` entries, adding them is the first task of the first Phase, without asking: the human made them Foreman's standing toolchain (2026-10-05), so they are not an approval item at the DoD gate. Record them where the class goes. Only a `PRD.md` or `DOMAIN.md` that forbids new dependencies overrides this, and an entry that is not `default` is proposed in the DoD like any other change. Every screen a criterion names gets a Roborazzi test that drives it to the state the criterion names. You judge its first image yourself, then commit it as the baseline, and `verifyRoborazzi<Variant>` joins the test commands of every Iteration. Earned by Calendar-Note `loop/music-player-v3`, where 12 screen criteria could be driven only at the Verifier gate, on an emulator, because the phone was in use, and the 2026-10-05 spike on the same app, which caught an injected contrast defect on the JVM in 21 s.
 3. **Fan out for analysis, converge to a single author.** For any PRD beyond a couple of tasks, dispatch parallel analysis subagents — one surveying conventions and structure, one proposing DoD criteria, one proposing a task decomposition, one independently critiquing that decomposition (missing tasks, wrong dependencies, tasks not shaped as observable behavior) **and the DoD's Verification Classes** (a criterion classed `machine` that only a person could judge, or a user-facing capability with no `human` criterion at all), and one **conflict analysis** mapping each candidate task to the files it would touch **and proposing a Model Tier per task** (ADR-013, criteria in `POLICIES.md`). The critique role also sanity-checks tier assignments, not only the decomposition — a task misclassified as Fast by the role that proposed it would defeat the point of arm's-length judgment. All fan-out analysis roles dispatch as the read-only **analyst** role defined in `.harness/loop/agents/` (it has no write, edit or shell access, because it proposes and you alone author), and all of them run at the **Capable** tier, being review/planning work. They propose. **You alone write** `DoD.md`, `PLAN.md` and the task files. Never let two contexts author the plan: neither would see the whole, so neither could establish the dependency graph that everything else depends on.
 4. If `.harness/knowledge/` does not exist, create `.harness/knowledge/PROJECT.md` from the template: Constraints, verified build/test/lint commands (run them to verify where capabilities allow), and the Reference index. Architecture conventions and environmental facts go in topic files under `.harness/knowledge/reference/` (`POLICIES.md`, Knowledge Layout). A new repository's Knowledge starts hand-written even when `.harness/org/` exists: never create `lessons/`, `episodes/` or `solutions/` yourself. Its first Dreaming Pass moves it into entries (ADR-050); from then on `PROJECT.md` is generated and §6.10 says how you record.
+   If `.harness/knowledge/verify-commands.json` does not exist, write it from its template with the commands that
+   build, test and lint this repository: the Runtime runs them before every Verifier invocation (ADR-066).
 5. Create the Loop Branch: `loop/<prd-slug>` from current HEAD.
 6. Generate `.harness/run/` from `.harness/loop/templates/`:
    - `DoD.md` — testable acceptance criteria derived from the PRD. This is the exam the whole run will be
@@ -484,9 +486,14 @@ more is affected, never narrow it. Earned by Kanso Run 9 (2026-10-19): four pass
 criteria and re-read 285-395 KB of source, 64 of the day's 79 five-hour points; the build and tests cost
 under 2 KB of context a pass, and each fresh reader raised the bar.
 
-1. **Run the whole command set every pass**: build, all tests, lint, screenshots, and every criterion whose
-   `proof_kind` is `command`, carried or not. A failure in a file outside the scope makes this pass FULL:
-   re-run the script with `-ForceFull "<what failed>"` and prove what it then lists.
+1. **Read what the Runtime ran; do not run it again** (ADR-066). Before this invocation it ran the commands of
+   `.harness/knowledge/verify-commands.json` against HEAD and wrote each one's result and log to
+   `.harness/run/evidence/verify-commands.json`. A failed or unfinished command is a gap for every criterion it
+   proves, and you cannot overrule it; a `REFUSED` one is rewritten as the template says. Run yourself only what that list lacks - a build, test, lint or
+   screenshot check, or a criterion whose proof is not a plain command - then add each plain command to the list,
+   exactly as you ran it (`templates/verify-commands.template.json`), so the Runtime runs it from then on. A
+   failure in a file outside the scope makes this pass FULL: re-run the script with
+   `-ForceFull "<what failed>"` and prove what it then lists.
 2. **Prove every criterion in scope, all of them, without stopping at the first gap.** A criterion with
    `deps.docs` is proved a sentence at a time, a fenced block such as a package tree counting as one: read only the sentences `verify-scope.md` lists under it, each
    against the code it concerns, and quote them into a reader subagent's prompt, since it cannot open the
@@ -501,7 +508,8 @@ under 2 KB of context a pass, and each fresh reader raised the bar.
    since the last pass caused it or it is False or Unusable: the bar the first pass set is not raised.
 5. **Update the ledger as you prove each criterion**, not at the end: the Runtime ends this Iteration at the
    time the prompt names (ADR-059), and a proof the ledger does not hold is proved again. Write `status`, `proved_at` (HEAD), `proof_hash` (from
-   the script's output), `evidence`, `proof_kind`, and `deps` - the files the proof read, the components
+   the script's output), `evidence`, `proof_kind`, `command` (the names, in `verify-commands.json`, of the
+   commands that prove it), and `deps` - the files the proof read, the components
    it depends on, the profile tags, the test classes; a criterion a Journey drove also lists its
    `journeys/<criterion-id>.xml`. Dependencies you leave out are changes the next scope will not see. For a docs criterion also write a `claims` row per sentence you read
    (`bin/foreman-verify-scope.ps1 -Units <doc>` prints each sentence's `unit`): `status`, `proved_at`, and
@@ -517,7 +525,7 @@ No gaps, and criteria **await a signature** → queue a **Human Verification Req
 No gaps, and every criterion needing a signature has one → run `bin/foreman-verify-scope.ps1 -Final`. It
 exits 0 only when every criterion is `PASS` or `SIGNED` with evidence valid at HEAD, no False or Unusable
 finding is open, and nothing is UNKNOWN; otherwise it lists why, and those are gaps. On exit 0, create the
-**Cleanup Commit**: remove `.harness/run/` from the branch tip. `ISSUES.md` stays. The commit message is the completion summary: what was built, each DoD criterion with its evidence and who verified it, notable amendments, and the `-Final` output. Then report `DONE`. The Runtime runs the same check against the commit before the Cleanup Commit and refuses a `DONE` that fails it. Merging is the human's act, never yours.
+**Cleanup Commit**: remove `.harness/run/` from the branch tip. `ISSUES.md` stays. The commit message is the completion summary: what was built, each DoD criterion with its evidence and who verified it, notable amendments, and the `-Final` output. Then report `DONE`. The Runtime runs any named command it has not yet seen pass on this code, then the same check against the commit before the Cleanup Commit and refuses a `DONE` that fails it. Merging is the human's act, never yours.
 
 **Before `.harness/run/` is deleted — by the Cleanup Commit or by anyone starting a new goal — every
 criterion still awaiting a signature moves into `.harness/ISSUES.md` as a tickable checklist item**,

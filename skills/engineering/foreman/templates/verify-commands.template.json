@@ -1,0 +1,7 @@
+{
+  "_comment": "The repository's verification commands (ENGINE.md 11). The Runtime runs them before every Verifier invocation and before it accepts DONE. name: what a ledger row's `command` refers to. command: one line, as you ran it in Git Bash from the repository root, its parts joined only by && or | (a pipe fails when any part fails); its stdin is empty and its output goes to a log. Every part must be allowed by the capability ledger. One command per check: a criterion that needs several names them all. timeout_minutes: the command is stopped and counts as UNKNOWN past it, 30 when left out. test_results: for a test command, the glob of its XML reports; a run whose reports hold no test case is a FAIL.",
+  "commands": [
+    { "name": "build", "command": "./gradlew assembleDebug --console=plain -q", "timeout_minutes": 30 },
+    { "name": "unit-tests", "command": "./gradlew testDebugUnitTest --console=plain -q", "timeout_minutes": 30, "test_results": "app/build/test-results/testDebugUnitTest/*.xml" }
+  ]
+}
