@@ -4321,6 +4321,23 @@ Describe "Knowledge is reached only through Foreman-Knowledge's port (ADR-051)" 
         $Skill | Should Match 'continue to step 0a'
     }
 
+    It "has every role write code without comments unless the owner listed the file (ADR-064)" {
+        $zeroA = $Skill.IndexOf('## 0a. Pin Foreman-Knowledge'); $zeroB = $Skill.IndexOf("## 0b. Bring Foreman's skills up to date")
+        $section = $Skill.Substring($zeroA, $zeroB - $zeroA)
+        $section | Should Match '`comments_allowed`'
+        $section | Should Match '\.harness/org/COMMENTS_ALLOWED'
+        $loop = Join-Path $RepoRootDir ".harness/loop"
+        $worker = Get-Content (Join-Path $loop "agents/loop-worker.md") -Raw -Encoding UTF8
+        $worker | Should Match 'Write code only, never a comment'
+        $worker | Should Match 'wins over any Constraint'
+        $reviewer = Get-Content (Join-Path $loop "agents/loop-reviewer.md") -Raw -Encoding UTF8
+        $reviewer | Should Match 'the diff adds no comment'
+        $reviewer | Should Match 'Never\s+report a missing comment or KDoc'
+        (Get-Content (Join-Path $loop "POLICIES.md") -Raw -Encoding UTF8) | Should Match 'Nobody writes a comment in code'
+        (Get-Content (Join-Path $loop "templates/WORKER-BRIEF.template.md") -Raw -Encoding UTF8) | Should Match '\*\*Comments allowed:\*\*'
+        $Spec | Should Match '\*\*Comments allowed\*\* line'
+    }
+
     # Since ADR-062 the engine no longer runs recall for a Worker: the Brief guard does, over the Brief's own
     # scope, Topics and failure (its own block below runs the --paths, --topics and --error-file it passes).
     It "has the engine take Constraints and new entries from the port, leave recall to the Runtime, and keep today's behaviour without it" {
