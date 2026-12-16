@@ -260,6 +260,8 @@ For each task in the Phase, dispatch one Worker subagent with a **Worker Brief**
   Photo-Edit-Toolbox roadmap: 65% of 889 Briefs had no recall over their own files, because one recall was
   reused for slices, fix rounds and neighbouring tasks, and 147 Briefs dropped entries from it
 - the task's **Follow** list, copied from its task file
+- the **Comments allowed** line: the globs in `.harness/org/COMMENTS_ALLOWED`, or `none` when the file is missing or
+  empty (ADR-064). The Reviewer's prompt carries the same line
 - the **paths** of the reference topics this task touches (`.harness/knowledge/reference/<topic>.md`), from
   `PROJECT.md`'s index — those you may filter, and the Worker reads them itself
 - the **text** of every DoD criterion the task cites as `DoD N`, quoted **with its `Proof:` line verbatim** — never a pointer to `DoD.md` (`POLICIES.md`, Worker Standards). The Worker writes the Proof's cases as its tests first

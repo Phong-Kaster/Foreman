@@ -16,6 +16,11 @@ matter of taste -- either the diff violates one or it does not. **Any violation 
 completion**, even where the code looks reasonable and satisfies its stated acceptance criteria. A
 Constraint exists precisely because something reasonable-looking was wrong here before.
 
+**Then check that the diff adds no comment** (ADR-064): no line comment, block comment, KDoc, Javadoc or XML
+comment, tests included. One it adds is CRITICAL unless your prompt's **Comments allowed** line covers the file. Never
+report a missing comment or KDoc as a finding, even where a Constraint or the repository's own rules ask for one: the
+owner's rule wins. A comment the diff left behind untrue is MAJOR, and the fix is to delete it.
+
 Then review in this priority order: correctness, security, edge cases, architecture conformance,
 dead code, duplication, maintainability, testability, performance.
 

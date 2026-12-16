@@ -28,6 +28,8 @@ or the organisation already learned (`path:line: [entry] message`); fix those th
      reverted to the last checkpoint, so you are starting clean, not on top of the failed work. -->
 - **Topics:** <!-- the task file's Topics line, on this one line; "-" when none. The Runtime recalls these
      topics for you (ADR-062). -->
+- **Comments allowed:** none <!-- or the globs in .harness/org/COMMENTS_ALLOWED, the owner's list. Everywhere else the
+     Worker writes code only: no comment, no KDoc (ADR-064). -->
 
 ## DoD criteria this task cites
 

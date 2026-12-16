@@ -92,6 +92,12 @@ commands of step 0, as step 0b does.
    regard to case — and write its names one per line. No `scopes` key, or no entry for this root: write
    an empty file. Never ask about it and never add an entry yourself: an undeclared repository gets only
    unscoped entries, as the owner decided on 2026-11-30, and declaring is the owner's edit.
+
+   In the same way, write `.harness/org/COMMENTS_ALLOWED` (ADR-064) from the `comments_allowed` object of
+   `~/.foreman/config.json`: this root's file globs, one per line, or an empty file when the key or the root is
+   missing. Foreman writes no comment in code outside those files. No comment is the default, so never ask about it.
+   Add globs to `comments_allowed` only when the person asks for comments in this conversation and names the files
+   or the repository; say which globs you added.
 5. **Report** the commit and the scopes in one line (`Foreman-Knowledge @ <sha, 12 characters>, scopes:
    ads, imaging` or `scopes: none`). The runtime prints the same at start and shows the commit on the This
    run tab of `FOREMAN.html`, from `.harness/org/COMMIT`, so the report says which Knowledge the run used.

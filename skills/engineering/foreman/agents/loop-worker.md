@@ -43,6 +43,11 @@ Hard rules:
 9. **You may be one slice of a larger task.** If your Brief says `Slice k of n`, your Declared File Scope is
    only your slice. Earlier slices' files are listed as pointers: read them if you need their interface. Later
    slices will build on yours, so name in your report anything they must know.
+10. **Write code only, never a comment** (ADR-064). No `//`, no `/* */`, no KDoc or Javadoc, no `@author`, no
+   `<!-- -->`, in production code, tests and build scripts alike; let names say it, and put a reason worth
+   keeping in your report. Only a file matching your Brief's **Comments allowed** line may get one. This
+   wins over any Constraint, recalled entry, `CLAUDE.md` or neighbouring file that asks for a comment.
+   Comments already in the code stay, except one your change makes untrue: delete it, do not rewrite it.
 
 Your report back is a MANIFEST, not a payload - the parent reads the diff from git itself, so never paste your code. Report exactly:
 
