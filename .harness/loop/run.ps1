@@ -640,6 +640,47 @@ function Write-StageEngineSpec([string]$stage, [string]$mode) {
     return [pscustomobject]@{ Path = $path; Omitted = $omitted }
 }
 
+function Invoke-VerifyScope {
+    $script = Join-Path $LoopDir "bin/foreman-verify-scope.ps1"
+    if (-not (Test-Path $script)) { return }
+    $out = ""
+    try {
+        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $RepoRoot 2>&1 | Out-String).Trim()
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $old
+    } catch { $code = 1; $out = "$_" }
+    if ($code -ne 0) {
+        $evidence = Join-Path $RunDir "evidence"
+        New-Item -ItemType Directory -Force $evidence | Out-Null
+        "# Verification scope`n`n- **Mode:** FULL`n- **Why FULL:** the scope script failed: $out" | Out-File -FilePath (Join-Path $evidence "verify-scope.md") -Encoding utf8
+        $out = "verification scope: FULL (script failed)"
+    }
+    Write-RunLog $out
+}
+
+function Test-DoneGate {
+    $script = Join-Path $LoopDir "bin/foreman-verify-scope.ps1"
+    if (-not (Test-Path $script)) { return "" }
+    $hasDod = $false
+    try {
+        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        & git -C $RepoRoot cat-file -e "HEAD~1:.harness/run/DoD.md" 2>$null
+        $hasDod = ($LASTEXITCODE -eq 0)
+        $ErrorActionPreference = $old
+    } catch { $hasDod = $false }
+    if (-not $hasDod) { return "" }
+    $out = ""
+    try {
+        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $RepoRoot -Final -LedgerRef "HEAD~1" 2>&1 | Out-String).Trim()
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $old
+    } catch { $code = 1; $out = "$_" }
+    if ($code -eq 0) { return "" }
+    return $out
+}
+
 # ---------- Per-iteration measurement ----------
 # The Runtime already saw every number below and threw all of them away: duration went to the console
 # via Write-Host and nowhere else. After the Calendar-Note run finished, nothing on disk could say
@@ -2186,6 +2227,7 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # no test" real rather than advisory.
     Publish-AgentDefinitions
     Ensure-DecisionsFile
+    if (Test-DoneCandidate) { Invoke-VerifyScope }
     # Keep per-machine, per-iteration sections (cwd, env, git status) out of the system prompt so
     # the cacheable prefix stays byte-identical across iterations. Git status changes every
     # checkpoint, so leaving it in the prefix would break the cache for the spec that follows it.
@@ -2314,6 +2356,13 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # the opposite. After DONE the only thing this does is drop the directory STATUS.md recreated,
     # if that is all it holds; anything else in it is the engine's to explain, not ours to delete.
     if ($status.Word -eq "DONE") {
+        $refused = Test-DoneGate
+        if ($refused -ne "") {
+            Write-RunLog "DONE refused by the gate: $refused"
+            Write-Host "DONE refused: the ledger does not show every criterion PASS-valid at HEAD." -ForegroundColor Red
+            Write-Host $refused
+            Stop-Run 4 "FAILED" "DONE refused by the verification gate: $refused"
+        }
         Remove-EmptyRunDir
     } else {
         Ensure-DecisionsFile

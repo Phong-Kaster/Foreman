@@ -4040,6 +4040,18 @@ Describe "run.ps1 sends each Stage only the ENGINE.md sections it uses (ADR-046)
         } finally { Remove-TestRepo -TestRepo $repo }
     }
 
+    It "keeps the Verification Ledger's instructions out of a build Iteration and gives them to the Verifier" {
+        $real = [System.IO.File]::ReadAllLines((Join-Path $RepoRootDir ".harness/loop/ENGINE.md"))
+        foreach ($case in @(@("- **DONE-candidate:** no", $false), @("- **DONE-candidate:** yes", $true))) {
+            $repo = New-StageRepo $case[0] $real
+            try {
+                $spec = (Get-StageSpecs $repo @("DONE|ok"))[0]
+                $spec.Contains("foreman-verify-scope.ps1 -Final") | Should Be $case[1]
+                $spec.Contains("Update the ledger as you prove each criterion") | Should Be $case[1]
+            } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
     It "gives the Verifier Final Verification and its children, and still no Bootstrap" {
         $repo = New-StageRepo "- **DONE-candidate:** yes" $SyntheticSpec
         try {
@@ -4949,5 +4961,383 @@ Describe "A Worker does not hand in lines that break a learned rule (ADR-055)" {
                 $command.Contains('\') | Should Be $false
             } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
         }
+    }
+}
+
+Describe "The Verifier's scope is decided by a script, and DONE needs every criterion PASS-valid at HEAD" {
+
+
+    $scopeScript = Join-Path $RepoRootDir ".harness/loop/bin/foreman-verify-scope.ps1"
+    $profileSrc  = Join-Path $RepoRootDir ".harness/loop/packs/android/verify-profile.json"
+
+    function Invoke-Git2([string]$repo, [string[]]$a) {
+        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        $o = & git -C $repo @a 2>$null
+        $ErrorActionPreference = $old
+        return $o
+    }
+    function Write-F([string]$repo, [string]$rel, [string]$text) {
+        $p = Join-Path $repo $rel
+        New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null
+        [System.IO.File]::WriteAllText($p, $text)
+    }
+    function Invoke-Scope([string]$repo, [string[]]$extra = @()) {
+        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scopeScript -RepoRoot $repo @extra 2>&1 | Out-String)
+        return @{ Out = $out; Code = $LASTEXITCODE }
+    }
+    function Read-Scope([string]$repo) {
+        return (Get-Content (Join-Path $repo ".harness/run/evidence/verify-scope.json") -Raw | ConvertFrom-Json)
+    }
+    function Commit-All([string]$repo, [string]$msg) {
+        Invoke-Git2 $repo @("add", "-A") | Out-Null
+        Invoke-Git2 $repo @("commit", "-q", "-m", $msg) | Out-Null
+        return ((Invoke-Git2 $repo @("rev-parse", "HEAD")) | Select-Object -First 1)
+    }
+
+    function New-ScopeRepo {
+        $repo = Join-Path $env:TEMP ("scope-" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory $repo | Out-Null
+        Invoke-Git2 $repo @("init", "-q") | Out-Null
+        Invoke-Git2 $repo @("config", "user.email", "t@t") | Out-Null
+        Invoke-Git2 $repo @("config", "user.name", "t") | Out-Null
+        Write-F $repo ".harness/loop/ENGINE.md" "engine v1"
+        Write-F $repo ".harness/loop/POLICIES.md" "policies v1"
+        New-Item -ItemType Directory -Force (Join-Path $repo ".harness/loop/packs/android") | Out-Null
+        Copy-Item $profileSrc (Join-Path $repo ".harness/loop/packs/android/verify-profile.json")
+        Write-F $repo "settings.gradle.kts" "rootProject.name = `"t`""
+        Write-F $repo "app/build.gradle.kts" "plugins {}"
+        Write-F $repo "app/src/main/java/t/save/Saver.kt" "class Saver"
+        Write-F $repo "app/src/main/java/t/result/ResultScreen.kt" "class ResultScreen(val s: Saver)"
+        Write-F $repo "app/src/main/java/t/other/Other.kt" "class Other"
+        Write-F $repo "app/src/main/res/values/strings.xml" "<resources/>"
+        Write-F $repo "README.md" "Save writes one photo."
+        Write-F $repo ".harness/run/DoD.md" ("# DoD`n`n### Behaviour`n`n1. [machine] Save writes one photo.`n   Proof: SaverTest`n" +
+            "2. [machine] The README is true.`n   Proof: read README against the code`n" +
+            "3. [machine-then-human] The Result screen reads well.`n   Proof: open Result`n" +
+            "4. [machine] Labels are translated.`n   Proof: read strings`n")
+        $sha = Commit-All $repo "base"
+        Invoke-Scope $repo | Out-Null
+        $s = Read-Scope $repo
+        $h = @{}; foreach ($p in $s.proof_hashes) { $h["$($p.id)"] = $p.proof_hash }
+        $ledger = [ordered]@{
+            spec_hash = $s.spec_hash; baseline_sha = $sha
+            criteria = @(
+                [ordered]@{ id = "1"; proof_kind = "command"; proof_hash = $h["1"]; status = "PASS"; proved_at = $sha; deps = @{ files = @("app/src/main/java/t/save/Saver.kt"); components = @("save"); tags = @(); tests = @("SaverTest") } },
+                [ordered]@{ id = "2"; proof_kind = "reading"; proof_hash = $h["2"]; status = "PASS"; proved_at = $sha; deps = @{ files = @("README.md"); components = @("docs"); tags = @(); tests = @() } },
+                [ordered]@{ id = "3"; proof_kind = "human"; proof_hash = $h["3"]; status = "SIGNED"; proved_at = $sha; deps = @{ files = @("app/src/main/java/t/result/ResultScreen.kt"); components = @("result"); tags = @(); tests = @() } },
+                [ordered]@{ id = "4"; proof_kind = "reading"; proof_hash = $h["4"]; status = "PASS"; proved_at = $sha; deps = @{ files = @("app/src/main/res/values/strings.xml"); components = @("labels"); tags = @("strings"); tests = @() } }
+            )
+            findings = @()
+        }
+        Write-F $repo ".harness/run/verification.json" ($ledger | ConvertTo-Json -Depth 6)
+        Commit-All $repo "ledger" | Out-Null
+        return $repo
+    }
+
+    It "verifies FULL when there is no ledger" {
+        $repo = New-ScopeRepo
+        try {
+            Remove-Item (Join-Path $repo ".harness/run/verification.json")
+            Commit-All $repo "drop ledger" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "FULL"
+            ($s.reasons -join " ") | Should Match "no ledger"
+            @($s.prove).Count | Should Be 4
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "carries everything when nothing changed, and lets DONE through" {
+        $repo = New-ScopeRepo
+        try {
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "INCREMENTAL"
+            @($s.prove).Count | Should Be 0
+            @($s.carried).Count | Should Be 4
+            (@($s.always_rerun) -contains "1") | Should Be $true
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "re-proves only the docs criterion after a documentation typo" {
+        $repo = New-ScopeRepo
+        try {
+            Write-F $repo "README.md" "Save writes exactly one photo."
+            Commit-All $repo "typo" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "INCREMENTAL"
+            (@($s.prove | ForEach-Object { $_.id }) -join ",") | Should Be "2"
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 3
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "follows a changed class to the files that use it, and asks the person again" {
+        $repo = New-ScopeRepo
+        try {
+            Write-F $repo "app/src/main/java/t/save/Saver.kt" "class Saver { fun save() = 1 }"
+            Commit-All $repo "fix saver" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $ids = @($s.prove | ForEach-Object { $_.id })
+            ($ids -contains "1") | Should Be $true
+            ($ids -contains "3") | Should Be $true
+            ($ids -contains "2") | Should Be $false
+            (@($s.resign_required | ForEach-Object { $_.id }) -contains "3") | Should Be $true
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "goes FULL, and asks every sign-off again, when a changed file maps to no criterion" {
+        $repo = New-ScopeRepo
+        try {
+            Write-F $repo "app/src/main/java/t/other/Other.kt" "class Other { val x = 2 }"
+            Commit-All $repo "touch other" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "FULL"
+            ($s.reasons -join " ") | Should Match "maps to no criterion"
+            (@($s.resign_required | ForEach-Object { $_.id }) -contains "3") | Should Be $true
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "expands through a profile tag, and goes FULL on a build change" {
+        $repo = New-ScopeRepo
+        try {
+            Write-F $repo "app/src/main/res/values/strings.xml" "<resources><string name=`"a`">A</string></resources>"
+            Commit-All $repo "string" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "EXPANDED"
+            (@($s.prove | ForEach-Object { $_.id }) -contains "4") | Should Be $true
+
+            Write-F $repo "app/build.gradle.kts" "plugins { id(`"x`") }"
+            Commit-All $repo "build" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            (Read-Scope $repo).mode | Should Be "FULL"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "proves only a new criterion when one is added, and goes FULL when the verification method changes" {
+        $repo = New-ScopeRepo
+        try {
+            Add-Content (Join-Path $repo ".harness/run/DoD.md") "5. [machine] Share works.`n   Proof: ShareTest"
+            Commit-All $repo "new criterion" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "INCREMENTAL"
+            (@($s.prove | ForEach-Object { $_.id }) -join ",") | Should Be "5"
+
+            Write-F $repo ".harness/loop/ENGINE.md" "engine v2"
+            Commit-All $repo "engine" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "FULL"
+            ($s.reasons -join " ") | Should Match "method changed"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "never lets DONE through on an UNKNOWN, an unsigned human criterion or an open finding" {
+        $repo = New-ScopeRepo
+        try {
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $l.criteria[0].status = "UNKNOWN"; $l.criteria[2].status = "PASS"
+            $l.findings = @([pscustomobject]@{ id = "F-1"; kind = "Unusable"; state = "open" })
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 6)
+            Commit-All $repo "bad ledger" | Out-Null
+            $r = Invoke-Scope $repo @("-Final")
+            $r.Code | Should Be 3
+            $r.Out | Should Match "criterion 1: status UNKNOWN"
+            $r.Out | Should Match "criterion 3 needs a person's signature"
+            $r.Out | Should Match "F-1"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "checks the ledger of the commit before the Cleanup Commit, the way the Runtime's DONE gate does" {
+        $repo = New-ScopeRepo
+        try {
+            Invoke-Git2 $repo @("rm", "-r", "-q", ".harness/run") | Out-Null
+            Invoke-Git2 $repo @("commit", "-q", "-m", "cleanup") | Out-Null
+            (Invoke-Scope $repo @("-Final", "-LedgerRef", "HEAD~1")).Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    function Get-UnitHash([string]$t) {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $norm = ($t -replace "`r`n", "`n").Trim()
+        return (($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($norm)) | ForEach-Object { $_.ToString("x2") }) -join "").Substring(0, 16)
+    }
+    function Set-DocsLedger([string]$repo, [string[]]$paragraphs) {
+        Write-F $repo "README.md" ($paragraphs -join "`n`n")
+        $path = Join-Path $repo ".harness/run/verification.json"
+        $l = Get-Content $path -Raw | ConvertFrom-Json
+        $at = $l.criteria[1].proved_at
+        $l.criteria[1].deps.files = @()
+        $l.criteria[1].deps | Add-Member -NotePropertyName docs -NotePropertyValue @("README.md") -Force
+        $claims = @()
+        for ($i = 0; $i -lt $paragraphs.Count; $i++) {
+            $claims += [pscustomobject]@{ doc = "README.md"; unit = (Get-UnitHash $paragraphs[$i]); status = "PASS"; proved_at = $at; cites = @($(if ($i -eq 0) { "app/src/main/java/t/save/Saver.kt" } else { "app/src/main/java/t/other/Other.kt" })) }
+        }
+        $l | Add-Member -NotePropertyName claims -NotePropertyValue $claims -Force
+        Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+        Commit-All $repo "docs ledger" | Out-Null
+    }
+
+    It "reads again only the sentence that changed, not the whole document" {
+        $repo = New-ScopeRepo
+        try {
+            Set-DocsLedger $repo @("Save writes one photo to the gallery.", "Share hands a cache file to the share sheet.")
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            @($s.prove).Count | Should Be 0
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+
+            Write-F $repo "README.md" "Save writes one photo to the gallery.`n`nShare hands a cache file to the system share sheet."
+            Commit-All $repo "reword" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            (@($s.prove | ForEach-Object { $_.id }) -join ",") | Should Be "2"
+            $c = @($s.claims)[0]
+            $c.total | Should Be 2
+            $c.carried | Should Be 1
+            @($c.reread).Count | Should Be 1
+            $c.reread[0].text | Should Match "system share sheet"
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 3
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "reads a sentence again when the code it cites has changed, and only that one" {
+        $repo = New-ScopeRepo
+        try {
+            Set-DocsLedger $repo @("Save writes one photo to the gallery.", "Share hands a cache file to the share sheet.")
+            Write-F $repo "app/src/main/java/t/save/Saver.kt" "class Saver { fun save() = 1 }"
+            Commit-All $repo "saver" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $c = @($s.claims)[0]
+            @($c.reread).Count | Should Be 1
+            $c.reread[0].why | Should Match "Saver.kt changed"
+            $c.carried | Should Be 1
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "reads a sentence again every pass when its claim cites no code" {
+        $repo = New-ScopeRepo
+        try {
+            Set-DocsLedger $repo @("Save writes one photo to the gallery.")
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $l.claims[0].cites = @()
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "no cites" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $c = @((Read-Scope $repo).claims)[0]
+            @($c.reread).Count | Should Be 1
+            $c.reread[0].why | Should Match "cites no code"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses DONE on a documented file that does not exist, and passes once it does" {
+        $repo = New-ScopeRepo
+        try {
+            Set-DocsLedger $repo @("Saving lives in ``Missing.kt`` and nowhere else.")
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            @($s.lint).Count | Should Be 1
+            $r = Invoke-Scope $repo @("-Final")
+            $r.Code | Should Be 3
+            $r.Out | Should Match "Missing.kt"
+
+            Set-DocsLedger $repo @("Saving lives in ``Saver.kt`` and nowhere else.")
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "carries a claim whose doc names the file without its section" {
+        $repo = New-ScopeRepo
+        try {
+            Set-DocsLedger $repo @("# Title", "## Features", "Save writes one photo to the gallery.")
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $l.criteria[1].deps.docs = @("README.md#Features")
+            foreach ($c in $l.claims) { $c.cites = @("app/src/main/java/t/other/Other.kt") }
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "section" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            @((Read-Scope $repo).claims)[0].carried | Should Be 1
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "treats a fenced block as one unit, so a changed line in a package tree is read again" {
+        $repo = New-ScopeRepo
+        try {
+            $tree = "Package tree:`n`n" + '```' + "`nt/`n|-- save/    Saving one photo`n|-- other/   Everything else`n" + '```'
+            Set-DocsLedger $repo @("Save writes one photo to the gallery.")
+            Write-F $repo "README.md" ("Save writes one photo to the gallery.`n`n" + $tree)
+            $units = (Invoke-Scope $repo @("-Units", "README.md")).Out | ConvertFrom-Json
+            @($units).Count | Should Be 3
+            $units[2].text | Should Match "save/    Saving one photo"
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $at = $l.criteria[1].proved_at
+            $l.claims = @($units | ForEach-Object { [pscustomobject]@{ doc = "README.md"; unit = $_.unit; status = "PASS"; proved_at = $at; cites = @("app/src/main/java/t/other/Other.kt") } })
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "tree ledger" | Out-Null
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+
+            Write-F $repo "README.md" ("Save writes one photo to the gallery.`n`n" + ($tree -replace "Saving one photo", "Saving and sharing photos"))
+            Commit-All $repo "tree note" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $c = @((Read-Scope $repo).claims)[0]
+            @($c.reread).Count | Should Be 1
+            $c.reread[0].text | Should Match "Saving and sharing photos"
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 3
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "reads a criterion with accented letters the same from the working tree and from git, so the DONE gate agrees" {
+        $repo = New-ScopeRepo
+        try {
+            $name = "$([char]0x0110)$([char]0x1ED7) Minh"
+            $dod = Join-Path $repo ".harness/run/DoD.md"
+            [System.IO.File]::WriteAllText($dod, ([System.IO.File]::ReadAllText($dod) -replace "Save writes one photo\.", "Save writes one photo named $name."))
+            Commit-All $repo "accented criterion" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $hash = (@((Read-Scope $repo).proof_hashes) | Where-Object { "$($_.id)" -eq "1" }).proof_hash
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $l.criteria[0].proof_hash = $hash
+            $sha = Commit-All $repo "noop"
+            foreach ($row in $l.criteria) { $row.proved_at = $sha }
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "ledger at the accented criterion" | Out-Null
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+            $r = Invoke-Scope $repo @("-Final", "-LedgerRef", "HEAD")
+            $r.Out | Should Not Match "criterion 1: criterion text or Proof changed"
+            $r.Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "does not go FULL because most reading proofs changed together, since a docs criterion reads only its sentences" {
+        $repo = New-ScopeRepo
+        try {
+            Write-F $repo "README.md" "Save writes exactly one photo."
+            Write-F $repo "app/src/main/res/values/strings.xml" "<resources><string name=`"a`">A</string></resources>"
+            Commit-All $repo "both reading criteria" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $s = Read-Scope $repo
+            $s.mode | Should Be "EXPANDED"
+            $ids = @($s.prove | ForEach-Object { $_.id })
+            ($ids -contains "2") | Should Be $true
+            ($ids -contains "4") | Should Be $true
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "runs before every Verifier invocation and gates DONE in run.ps1" {
+        $src = Get-Content $RunPs1 -Raw
+        $src | Should Match 'if \(Test-DoneCandidate\) \{ Invoke-VerifyScope \}'
+        $src | Should Match '\$refused = Test-DoneGate'
     }
 }

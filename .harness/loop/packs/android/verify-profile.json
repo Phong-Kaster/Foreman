@@ -1,0 +1,18 @@
+{
+  "_comment": "Verification risk profile for an Android (Gradle) repository, read by bin/foreman-verify-scope.ps1 (ENGINE.md 11). Provisional: inspected against Kanso only. A tag is a risk signal, not a verdict: a changed file carrying a tag puts every criterion the ledger tags with it in scope, and only full_on_tags force FULL. A tag no criterion carries means the dependency map is incomplete, and that forces FULL. A stack with no profile is always verified FULL.",
+  "stack": "android",
+  "detect": ["settings.gradle.kts", "settings.gradle"],
+  "global_tags": {
+    "build":    ["*.gradle.kts", "*.gradle", "**/*.gradle.kts", "**/*.gradle", "gradle/libs.versions.toml", "gradle.properties", "gradle/wrapper/**"],
+    "manifest": ["**/AndroidManifest.xml"],
+    "di":       ["**/di/**", "**/*Module.kt"],
+    "nav":      ["**/navigation/**"],
+    "theme":    ["**/ui/theme/**", "**/res/values*/themes*.xml", "**/res/values*/colors*.xml"],
+    "strings":  ["**/res/values*/strings*.xml"]
+  },
+  "_comment_full_on_tags": "A dependency or toolchain change can alter any behaviour without touching the code a criterion names, so a build change re-proves everything.",
+  "full_on_tags": ["build"],
+  "test_paths": ["**/src/test/**", "**/src/androidTest/**"],
+  "no_impact": [".harness/**", ".agents/**", ".claude/**", ".gitignore", "skills-lock.json"],
+  "reference_extensions": [".kt", ".java"]
+}
