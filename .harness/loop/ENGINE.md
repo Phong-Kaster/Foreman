@@ -488,7 +488,7 @@ under 2 KB of context a pass, and each fresh reader raised the bar.
    `proof_kind` is `command`, carried or not. A failure in a file outside the scope makes this pass FULL:
    re-run the script with `-ForceFull "<what failed>"` and prove what it then lists.
 2. **Prove every criterion in scope, all of them, without stopping at the first gap.** A criterion with
-   `deps.docs` is proved a sentence at a time: read only the sentences `verify-scope.md` lists under it, each
+   `deps.docs` is proved a sentence at a time, a fenced block such as a package tree counting as one: read only the sentences `verify-scope.md` lists under it, each
    against the code it concerns, and quote them into a reader subagent's prompt, since it cannot open the
    file (ADR-040). Do not read the rest of the document: the script has already carried those sentences,
    and has already checked that every file a sentence names exists - a failure there is a gap.

@@ -5254,6 +5254,56 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
         } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    It "treats a fenced block as one unit, so a changed line in a package tree is read again" {
+        $repo = New-ScopeRepo
+        try {
+            $tree = "Package tree:`n`n" + '```' + "`nt/`n|-- save/    Saving one photo`n|-- other/   Everything else`n" + '```'
+            Set-DocsLedger $repo @("Save writes one photo to the gallery.")
+            Write-F $repo "README.md" ("Save writes one photo to the gallery.`n`n" + $tree)
+            $units = (Invoke-Scope $repo @("-Units", "README.md")).Out | ConvertFrom-Json
+            @($units).Count | Should Be 3
+            $units[2].text | Should Match "save/    Saving one photo"
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $at = $l.criteria[1].proved_at
+            $l.claims = @($units | ForEach-Object { [pscustomobject]@{ doc = "README.md"; unit = $_.unit; status = "PASS"; proved_at = $at; cites = @("app/src/main/java/t/other/Other.kt") } })
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "tree ledger" | Out-Null
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+
+            Write-F $repo "README.md" ("Save writes one photo to the gallery.`n`n" + ($tree -replace "Saving one photo", "Saving and sharing photos"))
+            Commit-All $repo "tree note" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $c = @((Read-Scope $repo).claims)[0]
+            @($c.reread).Count | Should Be 1
+            $c.reread[0].text | Should Match "Saving and sharing photos"
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 3
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "reads a criterion with accented letters the same from the working tree and from git, so the DONE gate agrees" {
+        $repo = New-ScopeRepo
+        try {
+            $name = "$([char]0x0110)$([char]0x1ED7) Minh"
+            $dod = Join-Path $repo ".harness/run/DoD.md"
+            [System.IO.File]::WriteAllText($dod, ([System.IO.File]::ReadAllText($dod) -replace "Save writes one photo\.", "Save writes one photo named $name."))
+            Commit-All $repo "accented criterion" | Out-Null
+            Invoke-Scope $repo | Out-Null
+            $hash = (@((Read-Scope $repo).proof_hashes) | Where-Object { "$($_.id)" -eq "1" }).proof_hash
+            $path = Join-Path $repo ".harness/run/verification.json"
+            $l = Get-Content $path -Raw | ConvertFrom-Json
+            $l.criteria[0].proof_hash = $hash
+            $sha = Commit-All $repo "noop"
+            foreach ($row in $l.criteria) { $row.proved_at = $sha }
+            Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+            Commit-All $repo "ledger at the accented criterion" | Out-Null
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+            $r = Invoke-Scope $repo @("-Final", "-LedgerRef", "HEAD")
+            $r.Out | Should Not Match "criterion 1: criterion text or Proof changed"
+            $r.Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     It "does not go FULL because most reading proofs changed together, since a docs criterion reads only its sentences" {
         $repo = New-ScopeRepo
         try {

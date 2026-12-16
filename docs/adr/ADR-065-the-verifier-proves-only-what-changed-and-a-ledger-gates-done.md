@@ -62,6 +62,44 @@ names. A real Verifier lands between, so the quality of `cites` decides the savi
 cites nothing is read again every pass: otherwise an uncited claim never goes stale, and a ledger that cannot
 go stale is the failure the other team's cache had (below).
 
+## What the Proving Ground run found
+
+Run on 2026-12-16 on Foreman-Proving-Ground, branch `test/verifier-scope-065` (run branch `loop/initials`), at
+the normal tiers: a `String.initials()` helper, seven criteria, one of them a documentation criterion over
+README's "Features" and "Package tree" sections. Two false README sentences were planted before the run so
+the first Verifier pass would have gaps; the builder corrected both in Phase 1, before any Verifier saw them,
+but the first pass found three other false notes and stale screenshot references, so a second pass happened
+anyway.
+
+| Iteration | Stage | Scope | Seconds | Turns | Tokens | Cost |
+|---|---|---|---|---|---|---|
+| 4 | first Verifier pass | FULL, no ledger: 7 criteria | 299 | 30 | 1,328,361 | $2.01 |
+| 6 | second Verifier pass | INCREMENTAL: 2 to prove, 5 carried; 2 of 10 document units to read | 135 | 23 | 814,779 | $1.08 |
+
+The second pass cost 54% of the first and took 45% of its time, while still running the whole command set.
+One run is not a measurement of the saving: there is no FULL second pass to compare with. It ended
+`DONE_PARTIAL`, naming criterion 6, whose three screenshot references the earlier Tip run had left unrecorded
+and only a person may approve.
+
+It also found two defects in the scope script, both fixed here, each with a Pester test that fails without the
+fix:
+
+- **A fenced block was not a unit at all.** README's package tree sits in a code fence, and the script
+  skipped fenced lines, so the tree's notes were neither carried nor read again: the first pass's finding,
+  a false `domain/` note, lived in exactly that block. A fenced block is now one unit.
+- **The DONE gate read the Definition of Done in the wrong encoding.** The gate reads the commit before the
+  Cleanup Commit through `git show`, whose output PowerShell decoded with the console's code page, while the
+  working tree was read as ANSI. Criterion 3 contains "Đỗ Minh", so the two readings hashed it differently, and
+  `-Final -LedgerRef HEAD` reported "criterion text or Proof changed" on a criterion nobody had changed: a
+  run whose DoD has a Vietnamese or French letter could never have been accepted as `DONE`. Both readings
+  are now UTF-8. This changes the hash of any criterion with a letter outside ASCII; no ledger outside the
+  test branches exists yet.
+
+The run also showed a gap that is not this ADR's: the Proving Ground's own lesson
+`kdoc-author-tag-on-every-function` still told every Brief to write KDoc, against
+[ADR-064](./ADR-064-foreman-writes-no-comment-in-code-unless-the-owner-allows-it.md); it was retired on the
+test branch only, because the owner decided that rule changes no consumer repository.
+
 ## History
 
 Written on `feature/verifier-proves-once` in October 2026 (`bada2ad`), never merged, and carried for seven
@@ -127,9 +165,10 @@ sentences that changed. **What would overturn this:** a run on Foreman-Proving-G
 criteria wrongly `PASS` than the control, or shows no Verifier saving beyond the run-to-run spread; or the
 Verifier's `cites` turn out habitually empty or wrong, so that the saving is only ever the uncited low end.
 
-- **Not solved:** no token or quota saving is measured, and the effect on the quality of the code that comes
-  out is not known. The replay shows what the script decides, not what a Verifier then does with it; the
-  Proving Ground run has not been made.
+- **Not solved:** the saving is measured once, on a small run: a second Verifier pass at 54% of the first's
+  cost, with no FULL second pass to compare it against, and no five-hour points read. The effect on the quality
+  of the code that comes out is not known, and the `-Final` gate has not yet accepted a real `DONE`: the Proving
+  Ground run ended `DONE_PARTIAL`.
 - **Not solved:** the risk profile exists for Android and was checked against Kanso only; a stack with no
   profile is verified FULL every pass.
 - **Not solved:** nothing checks that a claim's `cites` are the files that actually decide the sentence. A

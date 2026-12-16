@@ -17,6 +17,23 @@ function Invoke-Git([string[]]$GitArgs) {
     return @{ Out = @($out); Code = $code }
 }
 
+function Read-GitBlob([string]$spec) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "git"
+    $psi.Arguments = "show `"$spec`""
+    $psi.WorkingDirectory = (Get-Location).Path
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $text = $proc.StandardOutput.ReadToEnd()
+    [void]$proc.StandardError.ReadToEnd()
+    $proc.WaitForExit()
+    if ($proc.ExitCode -ne 0) { return $null }
+    return $text
+}
+
 function Get-TextHash([string]$text) {
     $norm = ($text -replace "`r`n", "`n").Trim()
     $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -26,12 +43,10 @@ function Get-TextHash([string]$text) {
 
 function Read-RepoText([string]$path) {
     if ($LedgerRef) {
-        $r = Invoke-Git @("show", "$($LedgerRef):$path")
-        if ($r.Code -ne 0) { return $null }
-        return ($r.Out -join "`n")
+        return (Read-GitBlob "$($LedgerRef):$path")
     }
     if (-not (Test-Path $path)) { return $null }
-    return (Get-Content $path -Raw)
+    return (Get-Content $path -Raw -Encoding UTF8)
 }
 
 function Convert-GlobToRegex([string]$glob) {
@@ -47,7 +62,7 @@ function Test-Glob([string]$path, $globs) {
 
 $head = (Invoke-Git @("rev-parse", "HEAD")).Out[0]
 $specText = ""
-foreach ($f in @(".harness/loop/ENGINE.md", ".harness/loop/POLICIES.md")) { if (Test-Path $f) { $specText += (Get-Content $f -Raw) } }
+foreach ($f in @(".harness/loop/ENGINE.md", ".harness/loop/POLICIES.md")) { if (Test-Path $f) { $specText += (Get-Content $f -Raw -Encoding UTF8) } }
 $specHash = Get-TextHash $specText
 
 $dodText = Read-RepoText ".harness/run/DoD.md"
@@ -71,7 +86,7 @@ if ($ledgerText) { try { $ledger = $ledgerText | ConvertFrom-Json } catch { $led
 
 $profile = $null
 foreach ($p in @(Get-ChildItem ".harness/loop/packs" -Recurse -Filter "verify-profile.json" -ErrorAction SilentlyContinue)) {
-    $candidate = Get-Content $p.FullName -Raw | ConvertFrom-Json
+    $candidate = Get-Content $p.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($d in @($candidate.detect)) { if (Test-Path $d) { $profile = $candidate; break } }
     if ($profile) { break }
 }
@@ -108,7 +123,7 @@ function Get-DocUnits([string]$spec) {
     $path = $spec; $heading = ""
     if ($spec.Contains("#")) { $path = $spec.Substring(0, $spec.IndexOf("#")); $heading = $spec.Substring($spec.IndexOf("#") + 1).Trim() }
     if (-not (Test-Path $path)) { return $null }
-    $lines = @((Get-Content $path -Raw) -replace "`r`n", "`n" -split "`n")
+    $lines = @((Get-Content $path -Raw -Encoding UTF8) -replace "`r`n", "`n" -split "`n")
     $from = 0; $to = $lines.Count - 1
     if ($heading) {
         $from = -1; $level = 0
@@ -122,6 +137,7 @@ function Get-DocUnits([string]$spec) {
     }
     $unitList = New-Object System.Collections.ArrayList
     $buf = New-Object System.Collections.ArrayList; $start = 0; $fence = $false
+    $block = New-Object System.Collections.ArrayList; $blockStart = 0
     $flush = {
         if ($buf.Count -gt 0) {
             $t = (($buf -join " ") -replace '\s+', ' ').Trim()
@@ -131,8 +147,16 @@ function Get-DocUnits([string]$spec) {
     }
     for ($i = $from; $i -le $to; $i++) {
         $l = $lines[$i]
-        if ($l -match '^\s*(```|~~~)') { & $flush; $fence = -not $fence; continue }
-        if ($fence) { continue }
+        if ($l -match '^\s*(```|~~~)') {
+            & $flush
+            if ($fence) {
+                $t = (($block | ForEach-Object { $_.TrimEnd() }) -join "`n").Trim()
+                if ($t) { [void]$unitList.Add(@{ Hash = (Get-TextHash $t); Text = $t; Line = $blockStart }) }
+                $block.Clear()
+            } else { $blockStart = $i + 2 }
+            $fence = -not $fence; continue
+        }
+        if ($fence) { [void]$block.Add($l); continue }
         if ($l -match '^\s*$' -or $l -match '^#+\s' -or $l -match '^\s*\|[\s:|-]+\|?\s*$') { & $flush; continue }
         $startsNew = ($l -match '^\s*([-*+]|\d+\.)\s') -or ($l -match '^\s*\|')
         if ($startsNew) { & $flush }
