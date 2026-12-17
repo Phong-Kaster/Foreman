@@ -676,6 +676,10 @@ function Invoke-VerifyCommands([string]$settings, [string]$ledgerRef = "") {
     $copy = Join-Path $evidence "verify-commands.json"
     Remove-Item $copy -ErrorAction SilentlyContinue
     if (Test-Path $script:CommandResults) { Copy-Item $script:CommandResults $copy }
+    $cases = Join-Path $evidence "verify-commands-tests"
+    Remove-Item $cases -Recurse -Force -ErrorAction SilentlyContinue
+    $own = $script:CommandResults -replace '\.json$', '-tests'
+    if (Test-Path $own) { Copy-Item $own $cases -Recurse }
 }
 
 function Invoke-VerifyScope {

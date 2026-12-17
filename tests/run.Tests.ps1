@@ -3681,7 +3681,7 @@ Describe "The engine runs every Android CLI command but three, and of adb only d
     It "has the Verifier write Journeys from the real UI, keep them, never weaken them, and drive its own AVD" {
         $Engine | Should Match '## Journeys'
         $Engine | Should Match 'never at\s+Bootstrap'
-        $Engine | Should Match '`journeys/<criterion-id>\.xml`'
+        $Engine | Should Match '`journeys/<name>\.xml`'
         $Engine | Should Match 'never drops a \*check\* or \*verify\* action'
         $Engine | Should Match 'Drive an emulator from an AVD this repository made'
         $Engine | Should Match 'Never start an AVD\s+you did not make'
@@ -3872,7 +3872,7 @@ Describe "A subagent reads only the part of .harness/ its role was given (ADR-04
     }
 
     It "lets a Worker read the code, the reference topics and DOMAIN.md" {
-        foreach ($p in @("app/src/main/Main.kt", ".harness/knowledge/reference/compose.md", ".harness/knowledge/DOMAIN.md")) {
+        foreach ($p in @("app/src/main/Main.kt", ".harness/knowledge/reference/compose.md", ".harness/knowledge/DOMAIN.md", ".harness/loop/packs/android/test-kinds.md")) {
             (Invoke-Guard "loop-worker" "Read" @{ file_path = "$Root/$p" }).Exit | Should Be 0
         }
     }
@@ -6021,5 +6021,235 @@ Write-Output "SECONDS `$([int]`$watch.Elapsed.TotalSeconds)"
             $missing = Join-Path $repo "nothing.json"
             (Invoke-Gate $repo $missing).Code | Should Be 3
         } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    function Set-Criterion([string]$repo, [string]$id, [string]$proof, [hashtable]$fields) {
+        $dodPath = Join-Path $repo ".harness/run/DoD.md"
+        $lines = [System.IO.File]::ReadAllText($dodPath) -split "`n"
+        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "^$id\. ") { $lines[$i + 1] = "   Proof: $proof" } }
+        [System.IO.File]::WriteAllText($dodPath, ($lines -join "`n"))
+        Commit-All $repo "criterion" | Out-Null
+        Invoke-Scope $repo | Out-Null
+        $hash = "$(@((Read-Scope $repo).proof_hashes | Where-Object { $_.id -eq $id })[0].proof_hash)"
+        $path = Join-Path $repo ".harness/run/verification.json"
+        $l = Get-Content $path -Raw | ConvertFrom-Json
+        $row = @($l.criteria | Where-Object { $_.id -eq $id })[0]
+        $row.proof_hash = $hash
+        foreach ($k in $fields.Keys) { $row | Add-Member -NotePropertyName $k -NotePropertyValue $fields[$k] -Force }
+        Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+        Commit-All $repo "ledger" | Out-Null
+    }
+    function Set-Row([string]$repo, [string]$id, [hashtable]$fields) {
+        $path = Join-Path $repo ".harness/run/verification.json"
+        $l = Get-Content $path -Raw | ConvertFrom-Json
+        $row = @($l.criteria | Where-Object { $_.id -eq $id })[0]
+        foreach ($k in $fields.Keys) { $row | Add-Member -NotePropertyName $k -NotePropertyValue $fields[$k] -Force }
+        Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+        return (Commit-All $repo "row")
+    }
+    function New-KindRepo([string]$proof, [hashtable]$fields) {
+        $repo = New-ScopeRepo
+        Write-F $repo ".gitignore" "app/build/"
+        Write-F $repo "app/build/test-results/unit/TEST-a.xml" ("<testsuite><testcase name='stays_below_the_step' classname='t.save.SaverTest' time='0.1'/>" +
+            "<testcase name='left out' classname='t.save.SaverTest'><skipped/></testcase><testcase name='each size[2]' classname='t.save.SaverTest'></testcase></testsuite>")
+        Set-Commands $repo @{ name = "unit"; command = "echo ran"; test_results = "app/build/test-results/**/*.xml" } | Out-Null
+        Set-Criterion $repo "1" $proof $fields
+        return $repo
+    }
+
+    It "records which tests ran and which were skipped, and runs again when that record is gone (ADR-069)" {
+        $repo = New-KindRepo "SaverTest" @{}
+        try {
+            $r = Invoke-Commands $repo
+            $r.Results[0].tests | Should Be 3
+            $cases = Join-Path $repo ".harness/run/evidence/verify-commands-tests/unit.txt"
+            ((Get-Content $cases) -join "|") | Should Be "passed`tt.save.SaverTest.stays_below_the_step|skipped`tt.save.SaverTest.left out|passed`tt.save.SaverTest.each size[2]"
+            (Invoke-Commands $repo).Results[0].reused | Should Be $true
+            Remove-Item $cases
+            (Invoke-Commands $repo).Results[0].reused | Should Be $false
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses DONE on a property criterion whose test is not named, did not run or was skipped (ADR-069)" {
+        $repo = New-KindRepo "[property] the size written is never above the step" @{}
+        try {
+            $r = Invoke-Commands $repo
+            $g = Invoke-Gate $repo $r.Path
+            $g.Code | Should Be 3
+            $g.Out | Should Match "criterion 1: \[property\] names no test in proof_tests"
+
+            foreach ($case in @(@("SaverTest.never_written", "did not run"), @("SaverTest.left out", "was skipped"), @("SaverTest.below_the_step", "did not run"))) {
+                Set-Row $repo "1" @{ proof_tests = @($case[0]) } | Out-Null
+                $g = Invoke-Gate $repo $r.Path
+                $g.Code | Should Be 3
+                $g.Out | Should Match "criterion 1: \[property\] test $($case[0]) $($case[1])"
+            }
+
+            Set-Row $repo "1" @{ proof_tests = @("SaverTest.stays_below_the_step", "t.save.SaverTest#each size") } | Out-Null
+            $g = Invoke-Gate $repo $r.Path
+            $g.Out | Should Match "PASS-valid"
+            $g.Code | Should Be 0
+
+            Set-Commands $repo @{ name = "unit"; command = "echo broken && exit 3"; test_results = "app/build/test-results/**/*.xml" } | Out-Null
+            $g = Invoke-Gate $repo (Invoke-Commands $repo).Path
+            $g.Code | Should Be 3
+            $g.Out | Should Match "criterion 1: command unit: FAIL, exit 3"
+            $g.Out | Should Not Match "\[property\]"
+
+            Set-Row $repo "1" @{ command = @() } | Out-Null
+            (Invoke-Gate $repo $r.Path).Out | Should Match "\[property\] names no command that runs its tests"
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "asks nothing more of a criterion with no Test Kind, and says so when a kind is misspelt (ADR-069)" {
+        foreach ($proof in @("SaverTest", "[example] SaverTest", "[propery] SaverTest")) {
+            $repo = New-KindRepo $proof @{}
+            try {
+                (Invoke-Gate $repo (Invoke-Commands $repo).Path).Code | Should Be 0
+                Invoke-Scope $repo | Out-Null
+                $s = Read-Scope $repo
+                @($s.test_kinds).Count | Should Be 0
+                if ($proof -match "propery") { ($s.notes -join " ") | Should Match "criterion 1 names \[propery\], which is no Test Kind" }
+                else { ($s.notes -join " ") | Should Not Match "no Test Kind" }
+            } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    $saver = "app/src/main/java/t/save/Saver.kt"
+    $recording = "app/src/test/resources/recordings/saver.txt"
+    function Set-Proved([string]$repo) {
+        $head = (Invoke-Git2 $repo @("rev-parse", "HEAD")) | Select-Object -First 1
+        $path = Join-Path $repo ".harness/run/verification.json"
+        $l = Get-Content $path -Raw | ConvertFrom-Json
+        foreach ($c in $l.criteria) { $c.proved_at = "$head" }
+        Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+        Commit-All $repo "proved" | Out-Null
+    }
+
+    It "accepts a recording of the old output only when it came before the change, on its own (ADR-069)" {
+        $fields = @{ proof_tests = @("SaverTest.stays_below_the_step"); recordings = @($recording) }
+        foreach ($case in @("before", "together", "after", "between", "never changed", "missing")) {
+            $repo = New-KindRepo "[differential] the bytes written stay as they were" $fields
+            try {
+                switch ($case) {
+                    "before"        { Write-F $repo $recording "old"; Commit-All $repo "record" | Out-Null; Write-F $repo $saver "class Saver2"; Commit-All $repo "change" | Out-Null }
+                    "together"      { Write-F $repo $recording "new"; Write-F $repo $saver "class Saver2"; Commit-All $repo "both" | Out-Null }
+                    "after"         { Write-F $repo $saver "class Saver2"; Commit-All $repo "change" | Out-Null; Write-F $repo $recording "new"; Commit-All $repo "record" | Out-Null }
+                    "between"       { Write-F $repo $saver "class Saver2"; Commit-All $repo "change" | Out-Null; Write-F $repo $recording "new"; Commit-All $repo "record" | Out-Null
+                                      Write-F $repo $saver "class Saver3"; Commit-All $repo "change again" | Out-Null }
+                    "never changed" { Write-F $repo $recording "old"; Commit-All $repo "record" | Out-Null }
+                }
+                Set-Proved $repo
+                $g = Invoke-Gate $repo (Invoke-Commands $repo).Path
+                $want = @{ "before" = "PASS-valid"; "together" = "committed together with a production change"; "after" = "after this run had already changed the code it guards"
+                           "between" = "after this run had already changed the code it guards"; "never changed" = "nothing that recording .* guards changed after it"; "missing" = "is not committed" }[$case]
+                "$case $($g.Out)" | Should Match $want
+                "$case $($g.Code)" | Should Be "$case $(if ($case -eq 'before') { 0 } else { 3 })"
+            } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    It "asks for a recording when old output is compared, and for none when two paths are (ADR-069)" {
+        $tests = @{ proof_tests = @("SaverTest.stays_below_the_step") }
+        foreach ($case in @(@("[differential]", 3), @("[differential: old]", 3), @("[differential:paths]", 0))) {
+            $repo = New-KindRepo "$($case[0]) preview and saved file agree" $tests
+            try {
+                $g = Invoke-Gate $repo (Invoke-Commands $repo).Path
+                "$($case[0]) $($g.Code)" | Should Be "$($case[0]) $($case[1])"
+                if ($case[1] -eq 3) { $g.Out | Should Match "\[differential:old\] names no recording of the old output" }
+            } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    It "refuses DONE on an end-to-end criterion driven on a device with no Journey or no report (ADR-069)" {
+        $repo = New-KindRepo "SaverTest" @{}
+        try {
+            Set-Criterion $repo "3" "[e2e] open Result and see two different pictures" @{ proof_kind = "device"; status = "SIGNED" }
+            $r = Invoke-Commands $repo
+            (Invoke-Gate $repo $r.Path).Out | Should Match "criterion 3: \[e2e\] was driven on a device and names no journey"
+
+            Set-Row $repo "3" @{ journey = "result-shows-two-pictures" } | Out-Null
+            $g = Invoke-Gate $repo $r.Path
+            $g.Out | Should Match "journeys/result-shows-two-pictures.xml does not exist"
+            $g.Out | Should Match "has no report"
+
+            Write-F $repo "journeys/result-shows-two-pictures.xml" "<journey/>"
+            Write-F $repo ".harness/run/journeys/result-shows-two-pictures.md" "driven"
+            Set-Row $repo "3" @{ deps = @{ files = @("app/src/main/java/t/result/ResultScreen.kt", "journeys/result-shows-two-pictures.xml"); components = @("result"); tags = @(); tests = @() } } | Out-Null
+            Set-Proved $repo
+            $g = Invoke-Gate $repo (Invoke-Commands $repo).Path
+            $g.Out | Should Match "PASS-valid"
+
+            Set-Row $repo "3" @{ proof_kind = "human"; journey = "" } | Out-Null
+            (Invoke-Gate $repo (Invoke-Commands $repo).Path).Code | Should Be 0
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "asks for an earlier run's Journey again only when a file it walks changed in this run (ADR-069)" {
+        $repo = New-ScopeRepo
+        try {
+            Write-F $repo "journeys/save-one-photo.xml" "<journey/>"
+            Write-F $repo ".harness/knowledge/journeys.json" (@{ journeys = @(@{ name = "save-one-photo"; files = @($saver) }) } | ConvertTo-Json -Depth 5)
+            Set-Row $repo "1" @{ deps = @{ files = @($saver, "journeys/save-one-photo.xml"); components = @("save"); tags = @(); tests = @() } } | Out-Null
+            Set-Proved $repo
+            (Invoke-Scope $repo @("-Final")).Code | Should Be 0
+
+            Write-F $repo $saver "class Saver2"
+            $changed = Commit-All $repo "change"
+            Set-Proved $repo
+            Invoke-Scope $repo | Out-Null
+            @((Read-Scope $repo).earlier_journeys)[0].name | Should Be "save-one-photo"
+            (Get-Content (Join-Path $repo ".harness/run/evidence/verify-scope.md") -Raw) | Should Match "Earlier Journeys to drive again \(1\)"
+            $g = Invoke-Scope $repo @("-Final")
+            $g.Code | Should Be 3
+            $g.Out | Should Match "earlier Journey save-one-photo: not driven again, though this run changed $saver"
+
+            $path = Join-Path $repo ".harness/run/verification.json"
+            foreach ($case in @(@("PASS", "", 0), @("FAIL", "", 3), @("NOT_DRIVEN", "", 3), @("NOT_DRIVEN", "no emulator could start", 0))) {
+                $l = Get-Content $path -Raw | ConvertFrom-Json
+                $l | Add-Member -NotePropertyName replays -NotePropertyValue @(@{ journey = "save-one-photo"; status = $case[0]; proved_at = $changed; reason = $case[1] }) -Force
+                Write-F $repo ".harness/run/verification.json" ($l | ConvertTo-Json -Depth 8)
+                Commit-All $repo "replay" | Out-Null
+                $g = Invoke-Scope $repo @("-Final")
+                "$($case[0]) $($case[1]) $($g.Code)" | Should Be "$($case[0]) $($case[1]) $($case[2])"
+                if ($case[1]) { $g.Out | Should Match "save-one-photo was not driven again: no emulator could start" }
+            }
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "ends a run FAILED when the engine reports DONE over a skipped property test, and DONE when it ran (ADR-069)" {
+        foreach ($case in @(@("SaverTest.left out", 4), @("SaverTest.stays_below_the_step", 0))) {
+            $repo = New-KindRepo "[property] the size written is never above the step" @{ proof_tests = @($case[0]) }
+            try {
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/bin") (Join-Path $repo ".harness/loop/bin") -Recurse
+                Write-F $repo ".harness/knowledge/capabilities.json" '{"entries":[{"allow":["Bash(echo *)"]}]}'
+                Write-F $repo ".harness/run/STATE.md" "- **DONE-candidate:** yes"
+                Write-F $repo ".harness/run/queue.txt" "COMMIT|DONE|every criterion is PASS"
+                Commit-All $repo "state" | Out-Null
+                $env:FAKE_CLAUDE_QUEUE = Join-Path $repo ".harness/run/queue.txt"
+                $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "20")
+                $log = Get-Content (Join-Path $env:TEMP "loop-run-$(Split-Path $repo -Leaf).log") -Raw
+                "exit $exit`n$log" | Should Match "^exit $($case[1])\n"
+                if ($case[1] -eq 4) { $log | Should Match "DONE refused by the gate: (?s).*criterion 1: \[property\] test SaverTest.left out was skipped" }
+            } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "has the process ask for a Test Kind from the DoD to the Reviewer, and ships the recipe Workers may read (ADR-069)" {
+        $loop = Join-Path $RepoRootDir ".harness/loop"
+        $spec = Get-Content (Join-Path $loop "ENGINE.md") -Raw -Encoding UTF8
+        foreach ($kind in @("[differential]", "[differential:paths]", "[e2e]", "[property]")) { $spec.Contains("| ``$kind`` |") | Should Be $true }
+        $spec | Should Match 'recording Phase of its own'
+        $spec | Should Match 'journeys/<name>\.xml'
+        $spec | Should Not Match 'journeys/<criterion-id>'
+        (Get-Content (Join-Path $loop "agents/loop-reviewer.md") -Raw) | Should Match 'name one plausible wrong version of the code'
+        (Get-Content (Join-Path $loop "agents/loop-analyst.md") -Raw) | Should Match 'carry no Test Kind'
+        (Get-Content (Join-Path $loop "templates/WORKER-BRIEF.template.md") -Raw) | Should Match 'packs/android/test-kinds\.md'
+        $pack = Get-Content (Join-Path $loop "packs/android/test-kinds.md") -Raw
+        foreach ($h in @("## Property", "## Differential: the old output", "## Differential: two paths", "## End to end")) { $pack.Contains($h) | Should Be $true }
+        $deps = Get-Content (Join-Path $loop "dependencies.json") -Raw | ConvertFrom-Json
+        $kotest = @($deps.consumer.android | Where-Object { $_.name -eq "Kotest Property" })[0]
+        $kotest.default | Should Be $true
+        $pack.Contains("kotest = `"$($kotest.version)`"") | Should Be $true
     }
 }

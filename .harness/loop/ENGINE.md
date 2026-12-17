@@ -113,7 +113,7 @@ If `.harness/run/` does not exist, this invocation is the Bootstrap. Do not impl
 1. Read `PRD.md`. If it is missing: `FAILED`.
 2. Inspect the repository: build system, language, structure, existing conventions, `CLAUDE.md`, READMEs, CI config. These are sources — never edit them. **Classify it** as a **template** — a scaffold whose features are demonstrations (typically one initial commit, "skeleton", "template" or "sample" in its names or docs, placeholder content) — or a **product**, whose features real users rely on. Record the class and its evidence in `.harness/knowledge/PROJECT.md` (in a `reference/` topic where `PROJECT.md` is generated, §6.10); it decides the Removals below.
 
-   **Then read `.harness/loop/dependencies.json`'s `consumer` entries for the repository's stack.** In an Android app, Roborazzi is the default UI check (ADR-036; read `.harness/loop/packs/android/roborazzi.md`). If the build lacks the `default` entries, adding them is the first task of the first Phase, without asking: the human made them Foreman's standing toolchain (2026-10-05), so they are not an approval item at the DoD gate. Record them where the class goes. Only a `PRD.md` or `DOMAIN.md` that forbids new dependencies overrides this, and an entry that is not `default` is proposed in the DoD like any other change. Every screen a criterion names gets a Roborazzi test that drives it to the state the criterion names. You judge its first image yourself, then commit it as the baseline, and `verifyRoborazzi<Variant>` joins the test commands of every Iteration. Earned by Calendar-Note `loop/music-player-v3`, where 12 screen criteria could be driven only at the Verifier gate, on an emulator, because the phone was in use, and the 2026-10-05 spike on the same app, which caught an injected contrast defect on the JVM in 21 s.
+   **Then read `.harness/loop/dependencies.json`'s `consumer` entries for the repository's stack.** In an Android app, Roborazzi is the default UI check (ADR-036; read `.harness/loop/packs/android/roborazzi.md`, and `test-kinds.md` beside it). If the build lacks the `default` entries, adding them is the first task of the first Phase, without asking: the human made them Foreman's standing toolchain (2026-10-05), so they are not an approval item at the DoD gate. Record them where the class goes. Only a `PRD.md` or `DOMAIN.md` that forbids new dependencies overrides this, and an entry that is not `default` is proposed in the DoD like any other change. Every screen a criterion names gets a Roborazzi test that drives it to the state the criterion names. You judge its first image yourself, then commit it as the baseline, and `verifyRoborazzi<Variant>` joins the test commands of every Iteration. Earned by Calendar-Note `loop/music-player-v3`, where 12 screen criteria could be driven only at the Verifier gate, on an emulator, because the phone was in use, and the 2026-10-05 spike on the same app, which caught an injected contrast defect on the JVM in 21 s.
 3. **Fan out for analysis, converge to a single author.** For any PRD beyond a couple of tasks, dispatch parallel analysis subagents — one surveying conventions and structure, one proposing DoD criteria, one proposing a task decomposition, one independently critiquing that decomposition (missing tasks, wrong dependencies, tasks not shaped as observable behavior) **and the DoD's Verification Classes** (a criterion classed `machine` that only a person could judge, or a user-facing capability with no `human` criterion at all), and one **conflict analysis** mapping each candidate task to the files it would touch **and proposing a Model Tier per task** (ADR-013, criteria in `POLICIES.md`). The critique role also sanity-checks tier assignments, not only the decomposition — a task misclassified as Fast by the role that proposed it would defeat the point of arm's-length judgment. All fan-out analysis roles dispatch as the read-only **analyst** role defined in `.harness/loop/agents/` (it has no write, edit or shell access, because it proposes and you alone author), and all of them run at the **Capable** tier, being review/planning work. They propose. **You alone write** `DoD.md`, `PLAN.md` and the task files. Never let two contexts author the plan: neither would see the whole, so neither could establish the dependency graph that everything else depends on.
 4. If `.harness/knowledge/` does not exist, create `.harness/knowledge/PROJECT.md` from the template: Constraints, verified build/test/lint commands (run them to verify where capabilities allow), and the Reference index. Architecture conventions and environmental facts go in topic files under `.harness/knowledge/reference/` (`POLICIES.md`, Knowledge Layout). A new repository's Knowledge starts hand-written even when `.harness/org/` exists: never create `lessons/`, `episodes/` or `solutions/` yourself. Its first Dreaming Pass moves it into entries (ADR-050); from then on `PROJECT.md` is generated and §6.10 says how you record.
    If `.harness/knowledge/verify-commands.json` does not exist, write it from its template with the commands that
@@ -143,6 +143,22 @@ If `.harness/run/` does not exist, this invocation is the Bootstrap. Do not impl
      less than its sentence promises is a defect. Earned on Calendar-Note `loop/music-player-v3`
      (2026-09-29): all 32 criteria were written for a command to read, the human approved them
      verbatim, and afterwards said they were hard to understand — a gate nobody can read is a stamp.
+
+     **Every criterion a test or a device proves declares its Test Kind** (ADR-069), in brackets at the start of its
+     Proof. Ask in this order and take the first yes:
+
+     | The sentence promises | Kind | The Proof also holds |
+     |---|---|---|
+     | something stays as it was | `[differential]` | the inputs, where the old output is recorded, each intended difference and why |
+     | two paths in the app agree | `[differential:paths]` | both production entry points, and one case where they must differ |
+     | what a user does in the running app, start to finish | `[e2e]` | the starting state, the path, the result seen at the end |
+     | something true of every input to a function with no screen | `[property]` | the rule, the range, every value where behaviour switches, a few examples |
+
+     Anything else promises one fact and needs no mark. Take the rule from the PRD, never from code: a rule read off
+     the code repeats its mistake. `[differential]` needs a **recording Phase of its own**, planned before any Phase
+     that touches the code it guards. Earned by a size formatter tested at eleven values and wrong at a twelfth, a
+     "nothing changed" proof that rendered twice with the new code, and 690 green tests over three styles that gave
+     one picture.
 
      **Before classing an appearance criterion `human`, ask whether a pinned render can carry it.**
      Where the repository can render a component host-side and commit the result as a reference image,
@@ -283,8 +299,8 @@ The port has **four commands**: `constraints` and `add`, which you run, `recall`
 for each Worker (you may run it to plan), and `check`, which only the Worker's compile wrapper runs, on the
 lines added since `HEAD`, once its code compiles (ADR-052).
 
-That is everything a Worker gets from `.harness/`. The Runtime's read guard refuses a subagent every other
-file there — `DoD.md`, `PLAN.md`, `PROJECT.md`, `ISSUES.md`, the task files, the archive — and rewrites a
+That, and the recipes in `.harness/loop/packs/`, is everything a Worker gets from `.harness/`; name the recipe's
+section in the Brief instead of copying it. The Runtime's read guard refuses a subagent every other file there — `DoD.md`, `PLAN.md`, `PROJECT.md`, `ISSUES.md`, the task files, the archive — and rewrites a
 repository-wide Grep to skip `.harness/` (ADR-040). A Brief that leaves something out is not repaired by
 the Worker reading it: the refusal tells the Worker it is in the Brief, so put it there.
 
@@ -311,6 +327,8 @@ them. Verify its scope the same way.
 ## 6.7 Build and Test once
 
 Build and test the **combined** tree using the verified commands in `.harness/knowledge/PROJECT.md`. Run lint. A failing screenshot test writes `<name>_compare.png` (reference, diff, new): open it before you change anything, because the diff marks the element that changed.
+
+A failing `[property]` test prints the smallest input that breaks the rule: give it to the Worker, and it stays as a named example. Never narrow the inputs until the test passes; a rule that is itself wrong is the person's to change (§7). A recording test fails once, on the run that writes its file: run it again, commit the file with no production change in the same commit, and count no attempt.
 
 On failure, attribute it: the error names a file, and the file maps to exactly one Worker's Declared File Scope. Re-dispatch that Worker with the error text. **Before re-dispatching, revert that Worker's scope to the last checkpoint** — never let it build on its own failed debris. Each re-dispatch is one attempt against that task's counter.
 
@@ -520,7 +538,9 @@ under 2 KB of context a pass, and each fresh reader raised the bar.
    the script's output), `evidence`, `proof_kind`, `command` (the names, in `verify-commands.json`, of the
    commands that prove it), and `deps` - the files the proof read, the components
    it depends on, the profile tags, the test classes; a criterion a Journey drove also lists its
-   `journeys/<criterion-id>.xml`. Dependencies you leave out are changes the next scope will not see. For a docs criterion also write a `claims` row per sentence you read
+   `journeys/<name>.xml`, and names it in `journey`. A criterion with a Test Kind names its tests in `proof_tests`
+   (`Class.method`), and `[differential]` its files in `recordings`: the gate refuses `DONE` when a named test did
+   not run or was skipped, or when a recording came with or after the change it guards (ADR-069). Dependencies you leave out are changes the next scope will not see. For a docs criterion also write a `claims` row per sentence you read
    (`bin/foreman-verify-scope.ps1 -Units <doc>` prints each sentence's `unit`): `status`, `proved_at`, and
    `cites`, the files whose code you read for it - a claim citing nothing is read again every pass. Record a sign-off the person gave as `SIGNED` with what they approved, its scope
    and revision; a criterion the script lists under sign-offs to ask again becomes `UNKNOWN`. Append the
@@ -561,10 +581,12 @@ In an Android repository, drive each `machine-then-human` criterion that needs t
 without it, the criterion is "not driven"). You write it **here**, from the UI that now exists — never at
 Bootstrap, where no screen exists yet to name (decided by the human, 2026-11-06; ADR-048).
 
-1. **Write it** to `journeys/<criterion-id>.xml` and commit it on the Loop Branch; it stays after the
-   run as the app's regression suite. It starts from the state the criterion's `Proof:` names, and
+1. **Write it** to `journeys/<name>.xml`, named for what it does (`open-about-from-home`), never for the criterion's
+   number, which the next run uses again. Commit it on the Loop Branch, and add its name and the source files it
+   walks to `.harness/knowledge/journeys.json`; it stays after the run as the app's regression suite. It starts from the state the criterion's `Proof:` names, and
    every clause of the criterion's sentence gets at least one *check* or *verify* action: a Journey
-   that checks less than its sentence promises is a defect, exactly like such a Proof.
+   that checks less than its sentence promises is a defect, exactly like such a Proof. Its last check looks at the
+   result, not at the tap, and one input is unlike the usual one: another size, shape or length (ADR-069).
 2. **A Journey that exists is reused.** A later Verifier changes one only where the UI changed, says
    why in the commit, and never drops a *check* or *verify* action.
 3. **Drive an emulator from an AVD this repository made.** Start the one `.harness/knowledge/reference/`
@@ -572,7 +594,9 @@ Bootstrap, where no screen exists yet to name (decided by the human, 2026-11-06;
    you did not make: it is another project's (2026-11-11, a run booted HCM136's `influx_api28`). Address
    it by its own serial (`--device=<serial>`, `adb -s <serial>`): another project's run may be driving
    any other attached device (2026-09-30).
-4. **Report** as the skill describes, to `.harness/run/journeys/<criterion-id>.md` with its
+4. **Drive an earlier run's Journey again** when `verify-scope.md` lists it: this run changed files it walks. Record
+   it in the ledger's `replays`. A failure is a gap. If nothing can drive it, write `NOT_DRIVEN` and the reason.
+5. **Report** as the skill describes, to `.harness/run/journeys/<name>.md` with its
    screenshots, and link it from the criterion's Human Verification Request entry. A Journey that
    passed is still *did not fail when driven from X*; the person signs.
 

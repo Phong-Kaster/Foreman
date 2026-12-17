@@ -93,6 +93,18 @@ if ($dodText) {
     }
 }
 
+$testKinds = @("example", "property", "differential", "differential:old", "differential:paths", "e2e")
+$kindNotes = New-Object System.Collections.ArrayList
+foreach ($id in $dod.Keys) {
+    $dod[$id].Kind = "example"
+    if ($dod[$id].Text -match '(?m)^\s+(?:\*\*)?Proof:(?:\*\*)?\s*\[([a-z0-9]+(?:\s*:\s*[a-z]+)?)\]') {
+        $kind = $Matches[1] -replace '\s', ''
+        if ($kind -eq "differential") { $kind = "differential:old" }
+        if ($testKinds -contains $kind) { $dod[$id].Kind = $kind }
+        else { [void]$kindNotes.Add("criterion $id names [$kind], which is no Test Kind; it is treated as example") }
+    }
+}
+
 $ledgerText = Read-RepoText ".harness/run/verification.json"
 $ledger = $null
 if ($ledgerText) { try { $ledger = $ledgerText | ConvertFrom-Json } catch { $ledger = $null } }
@@ -230,6 +242,120 @@ function Get-CommandProblem([string]$name) {
     return ""
 }
 
+$tip = if ($LedgerRef) { $LedgerRef } else { "HEAD" }
+$runStart = "$((Invoke-Git @("log", "--diff-filter=A", "--format=%H", $tip, "--", ".harness/run/DoD.md")).Out | Select-Object -First 1)"
+
+function Get-TestCasesOf([string]$name) {
+    $base = if ($CommandResults) { $CommandResults -replace '\.json$', '-tests' } else { ".harness/run/evidence/verify-commands-tests" }
+    $file = Join-Path $base (($name -replace '[^A-Za-z0-9._-]', '_') + ".txt")
+    if (-not (Test-Path $file)) { return $null }
+    return @([System.IO.File]::ReadAllLines((Resolve-Path $file).Path))
+}
+
+function Get-NamedTestProblem($row, [string]$test) {
+    $want = ($test -replace '[#]', '.' -replace '\(\)$', '' -replace '\s+', ' ').Trim()
+    $known = $false
+    $seen = @()
+    foreach ($name in @($row.command | Where-Object { $_ })) {
+        $cases = Get-TestCasesOf $name
+        if ($null -eq $cases) { continue }
+        $known = $true
+        foreach ($line in $cases) {
+            $status, $full = $line -split "`t", 2
+            $plain = $full -replace '\[[^\]]*\]$', ''
+            foreach ($c in @($full, $plain)) { if ($c -ceq $want -or $c.EndsWith(".$want", [StringComparison]::Ordinal)) { $seen += $status; break } }
+        }
+    }
+    if (-not $known) {
+        if (@($row.command | Where-Object { $_ -and $results.ContainsKey("$_") -and (Get-CommandProblem "$_") }).Count -gt 0) { return "" }
+        if ($CommandResults) { return "test ${test}: none of the commands it names reports its tests; give one test_results" }
+        return ""
+    }
+    if ($seen.Count -eq 0) { return "test ${test} did not run" }
+    if ($seen -contains "failed") { return "test ${test} failed" }
+    if ($seen -contains "skipped") { return "test ${test} was skipped" }
+    return ""
+}
+
+$testGlobs = @("**/src/test/**", "**/src/androidTest/**", "**/test/**", "**/tests/**")
+if ($profile) { $testGlobs += @($profile.test_paths) }
+function Test-Production([string]$path) {
+    if (-not $path -or $path -like "*.md") { return $false }
+    if (Test-Glob $path (@($noImpact) + $testGlobs + @("journeys/**"))) { return $false }
+    if ($profile -and $profile.global_tags.build -and (Test-Glob $path $profile.global_tags.build)) { return $false }
+    return $true
+}
+
+function Get-RecordingProblem($row, [string]$path) {
+    $made = "$((Invoke-Git @("log", "-1", "--format=%H", $tip, "--", $path)).Out | Select-Object -First 1)"
+    if (-not $made -or (Invoke-Git @("cat-file", "-e", "${tip}:$path")).Code -ne 0) { return "recording $path is not committed" }
+    if ($runStart -and $made -ne $runStart -and (Invoke-Git @("merge-base", "--is-ancestor", $made, $runStart)).Code -eq 0) { return "" }
+    $short = $made.Substring(0, 7)
+    $with = @((Invoke-Git @("diff-tree", "--root", "--no-commit-id", "--name-only", "-r", $made)).Out | Where-Object { Test-Production $_ })
+    if ($with.Count -gt 0) { return "recording $path was committed together with a production change ($short, $($with[0]))" }
+    $guarded = @(@($row.deps.files) | Where-Object { Test-Production "$_" })
+    if ($guarded.Count -eq 0) { return "deps.files names no production file, so nothing says what recording $path guards" }
+    if ($runStart) {
+        $before = @((Invoke-Git (@("log", "--format=%h", "$runStart..$made", "--") + $guarded)).Out | Where-Object { $_ })
+        if ($before.Count -gt 0) { return "recording $path was made at $short, after this run had already changed the code it guards ($($before[-1]))" }
+    }
+    $after = @((Invoke-Git (@("log", "--format=%h", "$made..$tip", "--") + $guarded)).Out | Where-Object { $_ })
+    if ($after.Count -eq 0) { return "nothing that recording $path guards changed after it was made at $short" }
+    return ""
+}
+
+function Get-KindProblems([string]$id) {
+    $kind = $dod[$id].Kind
+    if ($kind -eq "example" -or -not $rows.ContainsKey($id)) { return }
+    $r = $rows[$id]
+    $tests = @($r.proof_tests | Where-Object { $_ })
+    if ($kind -eq "e2e") {
+        if ("$($r.proof_kind)" -eq "human" -and $dod[$id].Class -like "*human*") { return }
+        if ("$($r.proof_kind)" -eq "reading") { "[e2e] is driven, not read: name its test in proof_tests or its Journey in journey"; return }
+        if ("$($r.proof_kind)" -eq "device") {
+            $name = "$($r.journey)" -replace '^journeys/', '' -replace '\.xml$', ''
+            if (-not $name) { "[e2e] was driven on a device and names no journey"; return }
+            if (-not (Read-RepoText "journeys/$name.xml")) { "[e2e] journeys/$name.xml does not exist" }
+            if (-not (Read-RepoText ".harness/run/journeys/$name.md")) { "[e2e] Journey $name has no report, .harness/run/journeys/$name.md" }
+            return
+        }
+    }
+    if ($tests.Count -eq 0) { "[$kind] names no test in proof_tests" }
+    elseif (@($r.command | Where-Object { $_ }).Count -eq 0) { "[$kind] names no command that runs its tests" }
+    else { foreach ($t in $tests) { $problem = Get-NamedTestProblem $r "$t"; if ($problem) { "[$kind] $problem" } } }
+    if ($kind -eq "differential:old") {
+        $recordings = @($r.recordings | Where-Object { $_ })
+        if ($recordings.Count -eq 0) { "[$kind] names no recording of the old output in recordings" }
+        foreach ($path in $recordings) { $problem = Get-RecordingProblem $r "$path"; if ($problem) { "[$kind] $problem" } }
+    }
+}
+
+function Get-EarlierJourneys {
+    $text = Read-RepoText ".harness/knowledge/journeys.json"
+    if (-not $text -or -not $runStart) { return }
+    try { $index = @(($text | ConvertFrom-Json).journeys) } catch { [void]$notes.Add(".harness/knowledge/journeys.json is not readable JSON"); return }
+    $current = @($rows.Values | ForEach-Object { "$($_.journey)" -replace '^journeys/', '' -replace '\.xml$', '' } | Where-Object { $_ })
+    foreach ($j in $index) {
+        $name = "$($j.name)"
+        $files = @($j.files | Where-Object { $_ })
+        if (-not $name -or $current -contains $name -or $files.Count -eq 0) { continue }
+        if (-not (Read-RepoText "journeys/$name.xml")) { continue }
+        $hit = @((Invoke-Git (@("diff", "--name-only", $runStart, $tip, "--") + $files)).Out | Where-Object { $_ })
+        if ($hit.Count -eq 0) { continue }
+        $problem = "not driven again"; $undriven = ""
+        $replay = @($ledger.replays | Where-Object { $_ -and "$($_.journey)" -eq $name }) | Select-Object -Last 1
+        if ($replay) {
+            $at = "$($replay.proved_at)"
+            if ("$($replay.status)" -eq "NOT_DRIVEN" -and $replay.reason) { $problem = ""; $undriven = "$($replay.reason)" }
+            elseif ("$($replay.status)" -ne "PASS") { $problem = "status $($replay.status)" }
+            elseif (-not $at -or (Invoke-Git @("merge-base", "--is-ancestor", $at, $tip)).Code -ne 0) { $problem = "driven at $at, which is not an ancestor of HEAD" }
+            elseif (@((Invoke-Git (@("diff", "--name-only", $at, $tip, "--") + $files)).Out | Where-Object { $_ }).Count -gt 0) { $problem = "its files changed since it was driven at $($at.Substring(0, [Math]::Min(7, $at.Length)))" }
+            else { $problem = "" }
+        }
+        @{ name = $name; changed = $hit; problem = $problem; undriven = $undriven }
+    }
+}
+
 if (-not $ledger) { [void]$full.Add("no ledger: no trustworthy baseline") }
 if ($dod.Count -eq 0) { [void]$full.Add("DoD.md has no criteria the scope can read"); $uncertain = $true }
 
@@ -311,6 +437,7 @@ if ($ledger -and $profile) {
         }
 
         if ($hits.Count -eq 0 -and $docFiles.ContainsKey($path)) { continue }
+        if ($hits.Count -eq 0 -and $path -match '^journeys/(.+)\.xml$' -and @($ledger.replays | ForEach-Object { "$($_.journey)" }) -contains $Matches[1]) { continue }
         if ($hits.Count -eq 0) { [void]$full.Add("$path changed and maps to no criterion: impact unknown"); $uncertain = $true; continue }
         $hitByFile[$path] = @($hits | Select-Object -Unique)
     }
@@ -375,6 +502,8 @@ if ($ledger -and $profile) {
     }
 }
 
+foreach ($n in $kindNotes) { [void]$notes.Add($n) }
+$earlier = @(Get-EarlierJourneys)
 $mode = if ($full.Count -gt 0) { "FULL" } elseif ($expanded) { "EXPANDED" } else { "INCREMENTAL" }
 if ($mode -eq "FULL") { foreach ($id in $dod.Keys) { Add-Scope $id "FULL" } }
 if ($mode -eq "FULL") {
@@ -417,6 +546,11 @@ if ($Final) {
             if ($problem) { [void]$blockers.Add("criterion ${id}: command ${name}: $problem") }
         }
     }
+    foreach ($id in $dod.Keys) { foreach ($problem in @(Get-KindProblems $id)) { if ($problem) { [void]$blockers.Add("criterion ${id}: $problem") } } }
+    foreach ($j in $earlier) {
+        if ($j.problem) { [void]$blockers.Add("earlier Journey $($j.name): $($j.problem), though this run changed $($j.changed[0])") }
+        elseif ($j.undriven) { Write-Output "Earlier Journey $($j.name) was not driven again: $($j.undriven)" }
+    }
     foreach ($task in @(Get-AbandonedTasks)) { [void]$blockers.Add($task) }
     foreach ($l in $lint) { [void]$blockers.Add("criterion $($l.id): $($l.doc) line $($l.line) cites $($l.refs -join ', '), which resolves to no file") }
     $blockers = @($blockers | Select-Object -Unique)
@@ -444,6 +578,8 @@ $decision = [ordered]@{
     resign_required = @($signoffs)
     proof_hashes    = $(foreach ($id in $dod.Keys) { [ordered]@{ id = $id; class = $dod[$id].Class; proof_hash = (Get-TextHash $dod[$id].Text) } })
     claims          = @($claimRows | ForEach-Object { [ordered]@{ id = $_.id; doc = $_.doc; total = $_.total; carried = $_.carried; reread = @($_.reread) } })
+    test_kinds      = @($dod.Keys | Where-Object { $dod[$_].Kind -ne "example" } | ForEach-Object { [ordered]@{ id = $_; kind = $dod[$_].Kind } })
+    earlier_journeys = @($earlier | ForEach-Object { [ordered]@{ name = $_.name; changed = @($_.changed); problem = $_.problem } })
     lint            = @($lint)
     notes           = @($notes)
     residual_risk   = $residual
@@ -467,6 +603,10 @@ foreach ($cr in $claimRows) {
     foreach ($u in @($cr.reread | Select-Object -First 40)) { $md += "  - line $($u.line) ($($u.why)): " + $u.text.Substring(0, [Math]::Min(140, $u.text.Length)) }
     if ($cr.reread.Count -gt 40) { $md += "  - ... $($cr.reread.Count - 40) more in verify-scope.json" }
 }
+$kinded = @($dod.Keys | Where-Object { $dod[$_].Kind -ne "example" })
+if ($kinded.Count -gt 0) { $md += "- **Test Kinds the gate checks:** " + (@($kinded | ForEach-Object { "$_ [$($dod[$_].Kind)]" }) -join ", ") }
+$again = @($earlier | Where-Object { $_.problem })
+if ($again.Count -gt 0) { $md += "- **Earlier Journeys to drive again ($($again.Count)):**"; $md += @($again | ForEach-Object { "  - journeys/$($_.name).xml: $($_.problem); this run changed $(@($_.changed | Select-Object -First 5) -join ', ')" }) }
 if ($signoffs.Count -gt 0) { $md += "- **Sign-offs to ask again:** " + (@($signoffs | ForEach-Object { "$($_.id) ($($_.reason))" }) -join "; ") }
 if ($notes.Count -gt 0) { $md += "- **Notes:**"; $md += @($notes | ForEach-Object { "  - $_" }) }
 $md += "- **Residual risk:**"; $md += @($residual | ForEach-Object { "  - $_" })

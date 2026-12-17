@@ -115,6 +115,14 @@ _Avoid_: VERIFICATION.md (the Markdown table it replaced), checklist
 `.harness/knowledge/verify-commands.json`: the repository's build, test and lint commands, by name. The Runtime runs them before every Verifier invocation and before it accepts DONE; a ledger row names the one that proves it, and its exit code decides that criterion ([ADR-066](./docs/adr/ADR-066-the-runtime-runs-the-verification-commands.md)).
 _Avoid_: command set, checks
 
+**Test Kind**:
+What sort of test could fail a DoD criterion, in brackets at the start of its `Proof:`: `[property]`, `[differential]`, `[differential:paths]` or `[e2e]`; no mark means the criterion promises one fact ([ADR-069](./docs/adr/ADR-069-each-criterion-names-the-kind-of-test-that-can-fail-it.md)). Chosen at Bootstrap from the sentence, approved with it.
+_Avoid_: Verification Class (that says who can judge, `machine` or a person), test type
+
+**Recording** (of old output):
+A file under `src/test/resources/recordings/` holding what the code gave before a change, which a `[differential]` test compares with. Made in a Phase of its own, with no production change (ADR-069).
+_Avoid_: Baseline (that is an approved screenshot), golden file
+
 **Follow-up Chain**:
 A task and the tasks filed to correct it, linked by `Follow-up of:`. A task's round is its depth in the chain, not the number of its siblings; a chain gets the task and two rounds ([ADR-068](./docs/adr/ADR-068-a-chain-of-follow-ups-gets-three-tries-like-a-task.md)).
 

@@ -1,0 +1,6 @@
+{
+  "_comment": "The Journeys kept in journeys/ and what each one walks (ENGINE.md 11, ADR-069), in .harness/knowledge/journeys.json. The Verifier adds a row when it writes a Journey. When a later run changes one of these files, bin/foreman-verify-scope.ps1 lists the Journey to drive again and the gate waits for it. name: the file name without .xml, what the Journey does. files: the source files of the screens and the logic it goes through, repository-relative.",
+  "journeys": [
+    { "name": "open-about-from-home", "files": ["app/src/main/java/.../AboutScreen.kt"] }
+  ]
+}

@@ -49,6 +49,10 @@ Write the tests for the Proof cases above first, with their exact inputs and exp
 through the entry point a user would use (the screen, the command, the public function the Proof names),
 not through a helper beneath it. Then write the code that makes them pass.
 
+<!-- Keep the next line only when a Proof above starts with a Test Kind (ADR-069). -->
+A Proof that starts with `[property]`, `[differential]` or `[e2e]` names a kind of test: read that kind's section
+of `.harness/loop/packs/android/test-kinds.md` first. A recording task writes the test alone and no production file.
+
 ## Library documentation
 
 <!-- Only on a retry whose failure named a third-party library's API, and only if the repository grants
@@ -132,7 +136,7 @@ deliberately excluded. A Wiring Worker writes those, never alongside you. Do not
 ## What you cannot read
 
 The Runtime's read guard refuses you every file under `.harness/` except the reference topics above,
-the recalled entries, and `.harness/knowledge/DOMAIN.md`, and a Grep over the repository skips `.harness/`
+the recalled entries, `.harness/loop/packs/`, and `.harness/knowledge/DOMAIN.md`, and a Grep over the repository skips `.harness/`
 (ADR-040, ADR-051). Everything
 you need from there is in this Brief. If something is missing, say so in your report.
 
