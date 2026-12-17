@@ -2,6 +2,8 @@
 
 - **Status:** pending | in-progress | complete | blocked | deferred | abandoned | unreachable | removed
 - **Depends on:** -
+- **Follow-up of:** -   <!-- for a task filed from a review finding or a Verifier gap: the task whose work
+     it corrects, not one it only waits for (ENGINE.md 8, ADR-068). "-" for planned work. -->
 - **Blocked by decision:** -   <!-- Decision Queue entry id, when deferred -->
 - **Attempts:** 0 / 3
 - **Declared File Scope:** <!-- the files a Worker on this task may write. Shared/integration files

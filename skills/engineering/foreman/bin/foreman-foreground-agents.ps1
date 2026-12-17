@@ -16,6 +16,7 @@ if (-not $raw) { exit 0 }
 $hook = $raw | ConvertFrom-Json
 
 if (@("Agent", "Task") -notcontains "$($hook.tool_name)") { exit 0 }
+if ("$($hook.tool_input.subagent_type)" -eq "loop-worker") { exit 0 }
 
 $input_ = $hook.tool_input
 if ($null -ne $input_.run_in_background -and $input_.run_in_background -eq $false) { exit 0 }

@@ -470,6 +470,7 @@ function Compile-PermissionSettings {
     # Of raw adb the engine runs only `devices` and `shell input`, and of Android CLI everything but
     # the three machine-wide groups above, in both Run Modes (ADR-048). Only a regex can say that.
     $androidGuard = (Join-Path $LoopDir "bin\foreman-android-guard.ps1") -replace '\\', '/'
+    $gradleGuard = (Join-Path $LoopDir "bin\foreman-gradle-guard.ps1") -replace '\\', '/'
     # A Worker does not hand in lines that break a learned rule: when it stops, the learned checks run on
     # the files it wrote, and a violation sends it back to fix them, at most three times (ADR-055). The
     # music run, 2026-11-16: 1 task in 5 right first time, the retries for rules its Briefs carried.
@@ -496,7 +497,8 @@ function Compile-PermissionSettings {
                     matcher = "Bash"
                     hooks   = @(
                         @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$subagentShell`"" },
-                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$androidGuard`"" }
+                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$androidGuard`"" },
+                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$gradleGuard`"" }
                     )
                 }
             )
@@ -652,12 +654,17 @@ function Invoke-VerifyCommands([string]$settings, [string]$ledgerRef = "") {
     if ($ledgerRef) { $arguments += @("-LedgerRef", $ledgerRef, "-LogDir", ($script:CommandResults -replace '\.json$', '-logs')) }
     Write-RunLog "verification commands: checking what must run at HEAD"
     $out = ""
+    $said = $script:CommandResults -replace '\.json$', '.out'
     try {
-        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script @arguments 2>&1 | Out-String).Trim()
-        $code = $LASTEXITCODE
-        $ErrorActionPreference = $old
+        $line = (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script) + $arguments | ForEach-Object { "`"$_`"" }) -join " "
+        $proc = Start-Process powershell.exe -ArgumentList $line -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput $said -RedirectStandardError "$said.err"
+        $proc.Handle | Out-Null
+        $proc.WaitForExit()
+        $code = $proc.ExitCode
+        $out = (@($said, "$said.err") | ForEach-Object { Get-Content $_ -Raw } | Out-String).Trim()
     } catch { $code = 1; $out = "$_" }
+    Remove-Item $said, "$said.err" -ErrorAction SilentlyContinue
     if ($code -ne 0) {
         Remove-Item $script:CommandResults -ErrorAction SilentlyContinue
         $out = "verification commands: the script failed: $out"
@@ -2140,6 +2147,47 @@ function Assert-ChecklistKept {
     $script:ChecklistSnapshot = $now
 }
 
+function Get-FollowUpChain([hashtable]$parents, [string]$id, [string[]]$seen) {
+    $longest = @()
+    foreach ($parent in $parents[$id]) {
+        if ($seen -contains $parent) { continue }
+        $chain = @(Get-FollowUpChain $parents $parent ($seen + $parent))
+        if ($chain.Count -gt $longest.Count) { $longest = $chain }
+    }
+    return $longest + $id
+}
+
+function Get-FollowUpNotice {
+    $dir = Join-Path $RunDir "TASKS"
+    if (-not (Test-Path $dir)) { return "" }
+    $over = @()
+    try {
+        $parents = @{}
+        $unfinished = @()
+        foreach ($file in @(Get-ChildItem $dir -Filter "T-*.md" -File | Sort-Object Name)) {
+            if ($file.Name -notmatch '^(T-\d+[a-z]?)\b') { continue }
+            $id = $Matches[1].ToUpperInvariant()
+            $text = [regex]::Replace([System.IO.File]::ReadAllText($file.FullName), '(?s)<!--.*?-->', '')
+            $field = [regex]::Match($text, '(?im)^[ \t*-]*Follow-up of:?\**:?[ \t]*(.*)$').Groups[1].Value
+            $parents[$id] = @()
+            if ($field -notmatch '(?i)^(-|none\b)') {
+                $parents[$id] = @([regex]::Matches($field, '(?i)\bT-\d+[a-z]?\b') | ForEach-Object { $_.Value.ToUpperInvariant() })
+            }
+            $status = [regex]::Match($text, '(?im)^[ \t*-]*Status:?\**:?[ \t]*(.*)$').Groups[1].Value
+            if ($status -match '(?i)^(pending|in[- ]progress|blocked|deferred)\b') { $unfinished += $id }
+        }
+        foreach ($id in $unfinished) {
+            $chain = @(Get-FollowUpChain $parents $id @($id))
+            if ($chain.Count -gt 3) { $over += "$id (round $($chain.Count - 1) of the chain $($chain -join ', '))" }
+        }
+    } catch {
+        Write-RunLog "follow-up limit: not checked: $_"
+        return ""
+    }
+    if ($over.Count -eq 0) { return "" }
+    return "Follow-up limit: do not run $($over -join ' or '); settle it as ENGINE.md section 8 says."
+}
+
 # ---------- The loop ----------
 $consecutiveCrashes = 0
 $quotaWaits = 0
@@ -2194,6 +2242,11 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # In the prompt, not the spec: the spec's cached prefix stays byte-identical across Iterations.
     $deadline = $IterStart.AddMinutes($MaxIterationMinutes)
     $prompt = "$IterationPrompt Run Mode: $($script:RunMode). This Iteration started at $($IterStart.ToString('HH:mm')) and the Runtime ends it at $($deadline.ToString('HH:mm')) (local time, $MaxIterationMinutes minutes)."
+    $followUps = Get-FollowUpNotice
+    if ($followUps) {
+        $prompt += " $followUps"
+        Write-RunLog $followUps
+    }
     $stage = Get-EngineStage
     $stageSpec = $null
     $specPath = $EngineSpecPath

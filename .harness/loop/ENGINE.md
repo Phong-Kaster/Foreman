@@ -415,6 +415,15 @@ A task that fails its third attempt is **abandoned**. Mark it abandoned, record 
 
 **A failed attempt at the Fast tier escalates the task to the Capable tier for its remaining attempts.** This is mechanical, not a judgment call: a failure is evidence the task was misclassified or is harder than assumed, and the second attempt should not repeat the same mistake with the same capability. The escalation costs no extra attempt beyond the normal three. A translation task is the one exception: it stays Fast on every attempt (`POLICIES.md`, Model Tier Criteria).
 
+**A chain of follow-ups gets three tries in all, like a task** (ADR-068): the task and two rounds. A task filed
+from a review finding or a Verifier gap names in **Follow-up of** the task whose work it corrects, never one it
+only waits for; its round is its depth in that chain (Grep `Follow-up of:` in `.harness/run/TASKS/`), so one
+review's findings share a round. A third round is never filed: a Major or Minor finding goes to
+`.harness/ISSUES.md` (§10) and no longer holds up the run; a Critical one the task's own attempts do not fix
+abandons that task. A task the prompt names under "Follow-up limit" is not run: settle its finding the same way
+and mark it `removed`, or `abandoned` if it is Critical or a gap §11 keeps. Earned by Photo-Edit-Toolbox P5: Lock
+head took T-012, T-025, T-029, T-031 and T-032, and the fifth repaired what the fourth had broken.
+
 Abandonment is not failure of the run. It is how the loop keeps making progress without a human. But a run containing an abandoned task can **never** report `DONE`.
 
 ## Tiered Mutability
@@ -518,13 +527,19 @@ under 2 KB of context a pass, and each fresh reader raised the bar.
    scope's decision to `decisions`. An unproved or invalidated criterion is `UNKNOWN`, never `PASS`.
 
 Gaps found → file one task per gap, each carrying its **Proof**: the command or test that shows the gap,
-observed failing now, quoted with its output. Clear the DONE-candidate flag, checkpoint, report `CONTINUE`. A defect a pre-check found is an ordinary defect: it consumes the task's attempts and can be abandoned at the third, exactly like one a unit test found.
+observed failing now, quoted with its output, and its **Follow-up of** (§8). Clear the DONE-candidate flag, checkpoint, report `CONTINUE`. A defect a pre-check found is an ordinary defect: it consumes the task's attempts and can be abandoned at the third, exactly like one a unit test found.
+
+**A gap that would open a third round is not filed** (§8). If it leaves a criterion unproved, or is False or
+Unusable, it is the chain's third failure: mark the chain's last task `abandoned` (its committed work stays),
+leave the criterion `FAIL` and the finding `open` in the ledger, so `-Final` refuses `DONE`; with no executable
+task left, end the run as §6.11 or §14.4 says. Anything less stays in `ISSUES.md`, a Major a review left there
+included: in P5 this pass turned two into Lock head's third and fourth tasks.
 
 No gaps, and criteria **await a signature** → queue a **Human Verification Request** (§7) and report `ESCALATE` (Autonomous mode: §14.2 instead). Do **not** create the Cleanup Commit and do **not** report `DONE`. Every `machine-then-human` entry carries what you drove, the **state you drove it from**, and what is still unlooked-at, and leads with that last part, so a pre-checked item does not read as a finished one; a pre-check that passed is written as *did not fail when driven from X*, never as *works*.
 
 No gaps, and every criterion needing a signature has one → run `bin/foreman-verify-scope.ps1 -Final`. It
 exits 0 only when every criterion is `PASS` or `SIGNED` with evidence valid at HEAD, no False or Unusable
-finding is open, and nothing is UNKNOWN; otherwise it lists why, and those are gaps. On exit 0, create the
+finding is open, no task is abandoned, and nothing is UNKNOWN; otherwise it lists why, and those are gaps. On exit 0, create the
 **Cleanup Commit**: remove `.harness/run/` from the branch tip. `ISSUES.md` stays. The commit message is the completion summary: what was built, each DoD criterion with its evidence and who verified it, notable amendments, and the `-Final` output. Then report `DONE`. The Runtime runs any named command it has not yet seen pass on this code, then the same check against the commit before the Cleanup Commit and refuses a `DONE` that fails it. Merging is the human's act, never yours.
 
 **Before `.harness/run/` is deleted — by the Cleanup Commit or by anyone starting a new goal — every

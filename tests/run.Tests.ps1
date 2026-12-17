@@ -591,6 +591,176 @@ Describe "run.ps1 tells the engine when the Iteration ends (ADR-059)" {
     }
 }
 
+Describe "A chain of follow-ups gets three tries, like a task (ADR-068)" {
+
+    $LockHead = [ordered]@{
+        "T-012" = @("# T-012 - Whole body $([char]0x203A) Lock head (core + sample switch)", "complete", "T-001, T-002", "-")
+        "T-025" = @("# T-025 - Lock head follow-up (Phase 14 review)", "complete", "T-012", "T-012")
+        "T-029" = @("# T-029 - Lock head: every caller passes every head, unseen far ear tested (Verifier gap, Phase 16 review MAJORs)", "complete", "T-025, T-027 (shares ``core/CHANGELOG.md``)", "T-025")
+        "T-031" = @("# T-031 - Lock head box: bound unseen head points (Phase 21 review MAJOR, DoD 13)", "pending", "T-030 (shares ``BodyPin.kt`` and ``core/CHANGELOG.md``)", "T-029")
+        "T-032" = @("# T-032 - Lock head box: floor on the reach of an unseen point (Phase 23 review MAJOR, DoD 13)", "pending", "T-031", "T-031")
+    }
+
+    function New-Task([string]$title, [string]$status, [string]$dependsOn, [string]$followUpOf) {
+        return (@($title, "", "- **Status:** $status", "- **Depends on:** $dependsOn", "- **Follow-up of:** $followUpOf",
+            "- **Blocked by decision:** none", "- **Attempts:** 0 / 3", "", "## Description", "", "Fix it.", "") -join "`r`n")
+    }
+
+    function Invoke-WithTasks($tasks) {
+        $repo = New-TestRepo
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **DONE-candidate:** no"
+            if ($null -ne $tasks) {
+                $dir = Join-Path $repo ".harness/run/TASKS"
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+                foreach ($id in $tasks.Keys) {
+                    $t = $tasks[$id]
+                    $text = if ($t -is [array]) { New-Task $t[0] $t[1] $t[2] $t[3] } else { $t }
+                    [System.IO.File]::WriteAllText((Join-Path $dir "$id.md"), $text)
+                }
+            }
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2")
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log"))
+            return @{ Exit = $exit; Prompt = (Get-Content $argLog -Raw); Log = @($log | Where-Object { $_ -match 'Follow-up limit' }) }
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    function Assert-NoNotice($run) {
+        $run.Exit | Should Be 0
+        $run.Prompt | Should Match 'This Iteration started at'
+        $run.Prompt | Should Not Match 'Follow-up limit'
+        $run.Log.Count | Should Be 0
+    }
+
+    It "names T-031, the third round of the Lock head chain, as the Verifier of P5 left it on 2026-12-01 19:23" {
+        $tasks = [ordered]@{}
+        foreach ($id in @("T-012", "T-025", "T-029", "T-031")) { $tasks[$id] = $LockHead[$id] }
+        $run = Invoke-WithTasks $tasks
+        $run.Exit | Should Be 0
+        $run.Prompt | Should Match '\(local time, \d+ minutes\)\. Follow-up limit: do not run T-031 \(round 3 of the chain T-012, T-025, T-029, T-031\); settle it as ENGINE\.md section 8 says\.'
+        $run.Log.Count | Should Be 1
+        $run.Log[0] | Should Match 'T-031 \(round 3'
+    }
+
+    It "names every task past the limit when all five Lock head tasks exist, and none within it" {
+        $run = Invoke-WithTasks $LockHead
+        $run.Prompt | Should Match 'do not run T-031 \(round 3 of the chain T-012, T-025, T-029, T-031\) or T-032 \(round 4 of the chain T-012, T-025, T-029, T-031, T-032\);'
+        $run.Log.Count | Should Be 1
+    }
+
+    It "says nothing at the second round, T-029" {
+        $tasks = [ordered]@{ "T-012" = $LockHead["T-012"]; "T-025" = $LockHead["T-025"] }
+        $tasks["T-029"] = @($LockHead["T-029"][0], "pending", $LockHead["T-029"][2], "T-025")
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "counts the findings of one review as one round" {
+        $tasks = [ordered]@{ "T-010" = @("# T-010 - Feature", "complete", "-", "-") }
+        foreach ($n in 11..15) { $tasks["T-0$n"] = @("# T-0$n - Finding", "pending", "T-010", "T-010") }
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "counts what a task corrects, not what it waits for: P9's T-024 to T-033" {
+        $tasks = [ordered]@{
+            "T-024" = @("# T-024 - Placement and preview equals Done", "complete-with-gaps (3 attempts used)", "T-008", "-")
+            "T-026" = @("# T-026 - Text preview equals Done", "complete", "T-024", "T-024")
+            "T-027" = @("# T-027 - DoD 15 strength and loupe preview", "complete", "T-024", "T-024")
+            "T-028" = @("# T-028 - Layers sharp in the live preview again", "complete", "T-026, T-027", "T-026, T-027")
+            "T-029" = @("# T-029 - Stickers panel: our own tile art", "complete", "T-028", "T-012, T-013")
+            "T-030" = @("# T-030 - A dragged layer stays under the finger", "complete", "T-029", "T-004")
+            "T-033" = @("# T-033 - Small layers: corner buttons and body drag both work (review of T-030)", "pending", "T-030", "T-030")
+        }
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "says nothing once the chain is finished, however it finished" {
+        $tasks = [ordered]@{}
+        foreach ($id in $LockHead.Keys) { $tasks[$id] = $LockHead[$id] }
+        $tasks["T-031"] = @($LockHead["T-031"][0], "removed (recorded in ISSUES.md)", "-", "T-029")
+        $tasks["T-032"] = @($LockHead["T-032"][0], "abandoned", "-", "T-031")
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "survives a cycle, a task that follows itself and a parent with no file" {
+        Assert-NoNotice (Invoke-WithTasks ([ordered]@{
+            "T-001" = @("# T-001 - a", "pending", "-", "T-002")
+            "T-002" = @("# T-002 - b", "pending", "-", "T-001")
+            "T-003" = @("# T-003 - c", "pending", "-", "T-003")
+            "T-004" = @("# T-004 - d", "pending", "-", "T-999")
+        }))
+    }
+
+    It "reads the field through backticks and extra words, and not through a comment, a dash or a none" {
+        $run = Invoke-WithTasks ([ordered]@{
+            "T-001" = @("# T-001 - a", "complete", "-", "-   <!-- the task it corrects, T-004 -->")
+            "T-002" = @("# T-002 - b", "complete", "-", "``T-001``")
+            "T-003" = @("# T-003 - c", "complete", "-", "task ``T-002`` (Phase 3 review, MAJOR)")
+            "T-004" = @("# T-004 - d", "in progress (attempt 1 failed)", "-", "T-003's fix, filed by the Verifier")
+            "T-005" = @("# T-005 - e", "pending", "-", "- (planned; runs after T-003)")
+            "T-006" = @("# T-006 - f", "pending", "-", "none (was T-003 only to serialise edits)")
+            "T-007" = "# T-007 - g`r`n`r`n- **Status:** pending`r`n- **Depends on:** T-003`r`n`r`n## Description`r`n`r`nReview of T-003.`r`n"
+            "T-008" = "# T-008 - h`r`n`r`n- **Status:** pending`r`n<!--`r`n- **Follow-up of:** T-003`r`n-->`r`n"
+            "T-009" = @("# T-009 - i", "pending", "-", "<!-- the task it corrects, such as T-003 -->")
+        })
+        $run.Exit | Should Be 0
+        $run.Prompt | Should Match 'Follow-up limit: do not run T-004 \(round 3 of the chain T-001, T-002, T-003, T-004\); settle'
+        $run.Log.Count | Should Be 1
+    }
+
+    It "says nothing with no TASKS folder, with an empty one, and before the Bootstrap" {
+        Assert-NoNotice (Invoke-WithTasks $null)
+        Assert-NoNotice (Invoke-WithTasks ([ordered]@{}))
+        $repo = New-TestRepo
+        try {
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Should Be 0
+            (Get-Content $argLog -Raw) | Should Not Match 'Follow-up limit'
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "gives the build Stage the limit and the Verifier what it does with a gap past it" {
+        $real = [System.IO.File]::ReadAllText((Join-Path $RepoRootDir ".harness/loop/ENGINE.md"))
+        foreach ($case in @(@("no", $false), @("yes", $true))) {
+            $repo = New-TestRepo
+            $specLog = Join-Path $repo "specs.txt"
+            try {
+                [System.IO.File]::WriteAllText((Join-Path $repo ".harness/loop/ENGINE.md"), $real)
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+                Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **DONE-candidate:** $($case[0])"
+                $env:FAKE_CLAUDE_SPECLOG = $specLog
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "1") | Out-Null
+                $spec = Get-Content $specLog -Raw
+                $spec.Contains("A chain of follow-ups gets three tries in all, like a task") | Should Be $true
+                $spec.Contains('A task the prompt names under "Follow-up limit" is not run') | Should Be $true
+                $spec.Contains("A gap that would open a third round is not filed") | Should Be $case[1]
+            } finally {
+                Remove-Item Env:\FAKE_CLAUDE_SPECLOG -ErrorAction SilentlyContinue
+                Remove-TestRepo -TestRepo $repo
+            }
+        }
+    }
+
+    It "has the field in the task template, a dash by default, and the pointer where the Reviewer's severities are" {
+        $template = [System.IO.File]::ReadAllText((Join-Path $RepoRootDir ".harness/loop/templates/TASK.template.md"))
+        [regex]::Replace($template, '(?s)<!--.*?-->', '') | Should Match '(?m)^- \*\*Follow-up of:\*\* -\s*$'
+        $policies = [System.IO.File]::ReadAllText((Join-Path $RepoRootDir ".harness/loop/POLICIES.md"))
+        $policies | Should Match '(?s)## Review Standards.*No finding on a task already two follow-ups deep becomes a task.*## User-Interface Defects'
+    }
+}
+
 Describe "run.ps1 writes when its runner starts and when it exits (ADR-059)" {
 
     # P9, 2026-12-03: the runner's log ended at "waiting for quota reset" at 10:33 and the process was gone
@@ -1876,6 +2046,274 @@ Describe "Gradle stop wrapper (ADR-063)" {
         @($allow | Where-Object { $_ -match '--stop' }).Count | Should Be 0
         $policies = Get-Content (Join-Path $RepoRootDir ".harness/loop/POLICIES.md") -Raw
         $policies | Should Match 'foreman-stop-gradle\.ps1'
+    }
+
+    Remove-Item $FakeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Describe "Gradle run guard (ADR-067)" {
+
+    $GuardBin = Join-Path $RepoRootDir ".harness/loop/bin"
+    $FakeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-fakejava-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Path $FakeDir -Force | Out-Null
+    $FakeJava = Join-Path $FakeDir "java.exe"
+    Copy-Item (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") $FakeJava
+
+    function New-GuardedRepo {
+        $repo = (Get-Item (New-TestRepo)).FullName
+        New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/bin") -Force | Out-Null
+        Copy-Item (Join-Path $GuardBin "*.ps1") (Join-Path $repo ".harness/loop/bin")
+        return $repo
+    }
+    function Get-ClaimPath([string]$repo) {
+        $name = $repo.ToLowerInvariant() -replace '[^a-z0-9]', '-'
+        return Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-gradle-" + $name.Substring([Math]::Max(0, $name.Length - 100)) + ".claim")
+    }
+    function Remove-GuardedRepo([string]$repo, [object[]]$fakes) {
+        $fakes | Where-Object { $_ } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+        Remove-Item (Get-ClaimPath $repo) -Force -ErrorAction SilentlyContinue
+        Remove-TestRepo -TestRepo $repo
+    }
+    function Start-FakeGradle([string]$marker) {
+        $p = Start-Process -FilePath $FakeJava -ArgumentList @('-NoProfile', '-Command', "`"Start-Sleep 180 # $marker`"") -PassThru -WindowStyle Hidden
+        for ($i = 0; $i -lt 40 -and -not (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)").CommandLine; $i++) { Start-Sleep -Milliseconds 100 }
+        return $p
+    }
+    function Start-FakeClient([string]$repo, [string]$tasks = ":core:testDebugUnitTest") {
+        return Start-FakeGradle ("-Xmx64m -jar " + ($repo -replace '\\', '/') + "/gradle/wrapper/gradle-wrapper.jar $tasks")
+    }
+    function New-HookInput([string]$repo, [string]$command, [string]$agent = "") {
+        $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Bash"; tool_input = @{ command = $command }; cwd = $repo }
+        if ($agent) { $hook.agent_type = $agent }
+        return ($hook | ConvertTo-Json -Depth 4 -Compress)
+    }
+    function Invoke-GradleGuard([string]$repo, [string]$command, [string]$agent = "", [switch]$KeepClaim) {
+        $ErrorActionPreference = 'Continue'
+        if (-not $KeepClaim) { Remove-Item (Get-ClaimPath $repo) -Force -ErrorAction SilentlyContinue }
+        $errFile = [System.IO.Path]::GetTempFileName()
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        try {
+            $null = (New-HookInput $repo $command $agent) | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-gradle-guard.ps1") 2> $errFile
+            return [pscustomobject]@{ Exit = $LASTEXITCODE; Err = ((Get-Content $errFile -Raw) -replace '\s+', ' '); Seconds = $watch.Elapsed.TotalSeconds }
+        } finally { Remove-Item $errFile -Force -ErrorAction SilentlyContinue }
+    }
+    function Start-GradleGuard([string]$repo, [string]$command) {
+        $in = Join-Path $FakeDir ([guid]::NewGuid().ToString("N") + ".json")
+        [System.IO.File]::WriteAllText($in, (New-HookInput $repo $command))
+        $p = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $repo ".harness/loop/bin/foreman-gradle-guard.ps1")) -RedirectStandardInput $in -RedirectStandardError "$in.err" -PassThru -WindowStyle Hidden
+        $null = $p.Handle
+        return $p
+    }
+
+    It "refuses the relaunch of Photo-Edit-Toolbox P6: a script started again after its detached first start was reported completed" {
+        $repo = New-GuardedRepo
+        $unix = $repo -replace '\\', '/'
+        $script = "foreman-time-" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".sh"
+        $client = $null
+        $body = @('#!/bin/bash', '# usage: time.sh label', "cd $unix", 'L=$1', 'S=$(date +%s)',
+            'timeout 1500 ./gradlew :core:cleanTestDebugUnitTest :sample:cleanTestDebugUnitTest :core:testDebugUnitTest :sample:testDebugUnitTest --no-build-cache > .harness/run/evidence/$L.txt 2>&1',
+            'echo "exit=$? seconds=$(( $(date +%s)-S ))" >> .harness/run/evidence/$L.txt') -join "`n"
+        $first = "cd $unix && mkdir -p .harness/run/evidence && cat > /tmp/$script <<'E'`n$body`nE`nchmod +x /tmp/$script; (/tmp/$script t001-before-1; /tmp/$script t001-before-2) > /dev/null 2>&1 &`necho started"
+        $second = "/tmp/$script t001-before-1; /tmp/$script t001-before-2; tail -3 $unix/.harness/run/evidence/t001-before-*.txt"
+        try {
+            (Invoke-GradleGuard $repo $first).Exit | Should Be 0
+            (Test-Path (Get-ClaimPath $repo)) | Should Be $true
+            [System.IO.File]::WriteAllText((Join-Path ([System.IO.Path]::GetTempPath()) $script), $body)
+            $client = Start-FakeClient $repo ":core:cleanTestDebugUnitTest :core:testDebugUnitTest --no-build-cache"
+
+            $r = Invoke-GradleGuard $repo $second
+            $r.Exit | Should Be 2
+            $r.Err | Should Match "PID $($client.Id) "
+            $r.Err | Should Match 'started \d\d:\d\d:\d\d, \d+ min \d\d s ago'
+            $r.Err | Should Match ':core:cleanTestDebugUnitTest :core:testDebugUnitTest --no-build-cache'
+            $r.Err | Should Match 'Wait for that run to end'
+            $r.Err | Should Match 'foreman-stop-gradle\.ps1'
+
+            Stop-Process -Id $client.Id -Force; $client.WaitForExit()
+            (Invoke-GradleGuard $repo $second).Exit | Should Be 0
+        } finally {
+            Remove-Item (Join-Path ([System.IO.Path]::GetTempPath()) $script) -Force -ErrorAction SilentlyContinue
+            Remove-GuardedRepo $repo @($client)
+        }
+    }
+
+    It "lets one of two starts in the same moment through, and refuses the other once the first one's client appears" {
+        $repo = New-GuardedRepo
+        $client = $null; $hooks = @()
+        try {
+            $hooks = @((Start-GradleGuard $repo './gradlew :core:testDebugUnitTest'), (Start-GradleGuard $repo './gradlew :sample:testDebugUnitTest'))
+            for ($i = 0; $i -lt 100 -and @($hooks | Where-Object { $_.HasExited }).Count -eq 0; $i++) { Start-Sleep -Milliseconds 100 }
+            $done = @($hooks | Where-Object { $_.HasExited })
+            $done.Count | Should Be 1
+            $done[0].ExitCode | Should Be 0
+            $waiting = @($hooks | Where-Object { $_.Id -ne $done[0].Id })[0]
+            $waiting.WaitForExit(2500) | Should Be $false
+            $client = Start-FakeClient $repo
+            $waiting.WaitForExit(20000) | Should Be $true
+            $waiting.ExitCode | Should Be 2
+        } finally { Remove-GuardedRepo $repo (@($client) + $hooks) }
+    }
+
+    It "never refuses for a claim alone: a fresh one costs a bounded wait, a stale, future or unreadable one costs nothing" {
+        $repo = New-GuardedRepo
+        try {
+            $claim = Get-ClaimPath $repo
+            Set-Content -Path $claim -Value ([DateTime]::UtcNow.AddSeconds(2).Ticks) -NoNewline -Encoding ascii
+            Start-Sleep -Seconds 2
+            $fresh = Invoke-GradleGuard $repo './gradlew help' -KeepClaim
+            $fresh.Exit | Should Be 0
+            ($fresh.Seconds -gt 5) | Should Be $true
+            ($fresh.Seconds -lt 20) | Should Be $true
+            foreach ($content in @("$([DateTime]::UtcNow.AddMinutes(-5).Ticks)", "$([DateTime]::UtcNow.AddHours(3).Ticks)", "not a number", "")) {
+                Set-Content -Path $claim -Value $content -NoNewline -Encoding ascii
+                $r = Invoke-GradleGuard $repo './gradlew help' -KeepClaim
+                $r.Exit | Should Be 0
+                ($r.Seconds -lt 5) | Should Be $true
+            }
+        } finally { Remove-GuardedRepo $repo @() }
+    }
+
+    It "reads a Gradle start behind cd, assignments, wrappers, shells, groups, loops and Foreman's own wrapper" {
+        $repo = New-GuardedRepo
+        $client = $null
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $repo "core") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo "check.sh") -Value "# don't run twice`ncd core`n../gradlew test"
+            $client = Start-FakeClient $repo
+            foreach ($c in @(
+                './gradlew test', 'gradlew.bat test', 'gradle test', 'cd core && ../gradlew :core:test 2>&1 | tail -20',
+                'HOST_RENDER=all ./gradlew test > a.txt 2>&1', 'timeout 1500 ./gradlew test', 'time ./gradlew test', 'nohup ./gradlew test > /dev/null 2>&1 &',
+                'bash -c "./gradlew test" > a.txt 2>&1', 'sh ./gradlew test', 'cmd //c "gradlew.bat test"', 'powershell -NoProfile -Command "./gradlew test"',
+                '(./gradlew test > a.txt 2>&1; echo done >> a.txt) &', '{ ./gradlew test; echo $?; } > a.txt 2>&1',
+                'for p in a b; do ./gradlew $p; done', 'if ! ./gradlew test; then echo red; fi', 'run() { ./gradlew $1; }; run test',
+                'out=$(./gradlew test 2>&1)', 'bash check.sh', './check.sh', 'source ./check.sh',
+                'powershell -NoProfile -File .harness/loop/bin/foreman-record-baselines.ps1 -Module app',
+                "git status`n./gradlew \`n  test")) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 2"
+            }
+        } finally { Remove-GuardedRepo $repo @($client) }
+    }
+
+    It "never refuses text that only names gradlew, nor a call that builds nothing" {
+        $repo = New-GuardedRepo
+        $client = $null
+        try {
+            $client = Start-FakeClient $repo
+            foreach ($c in @(
+                'grep -rn "./gradlew test" docs', 'echo "./gradlew a & ./gradlew b"', 'ls -la ./gradlew; cat gradlew | head', 'chmod +x gradlew',
+                './gradlew --version', './gradlew --status | grep BUSY', './gradlew help --help', 'which gradle', 'git log --oneline # ./gradlew test',
+                'echo x; # then run; ./gradlew test',
+                'git commit -m "loop(T-1): run ./gradlew test; ./gradlew lint"',
+                "git commit -F - <<'EOF'`nloop(T-1): x`n`n./gradlew :core:testDebugUnitTest`nEOF",
+                "git commit -m `"`$(cat <<'EOF'`nloop(T-1): don't say `"x`" (ADR-1)`n./gradlew test`nrun ``./gradlew a`` & ``./gradlew b```nEOF`n)`"",
+                "cat > run.sh <<'EOF'`n./gradlew test`nEOF",
+                'bash -n run.sh', 'powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1',
+                'grep -c "BUILD SUCCESSFUL" .harness/run/evidence/gradle.txt')) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+        } finally { Remove-GuardedRepo $repo @($client) }
+    }
+
+    It "refuses one command that starts two Gradle runs at once, and allows the same runs one after the other" {
+        $repo = New-GuardedRepo
+        try {
+            foreach ($c in @(
+                './gradlew a & ./gradlew b', './gradlew a > a.txt 2>&1 & ./gradlew b > b.txt 2>&1 & wait',
+                '(./gradlew a; echo a) & sleep 5; ./gradlew b', 'for t in a b; do ./gradlew $t & done; wait', 'bash -c "./gradlew a & ./gradlew b"',
+                'run() { ./gradlew $1; }; run a & run b', 'cd core && ../gradlew a & ./gradlew b')) {
+                $r = Invoke-GradleGuard $repo $c
+                "$c -> $($r.Exit)" | Should Be "$c -> 2"
+                $r.Err | Should Match 'one after the other'
+            }
+            foreach ($c in @(
+                './gradlew a && ./gradlew b', './gradlew a; ./gradlew b', './gradlew a 2>&1 | tail -5; ./gradlew b &> b.txt', "./gradlew a`n./gradlew b",
+                './gradlew a & wait; ./gradlew b', 'for t in a b; do ./gradlew $t; done', '(./gradlew a; ./gradlew b) > x.txt 2>&1 &', './gradlew a & tail -f a.txt')) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+        } finally { Remove-GuardedRepo $repo @() }
+    }
+
+    It "ignores another project's client, a sibling worktree's whose path starts the same, and a command that builds elsewhere" {
+        $repo = New-GuardedRepo
+        $fakes = @()
+        try {
+            $fakes = @((Start-FakeClient "$repo-wt"), (Start-FakeClient "D:\Other\App"), (Start-FakeGradle "-Dorg.gradle.internal.worker.tmpdir=$repo-wt\core\build\tmp\test\work"))
+            (Invoke-GradleGuard $repo './gradlew test').Exit | Should Be 0
+            $fakes += Start-FakeClient $repo
+            (Invoke-GradleGuard $repo './gradlew test').Exit | Should Be 2
+            $wt = "$repo-wt" -replace '\\', '/'
+            foreach ($c in @("cd $wt && ./gradlew test", "$wt/gradlew test", "./gradlew -p $wt test")) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+        } finally { Remove-GuardedRepo $repo $fakes }
+    }
+
+    It "counts a test worker with no client, and the client gradlew.bat starts with a doubled separator, which the stop wrapper now ends too" {
+        $repo = New-GuardedRepo
+        $fakes = @()
+        try {
+            $worker = Start-FakeGradle "-Dorg.gradle.internal.worker.tmpdir=$repo\core\build\tmp\testDebugUnitTest\work"
+            $fakes = @($worker)
+            $r = Invoke-GradleGuard $repo './gradlew test'
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'Gradle worker in '
+            Stop-Process -Id $worker.Id -Force; $worker.WaitForExit()
+
+            $client = Start-FakeGradle "-jar $repo\\gradle\wrapper\gradle-wrapper.jar :app:compileDebugUnitTestKotlin"
+            $fakes += $client
+            $r = Invoke-GradleGuard $repo './gradlew test'
+            $r.Exit | Should Be 2
+            $r.Err | Should Match ([regex]::Escape("(Gradle client of $repo)"))
+            Push-Location $repo
+            try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-stop-gradle.ps1") | Out-Null } finally { Pop-Location }
+            [bool](Get-Process -Id $client.Id -ErrorAction SilentlyContinue) | Should Be $false
+        } finally { Remove-GuardedRepo $repo $fakes }
+    }
+
+    It "lets through a command that first stops the old run or waits for it, a subagent's compile check, and a call it cannot read" {
+        $repo = New-GuardedRepo
+        $client = $null
+        try {
+            $client = Start-FakeClient $repo
+            foreach ($c in @(
+                'powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1; ./gradlew test',
+                'until grep -q "seconds=" a.txt; do sleep 10; done; ./gradlew test')) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+            (Invoke-GradleGuard $repo './gradlew test; until grep -q x a.txt; do sleep 1; done').Exit | Should Be 2
+            (Invoke-GradleGuard $repo 'powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module app' 'loop-worker').Exit | Should Be 0
+            $null = 'not json ./gradlew test' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-gradle-guard.ps1") 2>$null
+            $LASTEXITCODE | Should Be 0
+        } finally { Remove-GuardedRepo $repo @($client) }
+    }
+
+    It "is wired on Bash in both Run Modes, after the subagent shell guard" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            try {
+                $argLog = Join-Path $repo "args.txt"
+                $env:FAKE_CLAUDE_ARGLOG = $argLog
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+                $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                $commands = @($settings.hooks.PreToolUse | Where-Object { $_.matcher -eq "Bash" } | ForEach-Object { $_.hooks } | ForEach-Object { $_.command })
+                @($commands | Where-Object { $_ -match 'bin/foreman-gradle-guard\.ps1' }).Count | Should Be 1
+                $commands[0] | Should Match 'foreman-subagent-shell\.ps1'
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "leaves the Android guard refusing when the file both guards read commands with is missing" {
+        $repo = New-GuardedRepo
+        try {
+            Remove-Item (Join-Path $repo ".harness/loop/bin/bash-common.ps1")
+            $null = (New-HookInput $repo 'adb reboot') | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-android-guard.ps1") 2>$null
+            $LASTEXITCODE | Should Be 2
+            (Invoke-GradleGuard $repo './gradlew test').Exit | Should Be 0
+        } finally { Remove-GuardedRepo $repo @() }
     }
 
     Remove-Item $FakeDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -3516,7 +3954,7 @@ Describe "Every subagent runs in the foreground, so the Iteration never polls fo
 
     It "turns a background or unspecified Agent call into a foreground one, and keeps the rest of its input" {
         foreach ($call in @(
-                '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","subagent_type":"loop-worker","model":"sonnet"}}',
+                '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","subagent_type":"loop-reviewer","model":"sonnet"}}',
                 '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","run_in_background":true}}',
                 '{"tool_name":"Task","tool_input":{"description":"d","prompt":"p"}}')) {
             $out = (Invoke-Hook $call) | ConvertFrom-Json
@@ -3526,6 +3964,10 @@ Describe "Every subagent runs in the foreground, so the Iteration never polls fo
             # No permission decision: every permission rule still applies to the call.
             $out.hookSpecificOutput.permissionDecision | Should BeNullOrEmpty
         }
+    }
+
+    It "leaves a Worker's dispatch to the Brief guard, so one hook alone rewrites it" {
+        Invoke-Hook '{"tool_name":"Agent","tool_input":{"prompt":"p","subagent_type":"loop-worker"}}' | Should BeNullOrEmpty
     }
 
     It "leaves a foreground Agent call and every other tool alone" {
@@ -3938,6 +4380,25 @@ Describe "A Worker can compile its own work, and run nothing else (ADR-044)" {
             $res.Out | Should Match ":app:compileDebugUnitTestKotlin"
             $res.Out | Should Not Match "testDebugUnitTest "
             $res.Out | Should Match "compile check passed"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "compiles one at a time when three Workers compile at once (ADR-067)" {
+        $r = New-CompileRepo 0 @()
+        try {
+            Set-Content -Path (Join-Path $r "gradlew.bat") -Encoding ascii -Value @(
+                '@echo off', 'mkdir "%~dp0busy" 2>nul || (echo e: two compiles at once & exit /b 1)',
+                'ping -n 3 127.0.0.1 >nul', 'rmdir "%~dp0busy"', 'echo BUILD SUCCESSFUL in 2s', 'exit /b 0')
+            $bin = Join-Path $r ".harness/loop/bin"
+            New-Item -ItemType Directory -Path $bin -Force | Out-Null
+            Copy-Item $Compile $bin
+            $runs = @(1..3 | ForEach-Object {
+                $p = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $bin "foreman-compile.ps1"), '-Module', 'app') -RedirectStandardOutput (Join-Path $r "$_.txt") -PassThru -WindowStyle Hidden
+                $null = $p.Handle
+                $p
+            })
+            $runs | ForEach-Object { $_.WaitForExit() }
+            ($runs | ForEach-Object { $_.ExitCode }) -join ',' | Should Be '0,0,0'
         } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
@@ -4449,9 +4910,10 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
         return $r
     }
 
-    function Invoke-BriefGuard([string]$repo, [string]$shim, [string]$agent, [string]$prompt, [string]$tool = "Agent") {
+    function Invoke-BriefGuard([string]$repo, [string]$shim, [string]$agent, [string]$prompt, [string]$tool = "Agent", [switch]$Unspecified) {
         $hook = @{ hook_event_name = "PreToolUse"; tool_name = $tool; cwd = $repo
                    tool_input = @{ description = "T-002"; prompt = $prompt; subagent_type = $agent } }
+        if (-not $Unspecified) { $hook.tool_input.run_in_background = $false }
         # The hook input goes in as UTF-8 bytes and stderr comes back raw, as Claude Code sends and reads
         # them: a PowerShell pipe would re-encode the dashes and wrap stderr at the console's width.
         $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -4530,6 +4992,24 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
             # The completed Brief passes the guard as it stands.
             (Invoke-BriefGuard $repo $shim "loop-worker" $prompt).Out.Trim() | Should BeNullOrEmpty
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "keeps a Worker in the foreground in the same rewrite, since Claude Code keeps one hook's rewrite of a call" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod; $bare = New-PortRepo -WithDod
+        try {
+            foreach ($case in @(@($repo, (New-Brief), $false), @($repo, (New-Brief -NoSecondConstraint), $true), @($bare, "Write the calculator. DoD 3.", $false))) {
+                $r = Invoke-BriefGuard $case[0] $shim "loop-worker" $case[1] -Unspecified
+                $r.Exit | Should Be 0
+                $given = ($r.Out | ConvertFrom-Json).hookSpecificOutput.updatedInput
+                $given.run_in_background | Should Be $false
+                $given.description | Should Be "T-002"
+                ($given.prompt -cne $case[1]) | Should Be $case[2]
+            }
+            $refused = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoRecalled) -Unspecified
+            $refused.Exit | Should Be 2
+            "$($refused.Out)".Trim() | Should BeNullOrEmpty
+            "$((Invoke-BriefGuard $repo $shim "loop-reviewer" "Review it." -Unspecified).Out)".Trim() | Should BeNullOrEmpty
+        } finally { Remove-Item $repo, $bare, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It "refuses a Brief with no Recalled knowledge section, or an empty one" {
@@ -5297,6 +5777,24 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
         } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    It "refuses DONE while a task is abandoned or unreachable, though every criterion is PASS (ADR-068)" {
+        $repo = New-ScopeRepo
+        try {
+            $task = ".harness/run/TASKS/T-002.md"
+            $before = Invoke-Scope $repo @("-Final")
+            $before.Out | Should Not Match "task T-002"
+            foreach ($case in @(@("abandoned", $true), @("unreachable (needs T-001)", $true), @("complete", $false), @("removed (recorded in ISSUES.md)", $false), @("pending <!-- or abandoned -->", $false))) {
+                Write-F $repo $task "# T-002 - b`n`n- **Status:** $($case[0])`n"
+                Commit-All $repo "task $($case[0])" | Out-Null
+                foreach ($extra in @(@(), @("-LedgerRef", "HEAD"))) {
+                    $r = Invoke-Scope $repo (@("-Final") + $extra)
+                    ($r.Out -match "task T-002 is (abandoned|unreachable)") | Should Be $case[1]
+                    if ($case[1]) { $r.Code | Should Be 3 } else { $r.Code | Should Be $before.Code }
+                }
+            }
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     It "reads a criterion with accented letters the same from the working tree and from git, so the DONE gate agrees" {
         $repo = New-ScopeRepo
         try {
@@ -5470,6 +5968,46 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
                 if ($case[1] -eq 4) { $log | Should Match "DONE refused by the gate: (?s).*criterion 1: command unit: FAIL, exit 1" }
                 else { $log | Should Match "verification commands: 0 run, 1 reused, 1 PASS" }
             } finally { Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "does not wait for a process a command left running, as Gradle leaves its daemon" {
+        $repo = New-ScopeRepo
+        $left = Join-Path $repo "left.pid"
+        try {
+            Set-Commands $repo @{ name = "unit"; command = "powershell -NoProfile -File leave.ps1" } | Out-Null
+            Write-F $repo "leave.ps1" @'
+$psi = New-Object System.Diagnostics.ProcessStartInfo "powershell.exe", "-NoProfile -Command Start-Sleep 60"
+$psi.UseShellExecute = $false
+$psi.CreateNoWindow = $true
+[System.IO.File]::WriteAllText("left.pid", "$([System.Diagnostics.Process]::Start($psi).Id)")
+'@
+            $errors = $null; $tokens = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $RepoRootDir ".harness/loop/run.ps1"), [ref]$tokens, [ref]$errors)
+            $source = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "Invoke-VerifyCommands" }, $true).Extent.Text
+            $harness = Join-Path $repo "call.ps1"
+            Write-F $repo "call.ps1" @"
+function Write-RunLog([string]`$m) { Write-Output "LOG `$m" }
+`$LoopDir = '$(Join-Path $RepoRootDir ".harness/loop")'
+`$RepoRoot = '$repo'
+`$RunDir = '$(Join-Path $repo ".harness/run")'
+`$script:CommandResults = Join-Path `$env:TEMP ("loop-verify-commands-" + [Guid]::NewGuid().ToString("N") + ".json")
+$source
+`$watch = [System.Diagnostics.Stopwatch]::StartNew()
+Invoke-VerifyCommands ""
+Write-Output "SECONDS `$([int]`$watch.Elapsed.TotalSeconds)"
+"@
+            $out = Join-Path $repo "call.out"
+            $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$harness`"" -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardOutput $out
+            $p.Handle | Out-Null
+            $p.WaitForExit(90000) | Should Be $true
+            $text = Get-Content $out -Raw
+            $text | Should Match "verification commands: 1 run, 0 reused, 1 PASS"
+            [int]([regex]::Match($text, 'SECONDS (\d+)').Groups[1].Value) | Should BeLessThan 40
+            Get-Process -Id ([int](Get-Content $left)) -ErrorAction SilentlyContinue | Should Not Be $null
+        } finally {
+            if (Test-Path $left) { Stop-Process -Id ([int](Get-Content $left)) -Force -ErrorAction SilentlyContinue }
+            Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 

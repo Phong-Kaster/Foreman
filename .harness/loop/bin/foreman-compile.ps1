@@ -44,8 +44,12 @@ if (-not (Test-Path $gradlew)) {
 
 # compile<Variant>UnitTestKotlin compiles the module's own Kotlin first, then its unit tests.
 $task = ":" + $Module + ":compile" + $Variant + "UnitTestKotlin"
+$name = $repoRoot.ToLowerInvariant() -replace '[^a-z0-9]', '-'
+$turn = New-Object System.Threading.Mutex($false, ("Local\foreman-compile-" + $name.Substring([Math]::Max(0, $name.Length - 180))))
+$mine = $false
+try { $mine = $turn.WaitOne([TimeSpan]::FromSeconds(360)) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
 $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-try { $out = & $gradlew $task "--console=plain" "-q" 2>&1 } catch { $out = @("$_") }
+try { $out = & $gradlew $task "--console=plain" "-q" 2>&1 } catch { $out = @("$_") } finally { if ($mine) { $turn.ReleaseMutex() } }
 $code = $LASTEXITCODE
 $ErrorActionPreference = $old
 

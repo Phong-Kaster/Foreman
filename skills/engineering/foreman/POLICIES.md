@@ -393,6 +393,8 @@ Finding severities:
 - **Major** — likely future defect or architectural erosion. File a task.
 - **Minor** — style, naming, polish. Fix opportunistically or record; never let minors block progress.
 
+No finding on a task already two follow-ups deep becomes a task: `ENGINE.md` §8 says where it goes (ADR-068).
+
 Findings recorded but not fixed belong in the Issues Report — otherwise they vanish when `.harness/run/` is removed.
 
 ## User-Interface Defects

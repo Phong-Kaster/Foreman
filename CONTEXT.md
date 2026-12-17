@@ -115,6 +115,9 @@ _Avoid_: VERIFICATION.md (the Markdown table it replaced), checklist
 `.harness/knowledge/verify-commands.json`: the repository's build, test and lint commands, by name. The Runtime runs them before every Verifier invocation and before it accepts DONE; a ledger row names the one that proves it, and its exit code decides that criterion ([ADR-066](./docs/adr/ADR-066-the-runtime-runs-the-verification-commands.md)).
 _Avoid_: command set, checks
 
+**Follow-up Chain**:
+A task and the tasks filed to correct it, linked by `Follow-up of:`. A task's round is its depth in the chain, not the number of its siblings; a chain gets the task and two rounds ([ADR-068](./docs/adr/ADR-068-a-chain-of-follow-ups-gets-three-tries-like-a-task.md)).
+
 **DONE-Candidate**:
 The state recorded when the engine believes the Goal is complete. The iteration that completed the last task may never emit DONE; the next, fresh iteration re-verifies every DoD criterion against evidence and alone may emit DONE; a later pass re-verifies only what the Verification Ledger shows changed (ADR-065). The builder creates, the reviewer challenges, the verifier confirms.
 _Avoid_: Done, complete (before fresh verification)

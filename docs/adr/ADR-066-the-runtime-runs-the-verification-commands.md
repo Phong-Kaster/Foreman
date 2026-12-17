@@ -81,3 +81,9 @@ Gradle tasks ran twice. A row may now name several.
   committed and its changes show in the diff, but no script judges whether a command proves what it is named for.
 - **Not solved:** a criterion can avoid the gate by naming no command. If a run ends `DONE` on such a criterion
   and the command turns out red, the rejected option above becomes the rule.
+- **Corrected 2026-12-17: the Runtime waited for the Gradle daemon, not for the commands.** It read the script's output
+  through a pipe, and a daemon started by a listed command inherits that pipe and keeps it open while it idles, three
+  hours by default. On the Proving Ground (`loop/followup-limit-b`) lint ended at 15:33:32 and the Runtime stood still
+  until the daemon was stopped by hand at 15:39:18; it went on within seconds. It shows only when a command
+  starts the daemon: with one already up there is nothing to inherit. The output now goes to a file and the Runtime
+  waits for the script's own process. With a fresh daemon left running, the check returned in 10 seconds.
