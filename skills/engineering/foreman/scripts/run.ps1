@@ -470,6 +470,7 @@ function Compile-PermissionSettings {
     # Of raw adb the engine runs only `devices` and `shell input`, and of Android CLI everything but
     # the three machine-wide groups above, in both Run Modes (ADR-048). Only a regex can say that.
     $androidGuard = (Join-Path $LoopDir "bin\foreman-android-guard.ps1") -replace '\\', '/'
+    $gradleGuard = (Join-Path $LoopDir "bin\foreman-gradle-guard.ps1") -replace '\\', '/'
     # A Worker does not hand in lines that break a learned rule: when it stops, the learned checks run on
     # the files it wrote, and a violation sends it back to fix them, at most three times (ADR-055). The
     # music run, 2026-11-16: 1 task in 5 right first time, the retries for rules its Briefs carried.
@@ -496,7 +497,8 @@ function Compile-PermissionSettings {
                     matcher = "Bash"
                     hooks   = @(
                         @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$subagentShell`"" },
-                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$androidGuard`"" }
+                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$androidGuard`"" },
+                        @{ type = "command"; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$gradleGuard`"" }
                     )
                 }
             )

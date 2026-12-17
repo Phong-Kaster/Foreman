@@ -1881,6 +1881,274 @@ Describe "Gradle stop wrapper (ADR-063)" {
     Remove-Item $FakeDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+Describe "Gradle run guard (ADR-067)" {
+
+    $GuardBin = Join-Path $RepoRootDir ".harness/loop/bin"
+    $FakeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-fakejava-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Path $FakeDir -Force | Out-Null
+    $FakeJava = Join-Path $FakeDir "java.exe"
+    Copy-Item (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") $FakeJava
+
+    function New-GuardedRepo {
+        $repo = (Get-Item (New-TestRepo)).FullName
+        New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/bin") -Force | Out-Null
+        Copy-Item (Join-Path $GuardBin "*.ps1") (Join-Path $repo ".harness/loop/bin")
+        return $repo
+    }
+    function Get-ClaimPath([string]$repo) {
+        $name = $repo.ToLowerInvariant() -replace '[^a-z0-9]', '-'
+        return Join-Path ([System.IO.Path]::GetTempPath()) ("foreman-gradle-" + $name.Substring([Math]::Max(0, $name.Length - 100)) + ".claim")
+    }
+    function Remove-GuardedRepo([string]$repo, [object[]]$fakes) {
+        $fakes | Where-Object { $_ } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+        Remove-Item (Get-ClaimPath $repo) -Force -ErrorAction SilentlyContinue
+        Remove-TestRepo -TestRepo $repo
+    }
+    function Start-FakeGradle([string]$marker) {
+        $p = Start-Process -FilePath $FakeJava -ArgumentList @('-NoProfile', '-Command', "`"Start-Sleep 180 # $marker`"") -PassThru -WindowStyle Hidden
+        for ($i = 0; $i -lt 40 -and -not (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)").CommandLine; $i++) { Start-Sleep -Milliseconds 100 }
+        return $p
+    }
+    function Start-FakeClient([string]$repo, [string]$tasks = ":core:testDebugUnitTest") {
+        return Start-FakeGradle ("-Xmx64m -jar " + ($repo -replace '\\', '/') + "/gradle/wrapper/gradle-wrapper.jar $tasks")
+    }
+    function New-HookInput([string]$repo, [string]$command, [string]$agent = "") {
+        $hook = @{ hook_event_name = "PreToolUse"; tool_name = "Bash"; tool_input = @{ command = $command }; cwd = $repo }
+        if ($agent) { $hook.agent_type = $agent }
+        return ($hook | ConvertTo-Json -Depth 4 -Compress)
+    }
+    function Invoke-GradleGuard([string]$repo, [string]$command, [string]$agent = "", [switch]$KeepClaim) {
+        $ErrorActionPreference = 'Continue'
+        if (-not $KeepClaim) { Remove-Item (Get-ClaimPath $repo) -Force -ErrorAction SilentlyContinue }
+        $errFile = [System.IO.Path]::GetTempFileName()
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        try {
+            $null = (New-HookInput $repo $command $agent) | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-gradle-guard.ps1") 2> $errFile
+            return [pscustomobject]@{ Exit = $LASTEXITCODE; Err = ((Get-Content $errFile -Raw) -replace '\s+', ' '); Seconds = $watch.Elapsed.TotalSeconds }
+        } finally { Remove-Item $errFile -Force -ErrorAction SilentlyContinue }
+    }
+    function Start-GradleGuard([string]$repo, [string]$command) {
+        $in = Join-Path $FakeDir ([guid]::NewGuid().ToString("N") + ".json")
+        [System.IO.File]::WriteAllText($in, (New-HookInput $repo $command))
+        $p = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $repo ".harness/loop/bin/foreman-gradle-guard.ps1")) -RedirectStandardInput $in -RedirectStandardError "$in.err" -PassThru -WindowStyle Hidden
+        $null = $p.Handle
+        return $p
+    }
+
+    It "refuses the relaunch of Photo-Edit-Toolbox P6: a script started again after its detached first start was reported completed" {
+        $repo = New-GuardedRepo
+        $unix = $repo -replace '\\', '/'
+        $script = "foreman-time-" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".sh"
+        $client = $null
+        $body = @('#!/bin/bash', '# usage: time.sh label', "cd $unix", 'L=$1', 'S=$(date +%s)',
+            'timeout 1500 ./gradlew :core:cleanTestDebugUnitTest :sample:cleanTestDebugUnitTest :core:testDebugUnitTest :sample:testDebugUnitTest --no-build-cache > .harness/run/evidence/$L.txt 2>&1',
+            'echo "exit=$? seconds=$(( $(date +%s)-S ))" >> .harness/run/evidence/$L.txt') -join "`n"
+        $first = "cd $unix && mkdir -p .harness/run/evidence && cat > /tmp/$script <<'E'`n$body`nE`nchmod +x /tmp/$script; (/tmp/$script t001-before-1; /tmp/$script t001-before-2) > /dev/null 2>&1 &`necho started"
+        $second = "/tmp/$script t001-before-1; /tmp/$script t001-before-2; tail -3 $unix/.harness/run/evidence/t001-before-*.txt"
+        try {
+            (Invoke-GradleGuard $repo $first).Exit | Should Be 0
+            (Test-Path (Get-ClaimPath $repo)) | Should Be $true
+            [System.IO.File]::WriteAllText((Join-Path ([System.IO.Path]::GetTempPath()) $script), $body)
+            $client = Start-FakeClient $repo ":core:cleanTestDebugUnitTest :core:testDebugUnitTest --no-build-cache"
+
+            $r = Invoke-GradleGuard $repo $second
+            $r.Exit | Should Be 2
+            $r.Err | Should Match "PID $($client.Id) "
+            $r.Err | Should Match 'started \d\d:\d\d:\d\d, \d+ min \d\d s ago'
+            $r.Err | Should Match ':core:cleanTestDebugUnitTest :core:testDebugUnitTest --no-build-cache'
+            $r.Err | Should Match 'Wait for that run to end'
+            $r.Err | Should Match 'foreman-stop-gradle\.ps1'
+
+            Stop-Process -Id $client.Id -Force; $client.WaitForExit()
+            (Invoke-GradleGuard $repo $second).Exit | Should Be 0
+        } finally {
+            Remove-Item (Join-Path ([System.IO.Path]::GetTempPath()) $script) -Force -ErrorAction SilentlyContinue
+            Remove-GuardedRepo $repo @($client)
+        }
+    }
+
+    It "lets one of two starts in the same moment through, and refuses the other once the first one's client appears" {
+        $repo = New-GuardedRepo
+        $client = $null; $hooks = @()
+        try {
+            $hooks = @((Start-GradleGuard $repo './gradlew :core:testDebugUnitTest'), (Start-GradleGuard $repo './gradlew :sample:testDebugUnitTest'))
+            for ($i = 0; $i -lt 100 -and @($hooks | Where-Object { $_.HasExited }).Count -eq 0; $i++) { Start-Sleep -Milliseconds 100 }
+            $done = @($hooks | Where-Object { $_.HasExited })
+            $done.Count | Should Be 1
+            $done[0].ExitCode | Should Be 0
+            $waiting = @($hooks | Where-Object { $_.Id -ne $done[0].Id })[0]
+            $waiting.WaitForExit(2500) | Should Be $false
+            $client = Start-FakeClient $repo
+            $waiting.WaitForExit(20000) | Should Be $true
+            $waiting.ExitCode | Should Be 2
+        } finally { Remove-GuardedRepo $repo (@($client) + $hooks) }
+    }
+
+    It "never refuses for a claim alone: a fresh one costs a bounded wait, a stale, future or unreadable one costs nothing" {
+        $repo = New-GuardedRepo
+        try {
+            $claim = Get-ClaimPath $repo
+            Set-Content -Path $claim -Value ([DateTime]::UtcNow.AddSeconds(2).Ticks) -NoNewline -Encoding ascii
+            Start-Sleep -Seconds 2
+            $fresh = Invoke-GradleGuard $repo './gradlew help' -KeepClaim
+            $fresh.Exit | Should Be 0
+            ($fresh.Seconds -gt 5) | Should Be $true
+            ($fresh.Seconds -lt 20) | Should Be $true
+            foreach ($content in @("$([DateTime]::UtcNow.AddMinutes(-5).Ticks)", "$([DateTime]::UtcNow.AddHours(3).Ticks)", "not a number", "")) {
+                Set-Content -Path $claim -Value $content -NoNewline -Encoding ascii
+                $r = Invoke-GradleGuard $repo './gradlew help' -KeepClaim
+                $r.Exit | Should Be 0
+                ($r.Seconds -lt 5) | Should Be $true
+            }
+        } finally { Remove-GuardedRepo $repo @() }
+    }
+
+    It "reads a Gradle start behind cd, assignments, wrappers, shells, groups, loops and Foreman's own wrapper" {
+        $repo = New-GuardedRepo
+        $client = $null
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $repo "core") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo "check.sh") -Value "# don't run twice`ncd core`n../gradlew test"
+            $client = Start-FakeClient $repo
+            foreach ($c in @(
+                './gradlew test', 'gradlew.bat test', 'gradle test', 'cd core && ../gradlew :core:test 2>&1 | tail -20',
+                'HOST_RENDER=all ./gradlew test > a.txt 2>&1', 'timeout 1500 ./gradlew test', 'time ./gradlew test', 'nohup ./gradlew test > /dev/null 2>&1 &',
+                'bash -c "./gradlew test" > a.txt 2>&1', 'sh ./gradlew test', 'cmd //c "gradlew.bat test"', 'powershell -NoProfile -Command "./gradlew test"',
+                '(./gradlew test > a.txt 2>&1; echo done >> a.txt) &', '{ ./gradlew test; echo $?; } > a.txt 2>&1',
+                'for p in a b; do ./gradlew $p; done', 'if ! ./gradlew test; then echo red; fi', 'run() { ./gradlew $1; }; run test',
+                'out=$(./gradlew test 2>&1)', 'bash check.sh', './check.sh', 'source ./check.sh',
+                'powershell -NoProfile -File .harness/loop/bin/foreman-record-baselines.ps1 -Module app',
+                "git status`n./gradlew \`n  test")) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 2"
+            }
+        } finally { Remove-GuardedRepo $repo @($client) }
+    }
+
+    It "never refuses text that only names gradlew, nor a call that builds nothing" {
+        $repo = New-GuardedRepo
+        $client = $null
+        try {
+            $client = Start-FakeClient $repo
+            foreach ($c in @(
+                'grep -rn "./gradlew test" docs', 'echo "./gradlew a & ./gradlew b"', 'ls -la ./gradlew; cat gradlew | head', 'chmod +x gradlew',
+                './gradlew --version', './gradlew --status | grep BUSY', './gradlew help --help', 'which gradle', 'git log --oneline # ./gradlew test',
+                'echo x; # then run; ./gradlew test',
+                'git commit -m "loop(T-1): run ./gradlew test; ./gradlew lint"',
+                "git commit -F - <<'EOF'`nloop(T-1): x`n`n./gradlew :core:testDebugUnitTest`nEOF",
+                "git commit -m `"`$(cat <<'EOF'`nloop(T-1): don't say `"x`" (ADR-1)`n./gradlew test`nrun ``./gradlew a`` & ``./gradlew b```nEOF`n)`"",
+                "cat > run.sh <<'EOF'`n./gradlew test`nEOF",
+                'bash -n run.sh', 'powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1',
+                'grep -c "BUILD SUCCESSFUL" .harness/run/evidence/gradle.txt')) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+        } finally { Remove-GuardedRepo $repo @($client) }
+    }
+
+    It "refuses one command that starts two Gradle runs at once, and allows the same runs one after the other" {
+        $repo = New-GuardedRepo
+        try {
+            foreach ($c in @(
+                './gradlew a & ./gradlew b', './gradlew a > a.txt 2>&1 & ./gradlew b > b.txt 2>&1 & wait',
+                '(./gradlew a; echo a) & sleep 5; ./gradlew b', 'for t in a b; do ./gradlew $t & done; wait', 'bash -c "./gradlew a & ./gradlew b"',
+                'run() { ./gradlew $1; }; run a & run b', 'cd core && ../gradlew a & ./gradlew b')) {
+                $r = Invoke-GradleGuard $repo $c
+                "$c -> $($r.Exit)" | Should Be "$c -> 2"
+                $r.Err | Should Match 'one after the other'
+            }
+            foreach ($c in @(
+                './gradlew a && ./gradlew b', './gradlew a; ./gradlew b', './gradlew a 2>&1 | tail -5; ./gradlew b &> b.txt', "./gradlew a`n./gradlew b",
+                './gradlew a & wait; ./gradlew b', 'for t in a b; do ./gradlew $t; done', '(./gradlew a; ./gradlew b) > x.txt 2>&1 &', './gradlew a & tail -f a.txt')) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+        } finally { Remove-GuardedRepo $repo @() }
+    }
+
+    It "ignores another project's client, a sibling worktree's whose path starts the same, and a command that builds elsewhere" {
+        $repo = New-GuardedRepo
+        $fakes = @()
+        try {
+            $fakes = @((Start-FakeClient "$repo-wt"), (Start-FakeClient "D:\Other\App"), (Start-FakeGradle "-Dorg.gradle.internal.worker.tmpdir=$repo-wt\core\build\tmp\test\work"))
+            (Invoke-GradleGuard $repo './gradlew test').Exit | Should Be 0
+            $fakes += Start-FakeClient $repo
+            (Invoke-GradleGuard $repo './gradlew test').Exit | Should Be 2
+            $wt = "$repo-wt" -replace '\\', '/'
+            foreach ($c in @("cd $wt && ./gradlew test", "$wt/gradlew test", "./gradlew -p $wt test")) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+        } finally { Remove-GuardedRepo $repo $fakes }
+    }
+
+    It "counts a test worker with no client, and the client gradlew.bat starts with a doubled separator, which the stop wrapper now ends too" {
+        $repo = New-GuardedRepo
+        $fakes = @()
+        try {
+            $worker = Start-FakeGradle "-Dorg.gradle.internal.worker.tmpdir=$repo\core\build\tmp\testDebugUnitTest\work"
+            $fakes = @($worker)
+            $r = Invoke-GradleGuard $repo './gradlew test'
+            $r.Exit | Should Be 2
+            $r.Err | Should Match 'Gradle worker in '
+            Stop-Process -Id $worker.Id -Force; $worker.WaitForExit()
+
+            $client = Start-FakeGradle "-jar $repo\\gradle\wrapper\gradle-wrapper.jar :app:compileDebugUnitTestKotlin"
+            $fakes += $client
+            $r = Invoke-GradleGuard $repo './gradlew test'
+            $r.Exit | Should Be 2
+            $r.Err | Should Match ([regex]::Escape("(Gradle client of $repo)"))
+            Push-Location $repo
+            try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-stop-gradle.ps1") | Out-Null } finally { Pop-Location }
+            [bool](Get-Process -Id $client.Id -ErrorAction SilentlyContinue) | Should Be $false
+        } finally { Remove-GuardedRepo $repo $fakes }
+    }
+
+    It "lets through a command that first stops the old run or waits for it, a subagent's compile check, and a call it cannot read" {
+        $repo = New-GuardedRepo
+        $client = $null
+        try {
+            $client = Start-FakeClient $repo
+            foreach ($c in @(
+                'powershell -NoProfile -File .harness/loop/bin/foreman-stop-gradle.ps1; ./gradlew test',
+                'until grep -q "seconds=" a.txt; do sleep 10; done; ./gradlew test')) {
+                "$c -> $((Invoke-GradleGuard $repo $c).Exit)" | Should Be "$c -> 0"
+            }
+            (Invoke-GradleGuard $repo './gradlew test; until grep -q x a.txt; do sleep 1; done').Exit | Should Be 2
+            (Invoke-GradleGuard $repo 'powershell -NoProfile -File .harness/loop/bin/foreman-compile.ps1 -Module app' 'loop-worker').Exit | Should Be 0
+            $null = 'not json ./gradlew test' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-gradle-guard.ps1") 2>$null
+            $LASTEXITCODE | Should Be 0
+        } finally { Remove-GuardedRepo $repo @($client) }
+    }
+
+    It "is wired on Bash in both Run Modes, after the subagent shell guard" {
+        foreach ($mode in @("Collaborative", "Autonomous")) {
+            $repo = New-TestRepo
+            try {
+                $argLog = Join-Path $repo "args.txt"
+                $env:FAKE_CLAUDE_ARGLOG = $argLog
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/loop/capabilities") -Force | Out-Null
+                Copy-Item (Join-Path $RepoRootDir ".harness/loop/capabilities/baseline.json") (Join-Path $repo ".harness/loop/capabilities/baseline.json")
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2", "-Mode", $mode) | Out-Null
+                $settingsPath = ((Get-Content $argLog -Raw) -split '--settings\s+')[1].Split(' ')[0].Trim()
+                $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                $commands = @($settings.hooks.PreToolUse | Where-Object { $_.matcher -eq "Bash" } | ForEach-Object { $_.hooks } | ForEach-Object { $_.command })
+                @($commands | Where-Object { $_ -match 'bin/foreman-gradle-guard\.ps1' }).Count | Should Be 1
+                $commands[0] | Should Match 'foreman-subagent-shell\.ps1'
+            } finally { Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue; Remove-TestRepo -TestRepo $repo }
+        }
+    }
+
+    It "leaves the Android guard refusing when the file both guards read commands with is missing" {
+        $repo = New-GuardedRepo
+        try {
+            Remove-Item (Join-Path $repo ".harness/loop/bin/bash-common.ps1")
+            $null = (New-HookInput $repo 'adb reboot') | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ".harness/loop/bin/foreman-android-guard.ps1") 2>$null
+            $LASTEXITCODE | Should Be 2
+            (Invoke-GradleGuard $repo './gradlew test').Exit | Should Be 0
+        } finally { Remove-GuardedRepo $repo @() }
+    }
+
+    Remove-Item $FakeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Describe "run.ps1 in Autonomous mode (ADR-027)" {
 
     function Get-CompiledSettings([string]$argLog) {
@@ -3938,6 +4206,25 @@ Describe "A Worker can compile its own work, and run nothing else (ADR-044)" {
             $res.Out | Should Match ":app:compileDebugUnitTestKotlin"
             $res.Out | Should Not Match "testDebugUnitTest "
             $res.Out | Should Match "compile check passed"
+        } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "compiles one at a time when three Workers compile at once (ADR-067)" {
+        $r = New-CompileRepo 0 @()
+        try {
+            Set-Content -Path (Join-Path $r "gradlew.bat") -Encoding ascii -Value @(
+                '@echo off', 'mkdir "%~dp0busy" 2>nul || (echo e: two compiles at once & exit /b 1)',
+                'ping -n 3 127.0.0.1 >nul', 'rmdir "%~dp0busy"', 'echo BUILD SUCCESSFUL in 2s', 'exit /b 0')
+            $bin = Join-Path $r ".harness/loop/bin"
+            New-Item -ItemType Directory -Path $bin -Force | Out-Null
+            Copy-Item $Compile $bin
+            $runs = @(1..3 | ForEach-Object {
+                $p = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $bin "foreman-compile.ps1"), '-Module', 'app') -RedirectStandardOutput (Join-Path $r "$_.txt") -PassThru -WindowStyle Hidden
+                $null = $p.Handle
+                $p
+            })
+            $runs | ForEach-Object { $_.WaitForExit() }
+            ($runs | ForEach-Object { $_.ExitCode }) -join ',' | Should Be '0,0,0'
         } finally { Remove-Item $r -Recurse -Force -ErrorAction SilentlyContinue }
     }
 

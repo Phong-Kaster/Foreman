@@ -68,6 +68,9 @@ by the hook, its compile command ran, and the Worker reported the refusal rather
 - Workers of one Phase may compile at the same time. Gradle serialises builds of one project by its own
   lock, so they wait for each other rather than conflict, and a Worker may see an error from a file
   another Worker is mid-way through. The Brief tells it to leave that file alone.
+  **Revised in part, 2026-12-17:** Gradle's lock does not keep them apart. Three compiles at once failed
+  in 4 of 8 measured rounds, so the wrapper now lets one compile run at a time
+  ([ADR-067](./ADR-067-the-engine-never-starts-a-second-gradle-run-of-a-repository-while-one-is-going.md)).
 - The Worker now holds a shell, narrowed to one command by a hook. The safety of the whole arrangement
   is that hook; it is covered by Pester for refusals, chaining and argument injection, and was checked
   once against the real CLI.
