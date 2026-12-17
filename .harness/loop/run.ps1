@@ -654,12 +654,17 @@ function Invoke-VerifyCommands([string]$settings, [string]$ledgerRef = "") {
     if ($ledgerRef) { $arguments += @("-LedgerRef", $ledgerRef, "-LogDir", ($script:CommandResults -replace '\.json$', '-logs')) }
     Write-RunLog "verification commands: checking what must run at HEAD"
     $out = ""
+    $said = $script:CommandResults -replace '\.json$', '.out'
     try {
-        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-        $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script @arguments 2>&1 | Out-String).Trim()
-        $code = $LASTEXITCODE
-        $ErrorActionPreference = $old
+        $line = (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script) + $arguments | ForEach-Object { "`"$_`"" }) -join " "
+        $proc = Start-Process powershell.exe -ArgumentList $line -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput $said -RedirectStandardError "$said.err"
+        $proc.Handle | Out-Null
+        $proc.WaitForExit()
+        $code = $proc.ExitCode
+        $out = (@($said, "$said.err") | ForEach-Object { Get-Content $_ -Raw } | Out-String).Trim()
     } catch { $code = 1; $out = "$_" }
+    Remove-Item $said, "$said.err" -ErrorAction SilentlyContinue
     if ($code -ne 0) {
         Remove-Item $script:CommandResults -ErrorAction SilentlyContinue
         $out = "verification commands: the script failed: $out"

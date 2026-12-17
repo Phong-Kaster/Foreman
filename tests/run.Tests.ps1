@@ -5760,6 +5760,46 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
         }
     }
 
+    It "does not wait for a process a command left running, as Gradle leaves its daemon" {
+        $repo = New-ScopeRepo
+        $left = Join-Path $repo "left.pid"
+        try {
+            Set-Commands $repo @{ name = "unit"; command = "powershell -NoProfile -File leave.ps1" } | Out-Null
+            Write-F $repo "leave.ps1" @'
+$psi = New-Object System.Diagnostics.ProcessStartInfo "powershell.exe", "-NoProfile -Command Start-Sleep 60"
+$psi.UseShellExecute = $false
+$psi.CreateNoWindow = $true
+[System.IO.File]::WriteAllText("left.pid", "$([System.Diagnostics.Process]::Start($psi).Id)")
+'@
+            $errors = $null; $tokens = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $RepoRootDir ".harness/loop/run.ps1"), [ref]$tokens, [ref]$errors)
+            $source = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "Invoke-VerifyCommands" }, $true).Extent.Text
+            $harness = Join-Path $repo "call.ps1"
+            Write-F $repo "call.ps1" @"
+function Write-RunLog([string]`$m) { Write-Output "LOG `$m" }
+`$LoopDir = '$(Join-Path $RepoRootDir ".harness/loop")'
+`$RepoRoot = '$repo'
+`$RunDir = '$(Join-Path $repo ".harness/run")'
+`$script:CommandResults = Join-Path `$env:TEMP ("loop-verify-commands-" + [Guid]::NewGuid().ToString("N") + ".json")
+$source
+`$watch = [System.Diagnostics.Stopwatch]::StartNew()
+Invoke-VerifyCommands ""
+Write-Output "SECONDS `$([int]`$watch.Elapsed.TotalSeconds)"
+"@
+            $out = Join-Path $repo "call.out"
+            $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$harness`"" -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardOutput $out
+            $p.Handle | Out-Null
+            $p.WaitForExit(90000) | Should Be $true
+            $text = Get-Content $out -Raw
+            $text | Should Match "verification commands: 1 run, 0 reused, 1 PASS"
+            [int]([regex]::Match($text, 'SECONDS (\d+)').Groups[1].Value) | Should BeLessThan 40
+            Get-Process -Id ([int](Get-Content $left)) -ErrorAction SilentlyContinue | Should Not Be $null
+        } finally {
+            if (Test-Path $left) { Stop-Process -Id ([int](Get-Content $left)) -Force -ErrorAction SilentlyContinue }
+            Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     It "lets the Verifier's own -Final pass on a command the Runtime has yet to run, and the gate not" {
         $repo = New-ScopeRepo
         try {
