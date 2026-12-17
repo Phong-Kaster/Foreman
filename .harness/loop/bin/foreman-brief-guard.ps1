@@ -54,10 +54,19 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } c
 if (@("Agent", "Task") -notcontains "$($hook.tool_name)") { exit 0 }
 if ("$($hook.tool_input.subagent_type)" -ne "loop-worker") { exit 0 }
 
+function Exit-Dispatch([bool]$rewritten) {
+    $given = $hook.tool_input
+    if (-not $rewritten -and $null -ne $given.run_in_background -and $given.run_in_background -eq $false) { exit 0 }
+    $given | Add-Member -NotePropertyName run_in_background -NotePropertyValue $false -Force
+    [Console]::Out.WriteLine((@{ hookSpecificOutput = @{ hookEventName = "PreToolUse"; updatedInput = $given } } | ConvertTo-Json -Depth 8 -Compress))
+    exit 0
+}
+trap { Exit-Dispatch $false }
+
 # The repository is the one this script lives in (.harness/loop/bin/), as for foreman-compile.ps1.
 $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
 $port = Join-Path $repoRoot ".harness/org/skills/dream/scripts/knowledge.py"
-if (-not (Test-Path -LiteralPath $port -PathType Leaf)) { exit 0 }
+if (-not (Test-Path -LiteralPath $port -PathType Leaf)) { Exit-Dispatch $false }
 
 function Format-Folded([string]$text) { return ($text -replace '\s+', ' ').Trim() }
 
@@ -259,7 +268,7 @@ if ($missing.Count -gt 0) {
     exit 2
 }
 
-if ($addConstraints.Count + $addProofs.Count -eq 0 -and $newBrief -ceq $brief) { exit 0 }
+if ($addConstraints.Count + $addProofs.Count -eq 0 -and $newBrief -ceq $brief) { Exit-Dispatch $false }
 
 # Complete the Brief and let the dispatch go ahead. No permission decision is returned, so the call still
 # passes every permission rule as before (the read guard rewrites a Grep the same way, ADR-040).
@@ -274,5 +283,4 @@ if ($addProofs.Count -gt 0) {
     $added += $addProofs
 }
 $hook.tool_input.prompt = if ($added.Count -gt 0) { $newBrief.TrimEnd() + "`n" + ($added -join "`n") + "`n" } else { $newBrief }
-[Console]::Out.WriteLine((@{ hookSpecificOutput = @{ hookEventName = "PreToolUse"; updatedInput = $hook.tool_input } } | ConvertTo-Json -Depth 8 -Compress))
-exit 0
+Exit-Dispatch $true

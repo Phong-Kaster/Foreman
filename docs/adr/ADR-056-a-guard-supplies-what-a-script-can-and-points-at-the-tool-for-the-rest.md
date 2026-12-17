@@ -112,6 +112,14 @@ without a search first. A file with nothing to outline gets the refusal as befor
   (2026-12-04, 19 dispatches): Brief 0.05, shell 0.05, read 0.42, with one repeat read refusal on a file ADR-040
   denies (item 114). The Brief and shell guards stay down; the read guard does not, because Reviewers still read
   whole phase diffs.
+- **Corrected 2026-12-17: one hook rewrites a Worker's dispatch, not two.** When two hooks return `updatedInput` for one
+  call, Claude Code keeps the one that finishes last and drops the other whole (measured on 2.1.351 with two
+  hooks of set delays). The foreground hook and this guard both rewrote a Worker's dispatch, so it lost either its
+  foreground flag or the Constraints, Proofs and recalled knowledge this guard had added. On the Proving Ground all
+  three first Workers ran in the background. Now the foreground hook leaves `loop-worker` alone and this guard writes
+  both changes: a real dispatch went from background in 2 of 2 tries to foreground in 3 of 3, with the added sections
+  in the Worker's prompt. How many earlier Workers lost their additions is not known. A third hook that rewrites the
+  same call would bring the fault back; no test forbids one.
 - **Not solved:** the other guard findings of the same file stay open — the Android guard's missing logcat,
   meminfo and wait forms (items 43, 56, 66), and the 30-minute test guard ending a legitimate 35–50-minute
   render (item 68).

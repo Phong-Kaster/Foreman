@@ -3784,7 +3784,7 @@ Describe "Every subagent runs in the foreground, so the Iteration never polls fo
 
     It "turns a background or unspecified Agent call into a foreground one, and keeps the rest of its input" {
         foreach ($call in @(
-                '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","subagent_type":"loop-worker","model":"sonnet"}}',
+                '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","subagent_type":"loop-reviewer","model":"sonnet"}}',
                 '{"tool_name":"Agent","tool_input":{"description":"d","prompt":"p","run_in_background":true}}',
                 '{"tool_name":"Task","tool_input":{"description":"d","prompt":"p"}}')) {
             $out = (Invoke-Hook $call) | ConvertFrom-Json
@@ -3794,6 +3794,10 @@ Describe "Every subagent runs in the foreground, so the Iteration never polls fo
             # No permission decision: every permission rule still applies to the call.
             $out.hookSpecificOutput.permissionDecision | Should BeNullOrEmpty
         }
+    }
+
+    It "leaves a Worker's dispatch to the Brief guard, so one hook alone rewrites it" {
+        Invoke-Hook '{"tool_name":"Agent","tool_input":{"prompt":"p","subagent_type":"loop-worker"}}' | Should BeNullOrEmpty
     }
 
     It "leaves a foreground Agent call and every other tool alone" {
@@ -4736,9 +4740,10 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
         return $r
     }
 
-    function Invoke-BriefGuard([string]$repo, [string]$shim, [string]$agent, [string]$prompt, [string]$tool = "Agent") {
+    function Invoke-BriefGuard([string]$repo, [string]$shim, [string]$agent, [string]$prompt, [string]$tool = "Agent", [switch]$Unspecified) {
         $hook = @{ hook_event_name = "PreToolUse"; tool_name = $tool; cwd = $repo
                    tool_input = @{ description = "T-002"; prompt = $prompt; subagent_type = $agent } }
+        if (-not $Unspecified) { $hook.tool_input.run_in_background = $false }
         # The hook input goes in as UTF-8 bytes and stderr comes back raw, as Claude Code sends and reads
         # them: a PowerShell pipe would re-encode the dashes and wrap stderr at the console's width.
         $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -4817,6 +4822,24 @@ Describe "A Worker is dispatched only with a complete Brief, and its compile ste
             # The completed Brief passes the guard as it stands.
             (Invoke-BriefGuard $repo $shim "loop-worker" $prompt).Out.Trim() | Should BeNullOrEmpty
         } finally { Remove-Item $repo, $shim -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "keeps a Worker in the foreground in the same rewrite, since Claude Code keeps one hook's rewrite of a call" {
+        $shim = New-PythonShim; $repo = New-PortRepo -WithPort -WithDod; $bare = New-PortRepo -WithDod
+        try {
+            foreach ($case in @(@($repo, (New-Brief), $false), @($repo, (New-Brief -NoSecondConstraint), $true), @($bare, "Write the calculator. DoD 3.", $false))) {
+                $r = Invoke-BriefGuard $case[0] $shim "loop-worker" $case[1] -Unspecified
+                $r.Exit | Should Be 0
+                $given = ($r.Out | ConvertFrom-Json).hookSpecificOutput.updatedInput
+                $given.run_in_background | Should Be $false
+                $given.description | Should Be "T-002"
+                ($given.prompt -cne $case[1]) | Should Be $case[2]
+            }
+            $refused = Invoke-BriefGuard $repo $shim "loop-worker" (New-Brief -NoRecalled) -Unspecified
+            $refused.Exit | Should Be 2
+            "$($refused.Out)".Trim() | Should BeNullOrEmpty
+            "$((Invoke-BriefGuard $repo $shim "loop-reviewer" "Review it." -Unspecified).Out)".Trim() | Should BeNullOrEmpty
+        } finally { Remove-Item $repo, $bare, $shim -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It "refuses a Brief with no Recalled knowledge section, or an empty one" {
