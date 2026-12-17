@@ -50,6 +50,18 @@ function Read-RepoText([string]$path) {
     return (Get-Content $path -Raw -Encoding UTF8)
 }
 
+function Get-AbandonedTasks {
+    $dir = ".harness/run/TASKS"
+    if ($LedgerRef) { $paths = @((Invoke-Git @("ls-tree", "--name-only", $LedgerRef, "$dir/")).Out) }
+    else { $paths = @(Get-ChildItem $dir -Filter "T-*.md" -File -ErrorAction SilentlyContinue | ForEach-Object { "$dir/$($_.Name)" }) }
+    foreach ($path in $paths) {
+        if ("$path" -notmatch '/(T-\d+[a-z]?)\b[^/]*\.md$') { continue }
+        $id = $Matches[1]
+        $text = [Regex]::Replace("$(Read-RepoText $path)", '(?s)<!--.*?-->', '')
+        if ($text -match '(?im)^[ \t*-]*Status:?\**:?[ \t`*]*(abandoned|unreachable)\b') { "task $id is $($Matches[1].ToLowerInvariant())" }
+    }
+}
+
 function Convert-GlobToRegex([string]$glob) {
     $g = [Regex]::Escape(($glob -replace '\\', '/'))
     $g = $g -replace '\\\*\\\*/', '(?:.*/)?' -replace '\\\*\\\*', '.*' -replace '\\\*', '[^/]*' -replace '\\\?', '[^/]'
@@ -405,6 +417,7 @@ if ($Final) {
             if ($problem) { [void]$blockers.Add("criterion ${id}: command ${name}: $problem") }
         }
     }
+    foreach ($task in @(Get-AbandonedTasks)) { [void]$blockers.Add($task) }
     foreach ($l in $lint) { [void]$blockers.Add("criterion $($l.id): $($l.doc) line $($l.line) cites $($l.refs -join ', '), which resolves to no file") }
     $blockers = @($blockers | Select-Object -Unique)
     $unseen = @($dod.Keys | Where-Object { $rows.ContainsKey($_) -and "$($rows[$_].proof_kind)" -eq "command" -and -not $rows[$_].command })

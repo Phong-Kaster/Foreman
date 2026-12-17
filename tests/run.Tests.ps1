@@ -591,6 +591,176 @@ Describe "run.ps1 tells the engine when the Iteration ends (ADR-059)" {
     }
 }
 
+Describe "A chain of follow-ups gets three tries, like a task (ADR-068)" {
+
+    $LockHead = [ordered]@{
+        "T-012" = @("# T-012 - Whole body $([char]0x203A) Lock head (core + sample switch)", "complete", "T-001, T-002", "-")
+        "T-025" = @("# T-025 - Lock head follow-up (Phase 14 review)", "complete", "T-012", "T-012")
+        "T-029" = @("# T-029 - Lock head: every caller passes every head, unseen far ear tested (Verifier gap, Phase 16 review MAJORs)", "complete", "T-025, T-027 (shares ``core/CHANGELOG.md``)", "T-025")
+        "T-031" = @("# T-031 - Lock head box: bound unseen head points (Phase 21 review MAJOR, DoD 13)", "pending", "T-030 (shares ``BodyPin.kt`` and ``core/CHANGELOG.md``)", "T-029")
+        "T-032" = @("# T-032 - Lock head box: floor on the reach of an unseen point (Phase 23 review MAJOR, DoD 13)", "pending", "T-031", "T-031")
+    }
+
+    function New-Task([string]$title, [string]$status, [string]$dependsOn, [string]$followUpOf) {
+        return (@($title, "", "- **Status:** $status", "- **Depends on:** $dependsOn", "- **Follow-up of:** $followUpOf",
+            "- **Blocked by decision:** none", "- **Attempts:** 0 / 3", "", "## Description", "", "Fix it.", "") -join "`r`n")
+    }
+
+    function Invoke-WithTasks($tasks) {
+        $repo = New-TestRepo
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+            Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **DONE-candidate:** no"
+            if ($null -ne $tasks) {
+                $dir = Join-Path $repo ".harness/run/TASKS"
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+                foreach ($id in $tasks.Keys) {
+                    $t = $tasks[$id]
+                    $text = if ($t -is [array]) { New-Task $t[0] $t[1] $t[2] $t[3] } else { $t }
+                    [System.IO.File]::WriteAllText((Join-Path $dir "$id.md"), $text)
+                }
+            }
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            $exit = Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2")
+            $log = Get-Content (Join-Path $env:TEMP ("loop-run-" + (Split-Path $repo -Leaf) + ".log"))
+            return @{ Exit = $exit; Prompt = (Get-Content $argLog -Raw); Log = @($log | Where-Object { $_ -match 'Follow-up limit' }) }
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    function Assert-NoNotice($run) {
+        $run.Exit | Should Be 0
+        $run.Prompt | Should Match 'This Iteration started at'
+        $run.Prompt | Should Not Match 'Follow-up limit'
+        $run.Log.Count | Should Be 0
+    }
+
+    It "names T-031, the third round of the Lock head chain, as the Verifier of P5 left it on 2026-12-01 19:23" {
+        $tasks = [ordered]@{}
+        foreach ($id in @("T-012", "T-025", "T-029", "T-031")) { $tasks[$id] = $LockHead[$id] }
+        $run = Invoke-WithTasks $tasks
+        $run.Exit | Should Be 0
+        $run.Prompt | Should Match '\(local time, \d+ minutes\)\. Follow-up limit: do not run T-031 \(round 3 of the chain T-012, T-025, T-029, T-031\); settle it as ENGINE\.md section 8 says\.'
+        $run.Log.Count | Should Be 1
+        $run.Log[0] | Should Match 'T-031 \(round 3'
+    }
+
+    It "names every task past the limit when all five Lock head tasks exist, and none within it" {
+        $run = Invoke-WithTasks $LockHead
+        $run.Prompt | Should Match 'do not run T-031 \(round 3 of the chain T-012, T-025, T-029, T-031\) or T-032 \(round 4 of the chain T-012, T-025, T-029, T-031, T-032\);'
+        $run.Log.Count | Should Be 1
+    }
+
+    It "says nothing at the second round, T-029" {
+        $tasks = [ordered]@{ "T-012" = $LockHead["T-012"]; "T-025" = $LockHead["T-025"] }
+        $tasks["T-029"] = @($LockHead["T-029"][0], "pending", $LockHead["T-029"][2], "T-025")
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "counts the findings of one review as one round" {
+        $tasks = [ordered]@{ "T-010" = @("# T-010 - Feature", "complete", "-", "-") }
+        foreach ($n in 11..15) { $tasks["T-0$n"] = @("# T-0$n - Finding", "pending", "T-010", "T-010") }
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "counts what a task corrects, not what it waits for: P9's T-024 to T-033" {
+        $tasks = [ordered]@{
+            "T-024" = @("# T-024 - Placement and preview equals Done", "complete-with-gaps (3 attempts used)", "T-008", "-")
+            "T-026" = @("# T-026 - Text preview equals Done", "complete", "T-024", "T-024")
+            "T-027" = @("# T-027 - DoD 15 strength and loupe preview", "complete", "T-024", "T-024")
+            "T-028" = @("# T-028 - Layers sharp in the live preview again", "complete", "T-026, T-027", "T-026, T-027")
+            "T-029" = @("# T-029 - Stickers panel: our own tile art", "complete", "T-028", "T-012, T-013")
+            "T-030" = @("# T-030 - A dragged layer stays under the finger", "complete", "T-029", "T-004")
+            "T-033" = @("# T-033 - Small layers: corner buttons and body drag both work (review of T-030)", "pending", "T-030", "T-030")
+        }
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "says nothing once the chain is finished, however it finished" {
+        $tasks = [ordered]@{}
+        foreach ($id in $LockHead.Keys) { $tasks[$id] = $LockHead[$id] }
+        $tasks["T-031"] = @($LockHead["T-031"][0], "removed (recorded in ISSUES.md)", "-", "T-029")
+        $tasks["T-032"] = @($LockHead["T-032"][0], "abandoned", "-", "T-031")
+        Assert-NoNotice (Invoke-WithTasks $tasks)
+    }
+
+    It "survives a cycle, a task that follows itself and a parent with no file" {
+        Assert-NoNotice (Invoke-WithTasks ([ordered]@{
+            "T-001" = @("# T-001 - a", "pending", "-", "T-002")
+            "T-002" = @("# T-002 - b", "pending", "-", "T-001")
+            "T-003" = @("# T-003 - c", "pending", "-", "T-003")
+            "T-004" = @("# T-004 - d", "pending", "-", "T-999")
+        }))
+    }
+
+    It "reads the field through backticks and extra words, and not through a comment, a dash or a none" {
+        $run = Invoke-WithTasks ([ordered]@{
+            "T-001" = @("# T-001 - a", "complete", "-", "-   <!-- the task it corrects, T-004 -->")
+            "T-002" = @("# T-002 - b", "complete", "-", "``T-001``")
+            "T-003" = @("# T-003 - c", "complete", "-", "task ``T-002`` (Phase 3 review, MAJOR)")
+            "T-004" = @("# T-004 - d", "in progress (attempt 1 failed)", "-", "T-003's fix, filed by the Verifier")
+            "T-005" = @("# T-005 - e", "pending", "-", "- (planned; runs after T-003)")
+            "T-006" = @("# T-006 - f", "pending", "-", "none (was T-003 only to serialise edits)")
+            "T-007" = "# T-007 - g`r`n`r`n- **Status:** pending`r`n- **Depends on:** T-003`r`n`r`n## Description`r`n`r`nReview of T-003.`r`n"
+            "T-008" = "# T-008 - h`r`n`r`n- **Status:** pending`r`n<!--`r`n- **Follow-up of:** T-003`r`n-->`r`n"
+            "T-009" = @("# T-009 - i", "pending", "-", "<!-- the task it corrects, such as T-003 -->")
+        })
+        $run.Exit | Should Be 0
+        $run.Prompt | Should Match 'Follow-up limit: do not run T-004 \(round 3 of the chain T-001, T-002, T-003, T-004\); settle'
+        $run.Log.Count | Should Be 1
+    }
+
+    It "says nothing with no TASKS folder, with an empty one, and before the Bootstrap" {
+        Assert-NoNotice (Invoke-WithTasks $null)
+        Assert-NoNotice (Invoke-WithTasks ([ordered]@{}))
+        $repo = New-TestRepo
+        try {
+            $argLog = Join-Path $repo "args.txt"
+            $env:FAKE_CLAUDE_ARGLOG = $argLog
+            Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+            Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "2") | Should Be 0
+            (Get-Content $argLog -Raw) | Should Not Match 'Follow-up limit'
+        } finally {
+            Remove-Item Env:\FAKE_CLAUDE_ARGLOG -ErrorAction SilentlyContinue
+            Remove-TestRepo -TestRepo $repo
+        }
+    }
+
+    It "gives the build Stage the limit and the Verifier what it does with a gap past it" {
+        $real = [System.IO.File]::ReadAllText((Join-Path $RepoRootDir ".harness/loop/ENGINE.md"))
+        foreach ($case in @(@("no", $false), @("yes", $true))) {
+            $repo = New-TestRepo
+            $specLog = Join-Path $repo "specs.txt"
+            try {
+                [System.IO.File]::WriteAllText((Join-Path $repo ".harness/loop/ENGINE.md"), $real)
+                New-Item -ItemType Directory -Path (Join-Path $repo ".harness/run") -Force | Out-Null
+                Set-Content -Path (Join-Path $repo ".harness/run/STATE.md") -Value "- **DONE-candidate:** $($case[0])"
+                $env:FAKE_CLAUDE_SPECLOG = $specLog
+                Set-FakeClaudeQueue -TestRepo $repo -Directives @("DONE|ok")
+                Invoke-RunPs1 -TestRepo $repo -ExtraArgs @("-MaxIterations", "1") | Out-Null
+                $spec = Get-Content $specLog -Raw
+                $spec.Contains("A chain of follow-ups gets three tries in all, like a task") | Should Be $true
+                $spec.Contains('A task the prompt names under "Follow-up limit" is not run') | Should Be $true
+                $spec.Contains("A gap that would open a third round is not filed") | Should Be $case[1]
+            } finally {
+                Remove-Item Env:\FAKE_CLAUDE_SPECLOG -ErrorAction SilentlyContinue
+                Remove-TestRepo -TestRepo $repo
+            }
+        }
+    }
+
+    It "has the field in the task template, a dash by default, and the pointer where the Reviewer's severities are" {
+        $template = [System.IO.File]::ReadAllText((Join-Path $RepoRootDir ".harness/loop/templates/TASK.template.md"))
+        [regex]::Replace($template, '(?s)<!--.*?-->', '') | Should Match '(?m)^- \*\*Follow-up of:\*\* -\s*$'
+        $policies = [System.IO.File]::ReadAllText((Join-Path $RepoRootDir ".harness/loop/POLICIES.md"))
+        $policies | Should Match '(?s)## Review Standards.*No finding on a task already two follow-ups deep becomes a task.*## User-Interface Defects'
+    }
+}
+
 Describe "run.ps1 writes when its runner starts and when it exits (ADR-059)" {
 
     # P9, 2026-12-03: the runner's log ended at "waiting for quota reset" at 10:33 and the process was gone
@@ -5604,6 +5774,24 @@ Describe "The Verifier's scope is decided by a script, and DONE needs every crit
             @($c.reread).Count | Should Be 1
             $c.reread[0].text | Should Match "Saving and sharing photos"
             (Invoke-Scope $repo @("-Final")).Code | Should Be 3
+        } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It "refuses DONE while a task is abandoned or unreachable, though every criterion is PASS (ADR-068)" {
+        $repo = New-ScopeRepo
+        try {
+            $task = ".harness/run/TASKS/T-002.md"
+            $before = Invoke-Scope $repo @("-Final")
+            $before.Out | Should Not Match "task T-002"
+            foreach ($case in @(@("abandoned", $true), @("unreachable (needs T-001)", $true), @("complete", $false), @("removed (recorded in ISSUES.md)", $false), @("pending <!-- or abandoned -->", $false))) {
+                Write-F $repo $task "# T-002 - b`n`n- **Status:** $($case[0])`n"
+                Commit-All $repo "task $($case[0])" | Out-Null
+                foreach ($extra in @(@(), @("-LedgerRef", "HEAD"))) {
+                    $r = Invoke-Scope $repo (@("-Final") + $extra)
+                    ($r.Out -match "task T-002 is (abandoned|unreachable)") | Should Be $case[1]
+                    if ($case[1]) { $r.Code | Should Be 3 } else { $r.Code | Should Be $before.Code }
+                }
+            }
         } finally { Remove-Item $repo -Recurse -Force -ErrorAction SilentlyContinue }
     }
 

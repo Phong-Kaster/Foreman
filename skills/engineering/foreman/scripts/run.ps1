@@ -2147,6 +2147,47 @@ function Assert-ChecklistKept {
     $script:ChecklistSnapshot = $now
 }
 
+function Get-FollowUpChain([hashtable]$parents, [string]$id, [string[]]$seen) {
+    $longest = @()
+    foreach ($parent in $parents[$id]) {
+        if ($seen -contains $parent) { continue }
+        $chain = @(Get-FollowUpChain $parents $parent ($seen + $parent))
+        if ($chain.Count -gt $longest.Count) { $longest = $chain }
+    }
+    return $longest + $id
+}
+
+function Get-FollowUpNotice {
+    $dir = Join-Path $RunDir "TASKS"
+    if (-not (Test-Path $dir)) { return "" }
+    $over = @()
+    try {
+        $parents = @{}
+        $unfinished = @()
+        foreach ($file in @(Get-ChildItem $dir -Filter "T-*.md" -File | Sort-Object Name)) {
+            if ($file.Name -notmatch '^(T-\d+[a-z]?)\b') { continue }
+            $id = $Matches[1].ToUpperInvariant()
+            $text = [regex]::Replace([System.IO.File]::ReadAllText($file.FullName), '(?s)<!--.*?-->', '')
+            $field = [regex]::Match($text, '(?im)^[ \t*-]*Follow-up of:?\**:?[ \t]*(.*)$').Groups[1].Value
+            $parents[$id] = @()
+            if ($field -notmatch '(?i)^(-|none\b)') {
+                $parents[$id] = @([regex]::Matches($field, '(?i)\bT-\d+[a-z]?\b') | ForEach-Object { $_.Value.ToUpperInvariant() })
+            }
+            $status = [regex]::Match($text, '(?im)^[ \t*-]*Status:?\**:?[ \t]*(.*)$').Groups[1].Value
+            if ($status -match '(?i)^(pending|in[- ]progress|blocked|deferred)\b') { $unfinished += $id }
+        }
+        foreach ($id in $unfinished) {
+            $chain = @(Get-FollowUpChain $parents $id @($id))
+            if ($chain.Count -gt 3) { $over += "$id (round $($chain.Count - 1) of the chain $($chain -join ', '))" }
+        }
+    } catch {
+        Write-RunLog "follow-up limit: not checked: $_"
+        return ""
+    }
+    if ($over.Count -eq 0) { return "" }
+    return "Follow-up limit: do not run $($over -join ' or '); settle it as ENGINE.md section 8 says."
+}
+
 # ---------- The loop ----------
 $consecutiveCrashes = 0
 $quotaWaits = 0
@@ -2201,6 +2242,11 @@ for ($iteration = $priorIterations + 1; $iteration -le $MaxIterations; $iteratio
     # In the prompt, not the spec: the spec's cached prefix stays byte-identical across Iterations.
     $deadline = $IterStart.AddMinutes($MaxIterationMinutes)
     $prompt = "$IterationPrompt Run Mode: $($script:RunMode). This Iteration started at $($IterStart.ToString('HH:mm')) and the Runtime ends it at $($deadline.ToString('HH:mm')) (local time, $MaxIterationMinutes minutes)."
+    $followUps = Get-FollowUpNotice
+    if ($followUps) {
+        $prompt += " $followUps"
+        Write-RunLog $followUps
+    }
     $stage = Get-EngineStage
     $stageSpec = $null
     $specPath = $EngineSpecPath

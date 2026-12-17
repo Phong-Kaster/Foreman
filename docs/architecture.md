@@ -214,6 +214,8 @@ Completion is a claim; the certification of that claim never shares a mind with 
 
 **Reconcile** runs every iteration ("what did I learn?"): each discovery classifies into *no action / task amendment (Tier 1) / knowledge update / retry (only if success probability increased) / escalation*. Planning is not a separate loop phase — it happens continuously inside Reconcile.
 
+**A chain of follow-ups is bounded like a task** ([ADR-068](./adr/ADR-068-a-chain-of-follow-ups-gets-three-tries-like-a-task.md)). A task filed from a review finding or a Verifier gap names the task it corrects in `Follow-up of:`; the task and two rounds are all a chain gets. Before each Iteration the Runtime follows that field through `.harness/run/TASKS/` and names, in the prompt and in the run log, any unfinished task in round 3 or deeper. It edits nothing and stops nothing. A Major or Minor finding past the limit goes to `ISSUES.md`; one that breaks a criterion abandons the task, and `foreman-verify-scope.ps1 -Final` refuses `DONE` while a task is abandoned.
+
 ---
 
 ## 9. Permissions: the capability model
