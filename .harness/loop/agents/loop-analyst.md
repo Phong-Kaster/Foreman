@@ -43,6 +43,8 @@ reports no problems should say so plainly and briefly, not pad. Check in particu
 - Is any task classified as the Fast tier that embeds an architecture decision, a new dependency, or
   acceptance criteria that only a human could judge?
 - Does every task that writes a test name, in Follow, an existing test of the same kind to copy?
+- Does a criterion promise something about every input, or that something stays the same, and carry no Test Kind
+  (ADR-069)? Is a `[differential]` recording planned in a Phase before the one that changes the code it guards?
 - Is any task classified Capable without naming which of the three Capable conditions in `POLICIES.md`
   (Model Tier Criteria) it meets? Fast is the default; an unnamed reason is no reason.
 

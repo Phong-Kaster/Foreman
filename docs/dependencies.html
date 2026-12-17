@@ -139,6 +139,10 @@
               <td data-lang="vi">Bấm, chờ nội dung và tìm phần tử trên màn hình đang kiểm (androidx.compose.ui:ui-test-junit4, phiên bản theo Compose BOM).</td><td data-lang="en">Taps, waits for content and finds nodes in the screen under test (androidx.compose.ui:ui-test-junit4, versioned by the Compose BOM).</td>
               <td data-lang="vi"><strong>mặc định</strong></td><td data-lang="en"><strong>default</strong></td>
               <td><code>Compose BOM</code></td><td><a href="https://github.com/androidx/androidx" target="_blank" rel="noopener">androidx/androidx</a></td></tr>
+            <tr><td>Kotest Property</td><td>android</td>
+              <td data-lang="vi">Kiểm một luật trên một nghìn đầu vào được sinh ra thay vì vài giá trị chọn sẵn, ngay trong bộ test JUnit 4 của app, và thu nhỏ đầu vào làm luật sai (ADR-069). Cần Kotlin 2.2; app cũ hơn thì dùng danh sách giá trị biên viết sẵn.</td><td data-lang="en">Checks a rule on a thousand drawn inputs instead of a few chosen ones, inside the app's own JUnit 4 tests, and shrinks a failing input (ADR-069). Needs Kotlin 2.2; an older app gets a written list of boundary values instead.</td>
+              <td data-lang="vi"><strong>mặc định</strong></td><td data-lang="en"><strong>default</strong></td>
+              <td><code>6.2.7</code></td><td><a href="https://github.com/kotest/kotest" target="_blank" rel="noopener">kotest/kotest</a></td></tr>
             <tr><td>Compose Preview Screenshot Testing</td><td>android</td>
               <td data-lang="vi">Screenshot test chạy trên máy host của Google cho các composable @Preview. Chỉ là tuỳ chọn, cho preview tĩnh; Roborazzi là mặc định vì nó còn kiểm được màn hình sau khi tương tác.</td><td data-lang="en">Google's host-side screenshot test of @Preview composables. Opt-in only, for static previews; Roborazzi is the default because it also covers screens after interaction.</td>
               <td data-lang="vi">tuỳ chọn</td><td data-lang="en">opt-in</td>

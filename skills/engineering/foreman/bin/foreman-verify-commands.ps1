@@ -111,8 +111,43 @@ function Get-TestCount([string]$glob) {
     return $count
 }
 
+function Get-CasesPath([string]$name) {
+    return (($Out -replace '\.json$', '') + "-tests/" + ($name -replace '[^A-Za-z0-9._-]', '_') + ".txt")
+}
+
+function Save-TestCases([string]$glob, [string]$path) {
+    $rx = Convert-GlobToRegex $glob
+    $root = ($glob -split '[*?]')[0]
+    $root = if ($root.Contains("/")) { $root.Substring(0, $root.LastIndexOf("/")) } else { "." }
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($f in @(Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue)) {
+        $rel = ($f.FullName.Substring((Get-Location).Path.Length).TrimStart('\', '/')) -replace '\\', '/'
+        if ($rel -notmatch $rx) { continue }
+        $reader = $null
+        try {
+            $reader = [System.Xml.XmlReader]::Create($f.FullName)
+            $case = ""; $status = ""
+            while ($reader.Read()) {
+                if ($reader.NodeType -eq "Element") {
+                    if ($reader.LocalName -eq "testcase") {
+                        $case = ("$($reader.GetAttribute('classname')).$($reader.GetAttribute('name'))" -replace '\s+', ' ').Trim('.')
+                        $status = "passed"
+                        if ($reader.IsEmptyElement) { $lines.Add("$status`t$case"); $case = "" }
+                    }
+                    elseif ($case -and $reader.LocalName -eq "skipped") { $status = "skipped" }
+                    elseif ($case -and @("failure", "error") -contains $reader.LocalName) { $status = "failed" }
+                }
+                elseif ($reader.NodeType -eq "EndElement" -and $reader.LocalName -eq "testcase" -and $case) { $lines.Add("$status`t$case"); $case = "" }
+            }
+        } catch { } finally { if ($reader) { $reader.Close() } }
+    }
+    New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+    [System.IO.File]::WriteAllLines((Join-Path (Resolve-Path (Split-Path $path)).Path (Split-Path $path -Leaf)), $lines, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 function Test-StillValid($prior, [string]$head) {
     if (-not $prior -or "$($prior.status)" -ne "PASS" -or $prior.dirty) { return $false }
+    if ($null -ne $prior.tests -and -not (Test-Path (Get-CasesPath "$($prior.name)"))) { return $false }
     $at = "$($prior.sha)"
     if (-not $at) { return $false }
     if ($at -eq $head) { return $true }
@@ -166,6 +201,7 @@ function Invoke-Listed($c, [string]$bash) {
     if ($c.test_results) {
         $r.tests = Get-TestCount "$($c.test_results)"
         if ($r.tests -eq 0) { $r.status = "FAIL"; $r.reason = "exit 0 but ran zero tests ($($c.test_results) holds no testcase)"; return $r }
+        Save-TestCases "$($c.test_results)" (Get-CasesPath $name)
     }
     $r.status = "PASS"
     return $r

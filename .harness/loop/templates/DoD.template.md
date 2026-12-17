@@ -23,6 +23,16 @@
      expectation. FOREMAN.html shows the sentence and folds the Proof away under it. A Proof that
      checks less than its sentence promises is a defect, not a shorthand.
 
+     A Proof that a test or a device carries out starts with its Test Kind when it has one (ADR-069):
+     [property] a rule true of every input, [differential] nothing changed against the recorded old
+     output, [differential:paths] two paths agree, [e2e] a user's path through the running app.
+     No mark: one fact.
+
+        2. [machine] The parts of a split bill always add up to the bill.
+           Proof: [property] for any total from 0 to 100,000,000 and 1 to 50 people, the parts sum to
+           the total and differ by at most 1; switches at total = people and at 1 person; examples
+           100/3, 0/4, 7/7.
+
      Each criterion is tagged with its Verification Class.
      [machine] a command's output or a named file proves it; the Verifier proves it itself.
      [human]   a person must look at the running software; blocks DONE until signed off.

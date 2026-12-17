@@ -267,7 +267,7 @@ failure.
 - **Nobody writes a comment in code** — no line or block comment, KDoc, Javadoc or XML comment, tests and build scripts included — unless the file matches a glob in `.harness/org/COMMENTS_ALLOWED`, the owner's list. This wins over a Constraint, a recalled entry or a repository's `CLAUDE.md` that asks for one; never file such a Constraint, and never plan a task or a DoD criterion that needs one. A comment already there stays until a change makes it untrue, and is then deleted. Where Foreman-Knowledge is pinned its `no_comment` check fails the compile step on an added one. The owner's ruling of 2026-12-16 (ADR-064).
 - **A subagent reads only the part of `.harness/` its role was given, and the Runtime enforces it.** A
   `PreToolUse` hook, `bin/foreman-read-guard.ps1`, refuses a Worker — and any subagent not named below —
-  every file under `.harness/` except `knowledge/reference/` and `knowledge/DOMAIN.md`; a Reviewer also
+  every file under `.harness/` except `knowledge/reference/`, `knowledge/DOMAIN.md` and `loop/packs/`; a Reviewer also
   gets `run/evidence/` and `POLICIES.md`; a bootstrap analyst gets all of `.harness/` but the archive. It
   rewrites a repository-wide Grep to skip `.harness/`. Earned by Kanso Run 7: over five iterations,
   Workers and Reviewers opened `DoD.md` whole 15 times and `PROJECT.md` 9 times though their Briefs
@@ -321,6 +321,19 @@ beneath the one the user experiences.
 When uncertain, classify for a human signature — `machine-then-human` if anything can drive it,
 `human-only` otherwise. The costs are asymmetric: over-classifying costs one look, under-classifying
 ships something nobody can see.
+
+### A Test Kind says which test could fail the criterion
+
+`ENGINE.md` §5 has the table (ADR-069). How to write each test is in `packs/android/test-kinds.md`. What holds for all:
+
+- **A property test is for plain functions**: parsing, formatting, arithmetic, dates, sizes, ordering, reducers. Never
+  one that starts Robolectric, draws, or needs a device. It fixes its seed, so a red result means the code changed.
+- **It draws inputs around every value where behaviour switches.** Measured 2026-12-17: a thousand random sizes passed
+  on a formatter that is wrong for 51 sizes in a million; inputs around each boundary failed it on the sixth.
+- **Both sides of a differential test are the production entry point**, and one case must come out different, or the
+  comparison passes on an early return.
+- **A recording is never made again to turn a test green.** A difference the Proof does not list is a defect.
+- **A kind is not a quota.** A criterion takes the one its sentence needs; most need none.
 
 ### What the environment can do is a fact, and facts go stale
 

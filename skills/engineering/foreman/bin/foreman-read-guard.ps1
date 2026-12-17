@@ -7,9 +7,6 @@
 # its permission rules, so its calls pass untouched. A subagent may read the repository's code freely
 # and, under .harness/, only what its role needs:
 #
-#   loop-worker    .harness/knowledge/reference/**, .harness/knowledge/DOMAIN.md, and the Knowledge
-#                  Entries a Brief's recall names: .harness/knowledge/lessons|episodes|solutions|topics/**
-#                  and .harness/org/entries/** (ADR-051)
 #   loop-reviewer  the Worker's set, .harness/run/evidence/**, .harness/loop/POLICIES.md
 #   loop-analyst   everything under .harness/ except .harness/archive/**
 #   anything else  the Worker's set - an engine cannot dodge the guard by dispatching a generic agent
@@ -128,7 +125,8 @@ if ($pattern) {
 $workerAllowed = @('.harness/knowledge/reference', '.harness/knowledge/reference/*', '.harness/knowledge/domain.md',
     '.harness/knowledge/lessons/*', '.harness/knowledge/episodes/*', '.harness/knowledge/solutions/*',
     '.harness/knowledge/topics/*',
-    '.harness/org/entries/*')
+    '.harness/org/entries/*',
+    '.harness/loop/packs/*')
 $allowed = switch ($agent) {
     "loop-analyst"  { @('.harness/*') }
     "loop-reviewer" { $workerAllowed + @('.harness/run/evidence', '.harness/run/evidence/*', '.harness/loop/policies.md') }

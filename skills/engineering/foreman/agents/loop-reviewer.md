@@ -30,6 +30,11 @@ MAJOR, and CRITICAL when the Definition of Done's Removals section names it. Sho
 manifest line, the dependency, the search that finds no caller), not an impression. A diff that adds a
 feature beside an old one it replaces, instead of removing the old one, is the case to look for.
 
+**Test Kinds** (ADR-069): where a quoted Proof starts with `[property]`, `[differential]`, `[differential:paths]` or
+`[e2e]`, name one plausible wrong version of the code and say which case of the test would fail on it. If none
+would, the test proves nothing: MAJOR. Check too that a property test covers each value where behaviour switches,
+that both sides of a comparison call production code, and that an end-to-end test asserts the result and not the tap.
+
 Classify every finding as exactly one of:
 
 - CRITICAL - wrong behavior, data loss, a security hole, or a Definition of Done violation. This blocks task completion.
